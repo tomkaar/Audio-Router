@@ -1,0 +1,154 @@
+import CoreAudio
+import Foundation
+import Testing
+@testable import AudioRouter
+
+/// What the fake TCC preflight returns: 0 = granted, 1 = denied.
+@MainActor final class PreflightValue {
+    var value: Int32? = 0
+}
+
+/// AppModel with real monitors (they only read the HAL), a temporary rules file and the FakeBackend, so these tests
+/// check the *wiring*: a change to an input leads to a reconcile. The Router's decisions are covered in RouterTests.
+@MainActor
+struct AppModelTests {
+    let backend = FakeBackend()
+    let preflight = PreflightValue()
+    let model: AppModel
+    let speakersUID: String
+
+    init() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "AppModelTests-\(UUID().uuidString)")
+        let preflight = preflight
+        model = AppModel(
+            permission: AudioCapturePermission(preflight: { preflight.value }),
+            store: RulesStore(fileURL: folder.appending(path: "rules.json")),
+            backend: backend
+        )
+        // A device that's certainly connected, so rules on it are routable.
+        speakersUID = try AudioObjectID.readDefaultOutputDevice().readDeviceUID()
+    }
+
+    /// Lets the main-actor task scheduled by `onChange` (or the poll timer) run.
+    private func settle(_ milliseconds: Int = 50) async throws {
+        try await Task.sleep(for: .milliseconds(milliseconds))
+    }
+
+    private func rule(_ bundleID: String) -> Rule {
+        Rule(bundleID: bundleID, deviceUID: speakersUID)
+    }
+
+    @Test func inputsReflectTheLiveObjects() throws {
+        model.start(requestPermission: false, permissionPollInterval: nil)
+        defer { model.stop() }
+        try model.store.upsert(rule("com.example.b"))
+        try model.store.upsert(rule("com.example.a"))
+
+        let inputs = model.inputs
+        #expect(inputs.permission == .granted)
+        #expect(inputs.rules.map(\.bundleID) == ["com.example.a", "com.example.b"])
+        #expect(inputs.deviceUIDs.contains(speakersUID))
+    }
+
+    @Test func savingARuleStartsItsRouteAndRemovingStopsIt() async throws {
+        model.start(requestPermission: false, permissionPollInterval: nil)
+        defer { model.stop() }
+        #expect(backend.started.isEmpty)
+
+        try model.store.upsert(rule("com.example.test"))
+        try await settle()
+        #expect(backend.running.map(\.target) == [.bundleIDs(["com.example.test"])])
+        #expect(model.router.statuses["com.example.test"] == .waitingForApp)
+
+        try model.store.remove(bundleID: "com.example.test")
+        try await settle()
+        #expect(backend.running.isEmpty)
+    }
+
+    @Test func aBurstOfChangesCoalesces() async throws {
+        model.start(requestPermission: false, permissionPollInterval: nil)
+        defer { model.stop() }
+        let before = model.reconcileCount
+
+        // Three saves in one main-actor turn: `onChange` fires on the first, the reconcile sees all three.
+        for name in ["a", "b", "c"] { try model.store.upsert(rule("com.example.\(name)")) }
+        try await settle()
+
+        #expect(backend.started.count == 3)              // each route started exactly once
+        #expect(model.reconcileCount - before < 3)       // fewer reconciles than changes (1, unless a device or
+                                                          // process changed on this Mac at the same moment)
+    }
+
+    @Test func revokedPermissionStopsEverything() async throws {
+        model.start(requestPermission: false, permissionPollInterval: nil)
+        defer { model.stop() }
+        try model.store.upsert(rule("com.example.test"))
+        try await settle()
+        #expect(backend.running.count == 1)
+
+        preflight.value = 1
+        model.permission.refresh()
+        try await settle()
+        #expect(backend.running.isEmpty)
+        #expect(model.router.statuses["com.example.test"] == .noPermission)
+    }
+
+    @Test func pollingNoticesAPermissionChange() async throws {
+        model.start(requestPermission: false, permissionPollInterval: .milliseconds(20))
+        defer { model.stop() }
+        try model.store.upsert(rule("com.example.test"))
+        try await settle()
+
+        preflight.value = 1          // flipped in System Settings: no notification, only the poll sees it
+        try await settle(250)
+        #expect(model.router.statuses["com.example.test"] == .noPermission)
+    }
+
+    @Test func pollingAnUnchangedPermissionDoesNotReconcile() async throws {
+        model.start(requestPermission: false, permissionPollInterval: .milliseconds(10))
+        defer { model.stop() }
+        let before = model.reconcileCount
+        try await settle(200)        // ~20 polls
+        #expect(model.reconcileCount - before < 3)   // 0, unless something on this Mac changed meanwhile
+    }
+
+    @Test func stopTearsDownAndStopsReacting() async throws {
+        model.start(requestPermission: false, permissionPollInterval: nil)
+        try model.store.upsert(rule("com.example.test"))
+        try await settle()
+
+        model.stop()
+        #expect(backend.running.isEmpty)
+        try model.store.upsert(rule("com.example.other"))
+        try await settle()
+        #expect(backend.started.count == 1)
+    }
+}
+
+@MainActor
+struct AudioCapturePermissionRefreshTests {
+    @Test func refreshOnlyAssignsOnChange() {
+        let preflight = PreflightValue()
+        let permission = AudioCapturePermission(preflight: { preflight.value })
+        #expect(permission.status == .granted)
+
+        // Count observation notifications: each one would be a reconcile in the app.
+        let notifications = NotificationCount()
+        withObservationTracking { _ = permission.status } onChange: { notifications.increment() }
+        permission.refresh()                 // same value
+        #expect(notifications.value == 0)
+
+        preflight.value = 1
+        permission.refresh()                 // changed
+        #expect(notifications.value == 1)
+        #expect(permission.status == .denied)
+    }
+}
+
+/// `onChange` is a `@Sendable` closure, so it can't mutate a captured local; it gets a lock-protected counter instead.
+private final class NotificationCount: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    var value: Int { lock.withLock { count } }
+    func increment() { lock.withLock { count += 1 } }
+}

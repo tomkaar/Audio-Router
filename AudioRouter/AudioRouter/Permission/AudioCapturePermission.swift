@@ -36,23 +36,33 @@ final class AudioCapturePermission {
     private(set) var lastPreflightResult: Int32?
 
     private let tcc = TCCFunctions.shared
+    private let preflight: @MainActor () -> Int32?
 
-    init() {
+    /// - Parameter preflight: where the raw status comes from. TCC by default; tests pass a fixed value.
+    init(preflight: @escaping @MainActor () -> Int32? = {
+        TCCFunctions.shared.preflight?(TCCFunctions.audioCaptureService, nil)
+    }) {
+        self.preflight = preflight
         refresh()
     }
 
-    /// Re-read the status without prompting. Called at launch and whenever the menu opens: the user may have flipped
-    /// the switch in System Settings in the meantime.
+    /// Re-read the status without prompting. Called at launch, whenever the menu opens, and every few seconds by
+    /// AppModel: the user may have flipped the switch in System Settings in the meantime (TCC sends no notification).
+    ///
+    /// Assigns only on change: `@Observable` notifies on every assignment, even of an equal value, and the Router
+    /// reconciles on every notification.
     func refresh() {
-        lastPreflightResult = tcc.preflight?(TCCFunctions.audioCaptureService, nil)
-        let newStatus = AudioCapturePermissionStatus(preflightResult: lastPreflightResult)
+        let result = preflight()
+        guard result != lastPreflightResult else { return }
+        lastPreflightResult = result
+        let newStatus = AudioCapturePermissionStatus(preflightResult: result)
         if newStatus != status {
             Log.permission.info("""
                 Audio capture permission: \(newStatus.rawValue, privacy: .public) \
-                (preflight=\(self.lastPreflightResult.map(String.init) ?? "unavailable", privacy: .public))
+                (preflight=\(result.map(String.init) ?? "unavailable", privacy: .public))
                 """)
+            status = newStatus
         }
-        status = newStatus
     }
 
     /// Shows the system prompt if we've never asked. Does nothing otherwise.

@@ -2,18 +2,17 @@ import AppKit
 import CoreAudio
 import SwiftUI
 
-/// The menu-bar menu: permission status, output devices and what's playing. Later steps add routes.
+/// The menu-bar menu: permission, rules with their status, output devices and what's playing.
 ///
-/// Devices come from `DeviceMonitor`, which updates live; because it's `@Observable`, SwiftUI re-renders the menu
-/// whenever `devices` or `defaultOutputUID` change. `ProcessMonitor` works the same way for "Playing Now". Permission has no change notification, so it's re-read whenever
-/// the menu opens.
+/// Everything comes from `AppModel`. Its parts are `@Observable`, so SwiftUI re-renders the menu whenever a rule's
+/// status, the device list or the playing apps change. Permission is also re-read when the menu opens.
+/// Rules are edited in rules.json for now (phase 3 adds the socket API, phase 4 the Raycast UI).
 struct StatusMenu: View {
-    let permission: AudioCapturePermission
-    let deviceMonitor: DeviceMonitor
-    let processMonitor: ProcessMonitor
-    #if DEBUG
-    let debugRoutes: DebugRoutes
-    #endif
+    let model: AppModel
+
+    private var permission: AudioCapturePermission { model.permission }
+    private var deviceMonitor: DeviceMonitor { model.devices }
+    private var processMonitor: ProcessMonitor { model.processes }
 
     var body: some View {
         Group {
@@ -32,6 +31,10 @@ struct StatusMenu: View {
                     EmptyView()
                 }
             }
+
+            Divider()
+
+            rulesSection
 
             Divider()
 
@@ -57,11 +60,6 @@ struct StatusMenu: View {
 
             Divider()
 
-            #if DEBUG
-            debugSection
-            Divider()
-            #endif
-
             Button("Quit AudioRouter") {
                 NSApplication.shared.terminate(nil)
             }
@@ -72,32 +70,60 @@ struct StatusMenu: View {
         }
     }
 
-    #if DEBUG
-    /// TEMPORARY (step 2.2 → removed in 2.8): one route at a time, to check RouteSession by ear.
-    @ViewBuilder private var debugSection: some View {
-        Section("Debug") {
-            if let session = debugRoutes.session {
-                Text(verbatim: "Routing \(debugRoutes.label)")
-                // Snapshot on menu open: callback count and loudest sample since the last look.
-                Text(verbatim: session.stats.snapshot().description)
-                Button("Stop Debug Route") { debugRoutes.stop() }
-            } else {
-                ForEach(DebugRoutes.presets) { preset in
-                    Menu("Route \(preset.name) to") {
-                        ForEach(deviceMonitor.devices) { device in
-                            Button(device.name) {
-                                debugRoutes.start(preset, on: device, permission: permission.status)
-                            }
+    /// One submenu per rule: "Music → EarPods · active", with the taps behind it.
+    @ViewBuilder private var rulesSection: some View {
+        Section("Rules") {
+            if let error = model.store.loadError {
+                Text(verbatim: "⚠ \(error)")
+            }
+            let rules = model.store.rules.values.sorted { ($0.appName ?? $0.bundleID).lowercased() < ($1.appName ?? $1.bundleID).lowercased() }
+            if rules.isEmpty {
+                Text("No rules yet")
+            }
+            ForEach(rules) { rule in
+                Menu(title(for: rule)) {
+                    Text(verbatim: rule.bundleID)
+                    Text(verbatim: "Device: \(rule.deviceUID)")
+                    Text(verbatim: "Status: \(model.router.statuses[rule.bundleID]?.description ?? "not reconciled yet")")
+                    Text(verbatim: "Learned helpers: \(list(rule.helperBundleIDs))")
+                    let taps = model.router.running.filter { $0.key.bundleID == rule.bundleID }.sorted { $0.key < $1.key }
+                    if !taps.isEmpty {
+                        Divider()
+                        ForEach(taps, id: \.key) { key, route in
+                            Text(verbatim: "\(key.kind == .bundle ? "Bundle tap" : "Object tap"): \(route.target)")
                         }
                     }
                 }
             }
-            if let error = debugRoutes.lastError {
-                Text(verbatim: "Error: \(error)")
-            }
+            Button("Show rules.json in Finder") { revealRulesFile() }
         }
     }
-    #endif
+
+    private func title(for rule: Rule) -> String {
+        let app = rule.appName ?? rule.bundleID
+        let device = deviceMonitor.device(withUID: rule.deviceUID)?.name ?? "missing device"
+        let status = switch model.router.statuses[rule.bundleID] {
+        case .active: "✓ active"
+        case .waitingForApp: "waiting for app"
+        case .deviceMissing: "device missing, on default output"
+        case .noPermission: "no permission"
+        case .error: "⚠ error"
+        case nil: "…"
+        }
+        return "\(app) → \(device)  ·  \(status)"
+    }
+
+    /// Selects rules.json in Finder, or opens its folder if there's no file yet (created so there's somewhere to put it).
+    private func revealRulesFile() {
+        let url = model.store.fileURL
+        if FileManager.default.fileExists(atPath: url.path) {
+            NSWorkspace.shared.activateFileViewerSelecting([url])
+        } else {
+            let folder = url.deletingLastPathComponent()
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            NSWorkspace.shared.open(folder)
+        }
+    }
 
     /// Playing apps, each with a submenu showing how its processes were classified (what the Router will tap).
     /// Apps that are audio clients but silent sit in one submenu, handy to check Chrome's helpers while paused.
