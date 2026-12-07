@@ -1,0 +1,222 @@
+# AudioRouter socket API (v1)
+
+The contract between the AudioRouter helper app and its clients (the Raycast extension, curl). The helper is the
+single source of truth; clients hold no state of their own.
+
+Source: `AudioRouter/AudioRouter/API/` (`APIModels.swift` is the schema, `APIRoutes.swift` the behaviour). A test
+(`APIRoutesTests.jsonFieldNamesAreTheContract`) pins the field names below.
+
+## Connecting
+
+| | |
+|---|---|
+| Transport | HTTP/1.1 over a Unix domain socket |
+| Socket | `~/Library/Application Support/AudioRouter/ctl.sock` |
+| Access | File mode `0600`: only the user running AudioRouter |
+| Connection | One request per connection. The server answers with `Connection: close` and hangs up |
+| Host header | Ignored (curl requires a host in the URL; use `localhost`) |
+
+```sh
+S=~/Library/Application\ Support/AudioRouter/ctl.sock
+curl -s --unix-socket "$S" http://localhost/v1/state
+```
+
+Node (Raycast):
+
+```ts
+http.request({ socketPath, path: "/v1/state", method: "GET" }, …)
+```
+
+**Helper not running.** Connecting fails with `ENOENT` (no socket file) or `ECONNREFUSED` (a stale file left by a
+crash; the next launch replaces it). Start the helper with `open -b com.tommyk.AudioRouter`, then retry for a few
+seconds: the socket opens last in the startup sequence, once routes are already in place.
+
+## Conventions
+
+- Request and response bodies are JSON (`Content-Type: application/json; charset=utf-8`), with keys in sorted order.
+- Request bodies need a `Content-Length` header. `Transfer-Encoding` is refused (501). Node's `http` and curl send
+  `Content-Length` for small bodies by default.
+- Limits: request head ≤ 16 KB (431), body ≤ 64 KB (413). A request not complete within 5 seconds gets 408.
+- Optional fields are **left out** when they have no value (never `null`).
+- Bundle IDs in paths: letters, digits, `.`, `-`, `_`. They're matched case-insensitively against existing rules,
+  so `COM.APPLE.MUSIC` and `com.apple.Music` name the same rule.
+
+### Errors
+
+Every non-2xx response has this body:
+
+```json
+{ "error": { "code": "device_not_found", "message": "No connected output device with UID nope" } }
+```
+
+`code` is stable, for programs. `message` is for people (fine to show in a toast).
+
+| Status | `code` | When |
+|---|---|---|
+| 400 | `invalid_body` | `PUT` body isn't JSON, or `deviceUID` is missing or empty |
+| 400 | `invalid_bundle_id` | the `{bundleId}` path segment isn't a bundle ID |
+| 400 | `device_not_found` | `deviceUID` isn't a connected output device right now |
+| 400 | `bad_request` | malformed HTTP (request line, header, `Content-Length`, percent-encoding) |
+| 404 | `not_found` | no such path |
+| 405 | `method_not_allowed` | path exists, method doesn't; the `Allow` header lists the valid ones |
+| 408 | `request_timeout` | request not complete within 5 s |
+| 413 | `content_too_large` | body over 64 KB |
+| 431 | `request_header_fields_too_large` | request head over 16 KB |
+| 500 | `save_failed` | `rules.json` couldn't be written; nothing changed |
+| 500 | `shutting_down` | the helper is quitting |
+| 501 | `not_implemented` | `Transfer-Encoding` was sent |
+| 505 | `http_version_not_supported` | not HTTP/1.0 or 1.1 |
+
+## Endpoints
+
+### `GET /v1/state`
+
+Everything a client shows, in one response.
+
+```json
+{
+  "version": "0.1.0",
+  "permission": "granted",
+  "devices": [
+    { "uid": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1", "name": "EarPods", "transport": "usb", "isDefault": false },
+    { "uid": "BuiltInSpeakerDevice", "name": "MacBook Pro Speakers", "transport": "built-in", "isDefault": true }
+  ],
+  "apps": [
+    { "bundleId": "com.apple.Music", "name": "Music", "isPlaying": true },
+    { "bundleId": "com.apple.Safari", "name": "Safari", "isPlaying": false }
+  ],
+  "rules": [
+    {
+      "bundleId": "com.apple.Music",
+      "appName": "Music",
+      "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1",
+      "deviceName": "EarPods",
+      "status": "active"
+    }
+  ]
+}
+```
+
+| Field | Notes |
+|---|---|
+| `version` | helper version (`CFBundleShortVersionString`) |
+| `permission` | see [Permission](#permission). Anything but `granted` means nothing is routed |
+| `devices` | connected output devices, sorted by name. Excludes input-only, hidden and AudioRouter's own internal devices |
+| `devices[].uid` | stable identifier; survives reconnects and reboots. Use it in `PUT` |
+| `devices[].transport` | see [Transport](#transport) |
+| `devices[].isDefault` | the output selected in System Settings ▸ Sound. At most one device |
+| `apps` | apps with audio processes right now (connected to the audio system, playing or not), sorted by name. Helper processes (Safari's WebKit GPU process, Chrome's helpers) are folded into their app. Excludes AudioRouter itself |
+| `apps[].isPlaying` | the app, or one of its helpers, is sending audio to an output |
+| `rules` | every saved rule, sorted by app name |
+| `rules[].appName` | optional: the saved name, else the running app's name; absent if neither is known |
+| `rules[].deviceName` | optional: absent while the device isn't connected |
+| `rules[].status` | see [Rule status](#rule-status) |
+| `rules[].error` | optional: only with `status: "error"`, the reason |
+
+### `PUT /v1/rules/{bundleId}`
+
+Route an app to an output device. Creates the rule, or replaces the device of an existing one.
+
+Request body:
+
+```json
+{ "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1", "appName": "Music" }
+```
+
+| Field | Notes |
+|---|---|
+| `deviceUID` | required; must be a connected output device (`devices[].uid`) |
+| `appName` | optional display name, remembered for when the app isn't running. Defaults to the existing rule's name, then the running app's name |
+
+Response `200`: the rule, in the same shape as `rules[]` in `/v1/state`, with its status **after** the change
+has been applied (the helper reconciles before answering):
+
+```json
+{ "appName": "Music", "bundleId": "com.apple.Music", "deviceName": "EarPods", "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1", "status": "active" }
+```
+
+The app's audio moves within a few milliseconds. Learned helper bundle IDs of an existing rule are kept.
+
+Errors: `invalid_bundle_id`, `invalid_body`, `device_not_found`, `save_failed`.
+
+### `DELETE /v1/rules/{bundleId}`
+
+Stop routing an app: it plays on the system default output again.
+
+Response `204` with no body, **also when no rule existed**: deleting is idempotent, so clients don't need to check
+first.
+
+Errors: `invalid_bundle_id`, `save_failed`.
+
+## Values
+
+### Rule status
+
+| `status` | Meaning | Audio |
+|---|---|---|
+| `active` | routed, and the app has audio processes | on the rule's device |
+| `waiting-for-app` | routed, app not running. Takes effect the moment it starts | (app silent) |
+| `device-missing` | the rule's device isn't connected. Restored automatically when it reconnects | on the system default |
+| `no-permission` | System Audio Recording isn't granted; nothing is routed | on the system default |
+| `error` | starting the route failed; `error` has the reason. Retried on the next change of rules, devices, apps or permission | on the system default |
+| `pending` | saved but not yet evaluated (only seen in the instant before the helper finishes starting) | on the system default |
+
+### Permission
+
+| `permission` | Meaning | What a client can do |
+|---|---|---|
+| `granted` | routing works | – |
+| `denied` | the user turned it off | open System Settings ▸ Privacy & Security ▸ Screen & System Audio Recording (`x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture`) |
+| `notDetermined` | never asked | the helper asks at launch; the menu has "Request Access" |
+| `unknown` | the helper can't read the status (private macOS API unavailable) | as `denied` |
+
+Changes made in System Settings are noticed within about 5 seconds.
+
+### Transport
+
+`built-in`, `usb`, `bluetooth`, `bluetooth-le`, `hdmi`, `displayport`, `airplay`, `thunderbolt`, `virtual`,
+`aggregate`, `other`.
+
+## TypeScript types
+
+For the Raycast extension's `api.ts`:
+
+```ts
+export type Permission = "granted" | "denied" | "notDetermined" | "unknown";
+export type RuleStatus = "active" | "waiting-for-app" | "device-missing" | "no-permission" | "error" | "pending";
+export type Transport =
+  | "built-in" | "usb" | "bluetooth" | "bluetooth-le" | "hdmi" | "displayport"
+  | "airplay" | "thunderbolt" | "virtual" | "aggregate" | "other";
+
+export interface Device { uid: string; name: string; transport: Transport; isDefault: boolean }
+export interface App { bundleId: string; name: string; isPlaying: boolean }
+export interface Rule {
+  bundleId: string;
+  appName?: string;
+  deviceUID: string;
+  deviceName?: string;
+  status: RuleStatus;
+  error?: string;
+}
+export interface State { version: string; permission: Permission; devices: Device[]; apps: App[]; rules: Rule[] }
+export interface PutRuleBody { deviceUID: string; appName?: string }
+export interface ApiError { error: { code: string; message: string } }
+```
+
+## Walkthrough
+
+```sh
+S=~/Library/Application\ Support/AudioRouter/ctl.sock
+DEVICE='AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1'   # a uid from /v1/state
+
+curl -s --unix-socket "$S" http://localhost/v1/state                       # what's there
+curl -s --unix-socket "$S" -X PUT -H 'Content-Type: application/json' \
+  -d "{\"deviceUID\":\"$DEVICE\",\"appName\":\"Music\"}" \
+  http://localhost/v1/rules/com.apple.Music                                # Music → EarPods
+curl -si --unix-socket "$S" -X DELETE http://localhost/v1/rules/com.apple.Music   # back to default (204)
+```
+
+## Versioning
+
+Paths start with `/v1`. Within v1, fields may be **added** (clients must ignore unknown fields) but not renamed,
+removed or changed in meaning. Anything else gets `/v2`.
