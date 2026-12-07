@@ -87,6 +87,7 @@ struct StatusMenu: View {
             if let error = spike.lastError {
                 Text(verbatim: "Error: \(error)")
             }
+            Button("Log Audio Processes") { spike.logAudioProcesses() }
         }
     }
 
