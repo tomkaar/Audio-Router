@@ -4,9 +4,22 @@ import SwiftUI
 /// `MenuBarExtra`. There is no window and no Dock icon. The real UI is the Raycast extension; this menu only shows status.
 @main
 struct AudioRouterApp: App {
+    @State private var permission: AudioCapturePermission
+
+    init() {
+        Log.app.info("AudioRouter \(Self.version, privacy: .public) starting (tests: \(AppEnvironment.isRunningTests))")
+        let permission = AudioCapturePermission()
+        // Ask at launch, so the prompt appears right away instead of at the first route.
+        // Skipped under unit tests: the test bundle runs inside this app and must not pop up dialogs.
+        if !AppEnvironment.isRunningTests {
+            permission.requestIfNeeded()
+        }
+        _permission = State(initialValue: permission)
+    }
+
     var body: some Scene {
         MenuBarExtra("AudioRouter", systemImage: "hifispeaker.2") {
-            StatusMenu()
+            StatusMenu(permission: permission)
         }
     }
 

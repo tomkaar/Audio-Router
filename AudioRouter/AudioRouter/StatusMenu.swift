@@ -2,11 +2,13 @@ import AppKit
 import CoreAudio
 import SwiftUI
 
-/// The menu-bar menu. For now it shows output devices; later steps add permission status and routes.
+/// The menu-bar menu: permission status and output devices. Later steps add routes.
 ///
-/// The list loads when the menu appears and on "Refresh Devices". Step 2.1 replaces this with a `DeviceMonitor` that
-/// listens to the HAL and updates automatically when you plug or unplug something.
+/// Permission status and the device list are re-read whenever the menu opens. Step 2.1 replaces the device part
+/// with a `DeviceMonitor` that listens to the HAL and updates automatically when you plug or unplug something.
 struct StatusMenu: View {
+    let permission: AudioCapturePermission
+
     @State private var devices: [AudioDevice] = []
     @State private var defaultUID: String?
     @State private var loadError: String?
@@ -14,6 +16,20 @@ struct StatusMenu: View {
     var body: some View {
         Group {
             Text("AudioRouter \(AudioRouterApp.version)")
+
+            Divider()
+
+            Section("System Audio Recording") {
+                Text(verbatim: permissionLine)
+                switch permission.status {
+                case .notDetermined:
+                    Button("Request Access") { permission.requestIfNeeded() }
+                case .denied, .unknown:
+                    Button("Open Privacy Settings…") { AudioCapturePermission.openPrivacySettings() }
+                case .granted:
+                    EmptyView()
+                }
+            }
 
             Divider()
 
@@ -41,7 +57,21 @@ struct StatusMenu: View {
             }
             .keyboardShortcut("q")
         }
-        .onAppear(perform: reload)
+        .onAppear {
+            permission.refresh()
+            reload()
+        }
+    }
+
+    private var permissionLine: String {
+        let label = switch permission.status {
+        case .granted: "✓ Granted"
+        case .denied: "✗ Denied"
+        case .notDetermined: "Not asked yet"
+        case .unknown: "Unknown (private API unavailable)"
+        }
+        let raw = permission.lastPreflightResult.map { "preflight=\($0)" } ?? "preflight unavailable"
+        return "\(label)  ·  \(raw)"
     }
 
     private func title(for device: AudioDevice) -> String {
