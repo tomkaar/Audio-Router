@@ -1,15 +1,30 @@
 import os
 
-/// Unified logging. Watch live with:
-///   log stream --level debug --predicate 'subsystem == "com.tommyk.AudioRouter"'
-/// or filter Console.app on the subsystem. One category per area makes it easy to narrow down.
+/// Unified logging, one category per area. Watch live with:
+///
+///     log stream --level info --predicate 'subsystem == "com.tommyk.AudioRouter"'
+///
+/// Narrow it down with `AND category == "routing"`, or filter Console.app on the subsystem. Past logs:
+/// `log show --last 1h --info --predicate '…'`. Everything logs at `info` (state changes) or `error`; nothing per
+/// audio buffer (the IOProc never logs, see AudioCopy.swift).
+///
+/// Values are marked `privacy: .public` where useful: bundle IDs, device UIDs and paths aren't secret here, and
+/// without it the unified log shows `<private>` instead.
 enum Log {
     static let subsystem = "com.tommyk.AudioRouter"
 
+    /// Startup, shutdown, Launch at Login.
     static let app = Logger(subsystem: subsystem, category: "app")
+    /// Socket server and every request: `PUT /v1/rules/… → 200 (2ms)`.
     static let api = Logger(subsystem: subsystem, category: "api")
+    /// System Audio Recording status changes and prompts.
     static let permission = Logger(subsystem: subsystem, category: "permission")
+    /// Output devices connected/disconnected, default output changes.
     static let devices = Logger(subsystem: subsystem, category: "devices")
+    /// Apps starting/stopping playback.
     static let processes = Logger(subsystem: subsystem, category: "processes")
+    /// rules.json loaded, rules saved/removed.
+    static let rules = Logger(subsystem: subsystem, category: "rules")
+    /// Routes started/stopped, learned helpers, tap errors, orphan cleanup.
     static let routing = Logger(subsystem: subsystem, category: "routing")
 }

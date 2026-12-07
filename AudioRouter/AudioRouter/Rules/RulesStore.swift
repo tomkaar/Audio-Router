@@ -54,7 +54,7 @@ final class RulesStore {
         var updated = rules
         updated[rule.bundleID] = rule
         try commit(updated)
-        Log.app.info("Rule saved: \(rule.bundleID, privacy: .public) → \(rule.deviceUID, privacy: .public)")
+        Log.rules.info("Rule saved: \(rule.bundleID, privacy: .public) → \(rule.deviceUID, privacy: .public)")
     }
 
     /// Removes the rule for `bundleID`. Removing a rule that doesn't exist is not an error.
@@ -63,7 +63,7 @@ final class RulesStore {
         var updated = rules
         updated[bundleID] = nil
         try commit(updated)
-        Log.app.info("Rule removed: \(bundleID, privacy: .public)")
+        Log.rules.info("Rule removed: \(bundleID, privacy: .public)")
     }
 
     /// Records helper bundle IDs learned for an app. Saves only if something actually changed.
@@ -114,12 +114,12 @@ final class RulesStore {
         do {
             let contents = try JSONDecoder().decode(FileContents.self, from: data)
             if contents.version > Self.currentVersion {
-                Log.app.error("rules.json is version \(contents.version), newer than \(Self.currentVersion); loading anyway")
+                Log.rules.error("rules.json is version \(contents.version), newer than \(Self.currentVersion); loading anyway")
             }
             // If a hand-edited file lists an app twice, the last entry wins.
             rules = Dictionary(contents.rules.map { ($0.bundleID, $0) }, uniquingKeysWith: { _, last in last })
             loadError = nil
-            Log.app.info("Loaded \(self.rules.count) rule(s) from \(self.fileURL.path, privacy: .public)")
+            Log.rules.info("Loaded \(self.rules.count) rule(s) from \(self.fileURL.path, privacy: .public)")
         } catch {
             fail("rules.json is not valid (\(error.localizedDescription)); moved to rules.corrupt.json", moveAside: true)
         }
@@ -128,7 +128,7 @@ final class RulesStore {
     private func fail(_ message: String, moveAside: Bool) {
         rules = [:]
         loadError = message
-        Log.app.error("\(message, privacy: .public)")
+        Log.rules.error("\(message, privacy: .public)")
         guard moveAside else { return }
         try? FileManager.default.removeItem(at: corruptBackupURL)
         try? FileManager.default.moveItem(at: fileURL, to: corruptBackupURL)
