@@ -1,0 +1,117 @@
+// Tests for src/api.ts against a fake helper: a Node HTTP server on a temporary Unix socket.
+// Run with `npm test` (plain `node --test`: Node strips the TypeScript types itself, no build step).
+
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, test } from "node:test";
+
+import { ApiError, deleteRule, getState, HelperNotRunningError, putRule, type State } from "../src/api.ts";
+
+interface Received {
+  method?: string;
+  url?: string;
+  headers: http.IncomingHttpHeaders;
+  body: string;
+}
+
+let server: http.Server | undefined;
+let socketPath = "";
+
+/** Starts a fake helper that records the request and answers with `status` and `body`. */
+async function fakeHelper(status: number, body?: unknown): Promise<Received> {
+  socketPath = path.join(os.tmpdir(), `ar-test-${process.pid}-${Math.random().toString(36).slice(2, 8)}.sock`);
+  const received: Received = { headers: {}, body: "" };
+  server = http.createServer((req, res) => {
+    received.method = req.method;
+    received.url = req.url;
+    received.headers = req.headers;
+    req.on("data", (chunk) => (received.body += chunk));
+    req.on("end", () => {
+      const text = body === undefined ? "" : JSON.stringify(body);
+      res.writeHead(status, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(text) });
+      res.end(text);
+    });
+  });
+  await new Promise<void>((resolve) => server!.listen(socketPath, resolve));
+  return received;
+}
+
+afterEach(async () => {
+  await new Promise<void>((resolve) => (server ? server.close(() => resolve()) : resolve()));
+  server = undefined;
+  fs.rmSync(socketPath, { force: true });
+});
+
+const state: State = {
+  version: "0.1.0",
+  permission: "granted",
+  devices: [{ uid: "BuiltInSpeakerDevice", name: "MacBook Pro Speakers", transport: "built-in", isDefault: true }],
+  apps: [{ bundleId: "com.apple.Music", name: "Music", isPlaying: true }],
+  rules: [],
+};
+
+test("getState sends GET /v1/state and returns the parsed body", async () => {
+  const received = await fakeHelper(200, state);
+  assert.deepEqual(await getState({ socketPath }), state);
+  assert.equal(received.method, "GET");
+  assert.equal(received.url, "/v1/state");
+});
+
+test("putRule sends JSON with Content-Length (never chunked) to an encoded path", async () => {
+  const rule = { bundleId: "com.apple.Music", deviceUID: "X", status: "active" };
+  const received = await fakeHelper(200, rule);
+
+  assert.deepEqual(await putRule("com.apple.Music", { deviceUID: "X", appName: "Music" }, { socketPath }), rule);
+  assert.equal(received.method, "PUT");
+  assert.equal(received.url, "/v1/rules/com.apple.Music");
+  assert.deepEqual(JSON.parse(received.body), { deviceUID: "X", appName: "Music" });
+  assert.equal(received.headers["content-length"], String(Buffer.byteLength(received.body)));
+  assert.equal(received.headers["transfer-encoding"], undefined);
+});
+
+test("bundle IDs are percent-encoded in the path", async () => {
+  const received = await fakeHelper(204);
+  await deleteRule("odd id/x", { socketPath });
+  assert.equal(received.url, "/v1/rules/odd%20id%2Fx");
+});
+
+test("deleteRule resolves on 204 with no body", async () => {
+  const received = await fakeHelper(204);
+  assert.equal(await deleteRule("com.apple.Music", { socketPath }), undefined);
+  assert.equal(received.method, "DELETE");
+});
+
+test("an error envelope becomes an ApiError with status, code and message", async () => {
+  await fakeHelper(400, { error: { code: "device_not_found", message: "No connected output device with UID X" } });
+  await assert.rejects(putRule("com.apple.Music", { deviceUID: "X" }, { socketPath }), (error: unknown) => {
+    assert.ok(error instanceof ApiError);
+    assert.equal(error.status, 400);
+    assert.equal(error.code, "device_not_found");
+    assert.equal(error.message, "No connected output device with UID X");
+    return true;
+  });
+});
+
+test("no socket file means the helper isn't running", async () => {
+  const missing = path.join(os.tmpdir(), "ar-test-missing.sock");
+  await assert.rejects(getState({ socketPath: missing }), HelperNotRunningError);
+});
+
+test("a stale socket file (nobody listening) also means not running", async () => {
+  socketPath = path.join(os.tmpdir(), `ar-test-stale-${process.pid}.sock`);
+  fs.writeFileSync(socketPath, "");
+  await assert.rejects(getState({ socketPath }), HelperNotRunningError);
+});
+
+test("a helper that never answers times out", async () => {
+  socketPath = path.join(os.tmpdir(), `ar-test-hang-${process.pid}.sock`);
+  server = http.createServer(() => {
+    /* never respond */
+  });
+  await new Promise<void>((resolve) => server!.listen(socketPath, resolve));
+  await assert.rejects(getState({ socketPath, timeoutMs: 100 }), /didn't answer in time/);
+  server.closeAllConnections();
+});

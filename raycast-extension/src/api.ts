@@ -1,0 +1,183 @@
+// Client for the AudioRouter helper's socket API. The contract is docs/api.md; the types below are copied from it.
+//
+// Deliberately imports only Node built-ins (no @raycast/api), so `node --test` can exercise it against a fake server
+// without Raycast. Plain TypeScript only (no enums, no parameter properties): Node runs the tests by stripping types.
+
+import { execFile } from "node:child_process";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+
+// MARK: - Types (docs/api.md ▸ TypeScript types)
+
+export type Permission = "granted" | "denied" | "notDetermined" | "unknown";
+export type RuleStatus = "active" | "waiting-for-app" | "device-missing" | "no-permission" | "error" | "pending";
+export type Transport =
+  | "built-in"
+  | "usb"
+  | "bluetooth"
+  | "bluetooth-le"
+  | "hdmi"
+  | "displayport"
+  | "airplay"
+  | "thunderbolt"
+  | "virtual"
+  | "aggregate"
+  | "other";
+
+export interface Device {
+  uid: string;
+  name: string;
+  transport: Transport;
+  isDefault: boolean;
+}
+
+export interface App {
+  bundleId: string;
+  name: string;
+  isPlaying: boolean;
+}
+
+export interface Rule {
+  bundleId: string;
+  appName?: string;
+  deviceUID: string;
+  deviceName?: string;
+  status: RuleStatus;
+  error?: string;
+}
+
+export interface State {
+  version: string;
+  permission: Permission;
+  devices: Device[];
+  apps: App[];
+  rules: Rule[];
+}
+
+export interface PutRuleBody {
+  deviceUID: string;
+  appName?: string;
+}
+
+// MARK: - Errors
+
+/** The helper isn't running: no socket file (ENOENT) or nobody listening on it (ECONNREFUSED, a stale file). */
+export class HelperNotRunningError extends Error {
+  constructor(cause?: unknown) {
+    super("AudioRouter isn't running", { cause });
+    this.name = "HelperNotRunningError";
+  }
+}
+
+/** The helper answered with an error (docs/api.md ▸ Errors). `code` is stable; `message` is fit to show. */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+// MARK: - Requests
+
+export const HELPER_BUNDLE_ID = "com.tommyk.AudioRouter";
+export const DEFAULT_SOCKET_PATH = path.join(os.homedir(), "Library", "Application Support", "AudioRouter", "ctl.sock");
+
+export interface ClientOptions {
+  /** Defaults to the helper's socket. Tests point this at a fake server. */
+  socketPath?: string;
+  /** Give up after this long. The helper answers in a few milliseconds; this only guards against a hung one. */
+  timeoutMs?: number;
+}
+
+export function getState(options: ClientOptions = {}): Promise<State> {
+  return request<State>("GET", "/v1/state", undefined, options);
+}
+
+export function putRule(bundleId: string, body: PutRuleBody, options: ClientOptions = {}): Promise<Rule> {
+  return request<Rule>("PUT", `/v1/rules/${encodeURIComponent(bundleId)}`, body, options);
+}
+
+export async function deleteRule(bundleId: string, options: ClientOptions = {}): Promise<void> {
+  await request<undefined>("DELETE", `/v1/rules/${encodeURIComponent(bundleId)}`, undefined, options);
+}
+
+/**
+ * Launches the helper (`open -b`, so LaunchServices finds it wherever it's installed), then waits until its socket
+ * answers. The socket opens last in the helper's startup, so once it answers, routes are already in place.
+ */
+export async function startHelper(options: ClientOptions & { waitMs?: number } = {}): Promise<State> {
+  await new Promise<void>((resolve, reject) => {
+    execFile("open", ["-b", HELPER_BUNDLE_ID], (error) =>
+      error ? reject(new Error(`Couldn't launch AudioRouter (${HELPER_BUNDLE_ID}). Is it installed?`)) : resolve(),
+    );
+  });
+
+  const deadline = Date.now() + (options.waitMs ?? 5000);
+  for (;;) {
+    try {
+      return await getState(options);
+    } catch (error) {
+      if (!(error instanceof HelperNotRunningError) || Date.now() > deadline) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
+  }
+}
+
+/**
+ * One HTTP request over the Unix socket. Resolves with the parsed JSON body (undefined for 204), rejects with
+ * `HelperNotRunningError`, `ApiError`, or a plain `Error` for anything unexpected.
+ */
+function request<T>(method: string, urlPath: string, body: unknown, options: ClientOptions): Promise<T> {
+  const payload = body === undefined ? undefined : JSON.stringify(body);
+
+  return new Promise<T>((resolve, reject) => {
+    const req = http.request(
+      {
+        socketPath: options.socketPath ?? DEFAULT_SOCKET_PATH,
+        path: urlPath,
+        method,
+        // Content-Length, never chunked: the helper refuses Transfer-Encoding (docs/api.md ▸ Conventions).
+        headers: payload
+          ? { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) }
+          : undefined,
+        timeout: options.timeoutMs ?? 3000,
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (chunk: Buffer) => chunks.push(chunk));
+        res.on("error", reject);
+        res.on("end", () => {
+          const status = res.statusCode ?? 0;
+          const text = Buffer.concat(chunks).toString("utf8");
+          let json: unknown;
+          try {
+            json = text ? JSON.parse(text) : undefined;
+          } catch {
+            reject(new Error(`AudioRouter sent invalid JSON (${status}): ${text.slice(0, 200)}`));
+            return;
+          }
+
+          if (status >= 200 && status < 300) {
+            resolve(json as T);
+          } else {
+            const detail = (json as { error?: { code?: string; message?: string } } | undefined)?.error;
+            reject(new ApiError(status, detail?.code ?? "unknown", detail?.message ?? `HTTP ${status}`));
+          }
+        });
+      },
+    );
+
+    req.on("timeout", () => req.destroy(new Error("AudioRouter didn't answer in time")));
+    req.on("error", (error: NodeJS.ErrnoException) => {
+      const notRunning = error.code === "ENOENT" || error.code === "ECONNREFUSED" || error.code === "ENOTSOCK";
+      reject(notRunning ? new HelperNotRunningError(error) : error);
+    });
+    req.end(payload);
+  });
+}
