@@ -1,0 +1,230 @@
+import CoreAudio
+import Testing
+@testable import AudioRouter
+
+// MARK: - Fixtures
+
+private let speakers = "BuiltInSpeakerDevice"
+private let earpods = "AppleUSBAudioEngine:EarPods"
+
+/// An app as ProcessMonitor would report it: its main process, optional owned helpers and shared-helper objects.
+private func app(
+    _ bundleID: String, owned: [String] = [], shared: [AudioObjectID] = [], objectBase: AudioObjectID = 100
+) -> AudioApp {
+    let identity = AppIdentity(bundleID: bundleID, name: bundleID)
+    var processes = [AudioProcess(objectID: objectBase, pid: pid_t(objectBase), bundleID: bundleID,
+                                  processName: nil, isPlaying: false, app: identity)]
+    for (offset, helper) in owned.enumerated() {
+        let id = objectBase + 1 + AudioObjectID(offset)
+        processes.append(AudioProcess(objectID: id, pid: pid_t(id), bundleID: helper,
+                                      processName: nil, isPlaying: false, app: identity))
+    }
+    for object in shared {
+        processes.append(AudioProcess(objectID: object, pid: pid_t(object), bundleID: "com.apple.WebKit.GPU",
+                                      processName: nil, isPlaying: true, app: identity))
+    }
+    return AudioApp.group(processes)[0]
+}
+
+private func inputs(
+    _ rules: [Rule], devices: Set<String> = [speakers, earpods], apps: [AudioApp] = [],
+    permission: AudioCapturePermissionStatus = .granted
+) -> RouterInputs {
+    RouterInputs(permission: permission, rules: rules, deviceUIDs: devices, apps: apps)
+}
+
+private let music = Rule(bundleID: "com.apple.Music", deviceUID: earpods)
+private let musicBundleKey = RouteKey(bundleID: "com.apple.Music", kind: .bundle)
+
+/// Collects what the Router asks to persist.
+@MainActor final class LearnedHelpers {
+    var calls: [(bundleID: String, helperIDs: [String])] = []
+}
+
+// MARK: - Router
+
+@MainActor
+struct RouterTests {
+    let backend = FakeBackend()
+    let learned = LearnedHelpers()
+    let router: Router
+
+    init() {
+        let learned = learned
+        router = Router(backend: backend) { learned.calls.append(($0, $1)) }
+    }
+
+    @Test func aRuleWithItsDevicePresentStartsABundleTap() throws {
+        router.reconcile(inputs([music]))
+
+        let route = try #require(backend.running.first)
+        #expect(backend.running.count == 1)
+        #expect(route.target == .bundleIDs(["com.apple.Music"]))
+        #expect(route.outputUID == earpods)
+        #expect(router.running[musicBundleKey] == PlannedRoute(target: route.target, outputUID: earpods))
+        // Tapped before launch (spike 1.5c), so it waits for the app.
+        #expect(router.statuses["com.apple.Music"] == .waitingForApp)
+    }
+
+    @Test func runningAppMakesTheRuleActive() {
+        router.reconcile(inputs([music], apps: [app("com.apple.Music")]))
+        #expect(router.statuses["com.apple.Music"] == .active)
+    }
+
+    @Test func sameInputsTwiceChangeNothing() {
+        router.reconcile(inputs([music]))
+        router.reconcile(inputs([music]))
+        #expect(backend.started.count == 1)
+        #expect(backend.running.count == 1)
+    }
+
+    @Test func missingDeviceStartsNothing() {
+        router.reconcile(inputs([music], devices: [speakers]))
+        #expect(backend.started.isEmpty)
+        #expect(router.statuses["com.apple.Music"] == .deviceMissing)
+    }
+
+    @Test func unplugFallsBackAndReplugRestores() {
+        router.reconcile(inputs([music]))
+        let first = backend.started[0]
+
+        router.reconcile(inputs([music], devices: [speakers]))   // EarPods unplugged
+        #expect(first.isStopped)
+        #expect(backend.running.isEmpty)
+        #expect(router.statuses["com.apple.Music"] == .deviceMissing)
+        #expect(router.running.isEmpty)
+
+        router.reconcile(inputs([music]))                         // plugged back in
+        #expect(backend.running.count == 1)
+        #expect(backend.started.count == 2)
+        #expect(router.statuses["com.apple.Music"] == .waitingForApp)
+    }
+
+    @Test func changingTheDeviceStopsThenStarts() {
+        router.reconcile(inputs([music]))
+        var moved = music
+        moved.deviceUID = speakers
+        router.reconcile(inputs([moved]))
+
+        #expect(backend.started.map(\.outputUID) == [earpods, speakers])
+        #expect(backend.started[0].isStopped)
+        #expect(backend.running.map(\.outputUID) == [speakers])
+    }
+
+    @Test func deletingTheRuleStopsItsRoute() {
+        router.reconcile(inputs([music]))
+        router.reconcile(inputs([]))
+        #expect(backend.running.isEmpty)
+        #expect(router.statuses.isEmpty)
+    }
+
+    @Test func aFailedStartIsAnErrorAndIsRetried() {
+        backend.failure = { _, _ in .failed(.createTap, status: 560947818) }
+        router.reconcile(inputs([music]))
+        #expect(backend.running.isEmpty)
+        guard case .error(let message) = router.statuses["com.apple.Music"] else {
+            Issue.record("expected an error status, got \(String(describing: router.statuses["com.apple.Music"]))")
+            return
+        }
+        #expect(message.contains("process tap"))
+
+        backend.failure = { _, _ in nil }
+        router.reconcile(inputs([music]))
+        #expect(backend.running.count == 1)
+        #expect(router.statuses["com.apple.Music"] == .waitingForApp)
+    }
+
+    @Test(arguments: [AudioCapturePermissionStatus.denied, .notDetermined, .unknown])
+    func withoutPermissionNothingIsTapped(permission: AudioCapturePermissionStatus) {
+        router.reconcile(inputs([music]))
+        router.reconcile(inputs([music], permission: permission))   // revoked
+        #expect(backend.running.isEmpty)
+        #expect(router.statuses["com.apple.Music"] == .noPermission)
+    }
+
+    @Test func aNewOwnedHelperRebuildsTheTapAndIsLearned() {
+        let chrome = Rule(bundleID: "com.google.Chrome", deviceUID: earpods)
+        router.reconcile(inputs([chrome], apps: [app("com.google.Chrome")]))
+        #expect(backend.running.map(\.target) == [.bundleIDs(["com.google.Chrome"])])
+
+        let withHelper = app("com.google.Chrome", owned: ["com.google.Chrome.helper"])
+        router.reconcile(inputs([chrome], apps: [withHelper]))
+        #expect(backend.running.map(\.target) == [.bundleIDs(["com.google.Chrome", "com.google.Chrome.helper"])])
+        #expect(backend.started[0].isStopped)
+        #expect(learned.calls.map(\.bundleID) == ["com.google.Chrome"])
+        #expect(learned.calls.first?.helperIDs == ["com.google.Chrome.helper"])
+
+        // The store saved it; the reconcile that follows plans the identical tap: no second rebuild, nothing to learn.
+        let saved = Rule(bundleID: "com.google.Chrome", deviceUID: earpods, helperBundleIDs: ["com.google.Chrome.helper"])
+        router.reconcile(inputs([saved], apps: [withHelper]))
+        #expect(backend.started.count == 2)
+        #expect(learned.calls.count == 1)
+    }
+
+    @Test func savedHelpersAreTappedBeforeTheAppRuns() {
+        let saved = Rule(bundleID: "com.google.Chrome", deviceUID: earpods, helperBundleIDs: ["com.google.Chrome.helper"])
+        router.reconcile(inputs([saved]))
+        #expect(backend.running.map(\.target) == [.bundleIDs(["com.google.Chrome", "com.google.Chrome.helper"])])
+    }
+
+    @Test func sharedHelperGetsAnObjectTapThatFollowsTheProcess() {
+        let safari = Rule(bundleID: "com.apple.Safari", deviceUID: earpods)
+        router.reconcile(inputs([safari], apps: [app("com.apple.Safari", shared: [124])]))
+
+        let targets = Set(backend.running.map(\.target))
+        #expect(targets == [.bundleIDs(["com.apple.Safari"]), .processObjects([124])])
+        #expect(backend.running.allSatisfy { $0.outputUID == earpods })
+        #expect(router.statuses["com.apple.Safari"] == .active)
+
+        // The GPU process restarts with a new object ID → the object tap is rebuilt, the bundle tap stays.
+        router.reconcile(inputs([safari], apps: [app("com.apple.Safari", shared: [131])]))
+        #expect(Set(backend.running.map(\.target)) == [.bundleIDs(["com.apple.Safari"]), .processObjects([131])])
+        #expect(backend.started.count == 3)
+
+        // Safari quits → only the bundle tap remains, waiting for the next launch.
+        router.reconcile(inputs([safari]))
+        #expect(backend.running.map(\.target) == [.bundleIDs(["com.apple.Safari"])])
+        #expect(router.statuses["com.apple.Safari"] == .waitingForApp)
+    }
+
+    @Test func rulesAreIndependent() {
+        let safari = Rule(bundleID: "com.apple.Safari", deviceUID: speakers)
+        backend.failure = { target, _ in target == .bundleIDs(["com.apple.Safari"]) ? .outputDeviceNotFound(uid: speakers) : nil }
+        router.reconcile(inputs([music, safari]))
+
+        #expect(backend.running.map(\.target) == [.bundleIDs(["com.apple.Music"])])
+        #expect(router.statuses["com.apple.Music"] == .waitingForApp)
+        #expect(router.statuses["com.apple.Safari"]?.code == "error")
+    }
+
+    @Test func stopAllStopsEverything() {
+        router.reconcile(inputs([music, Rule(bundleID: "com.apple.Safari", deviceUID: speakers)]))
+        router.stopAll()
+        #expect(backend.running.isEmpty)
+        #expect(backend.started.allSatisfy { $0.stopCount == 1 })
+        #expect(router.running.isEmpty)
+    }
+}
+
+// MARK: - RoutePlan (pure)
+
+struct RoutePlanTests {
+    @Test func appsMatchRulesCaseInsensitively() {
+        let plan = RoutePlan(inputs([Rule(bundleID: "com.apple.music", deviceUID: earpods)], apps: [app("com.apple.Music")]))
+        #expect(plan.appsRunning == ["com.apple.music"])
+    }
+
+    @Test func helpersAreLearnedEvenWhileBlocked() {
+        let chrome = Rule(bundleID: "com.google.Chrome", deviceUID: earpods)
+        let plan = RoutePlan(inputs([chrome], devices: [speakers],
+                                    apps: [app("com.google.Chrome", owned: ["com.google.Chrome.helper"])]))
+        #expect(plan.routes.isEmpty)
+        #expect(plan.blocked["com.google.Chrome"] == .deviceMissing)
+        #expect(plan.helpersToLearn["com.google.Chrome"] == ["com.google.Chrome.helper"])
+    }
+
+    @Test func statusCodesMatchTheAPIContract() {
+        #expect([RuleStatus.active, .waitingForApp, .deviceMissing, .noPermission, .error("x")].map(\.code)
+                == ["active", "waiting-for-app", "device-missing", "no-permission", "error"])
+    }
+}
