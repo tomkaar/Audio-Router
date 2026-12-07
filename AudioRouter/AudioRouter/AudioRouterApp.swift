@@ -5,6 +5,7 @@ import SwiftUI
 @main
 struct AudioRouterApp: App {
     @State private var permission: AudioCapturePermission
+    @State private var spike = SpikeController()  // TEMPORARY: steps 1.4–1.5
 
     init() {
         Log.app.info("AudioRouter \(Self.version, privacy: .public) starting (tests: \(AppEnvironment.isRunningTests))")
@@ -19,7 +20,7 @@ struct AudioRouterApp: App {
 
     var body: some Scene {
         MenuBarExtra("AudioRouter", systemImage: "hifispeaker.2") {
-            StatusMenu(permission: permission)
+            StatusMenu(permission: permission, spike: spike)
         }
     }
 

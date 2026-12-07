@@ -1,4 +1,5 @@
 import CoreAudio
+import Foundation
 
 // Device-level reads on top of the generic helpers in AudioObjectID+Properties.swift.
 // (`AudioDeviceID` is just a typealias for `AudioObjectID`; these only make sense on device objects.)
@@ -59,6 +60,20 @@ extension AudioObjectID {
     /// (The EarPods have both: an output stream for the earbuds and an input stream for the mic.)
     func readStreams(scope: AudioScope) throws -> [AudioStreamID] {
         try readArray(kAudioDevicePropertyStreams, scope: scope)
+    }
+
+    /// Polls `DeviceIsAlive` until true or until the timeout. Used right after creating an aggregate device.
+    ///
+    /// Between polls it runs the current thread's run loop for 10 ms, so HAL notifications can be delivered while we
+    /// wait, allowing aggregates to finish setting up.
+    /// Caveat: when called on the main thread, other UI events can run during the wait.
+    func waitUntilAlive(timeout: TimeInterval) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        repeat {
+            if (try? readBool(kAudioDevicePropertyDeviceIsAlive)) == true { return true }
+            CFRunLoopRunInMode(.defaultMode, 0.01, false)
+        } while Date() < deadline
+        return false
     }
 
     /// Total channels across the device's output streams (2 for the speakers and the EarPods).

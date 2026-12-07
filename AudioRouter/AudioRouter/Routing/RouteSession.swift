@@ -1,0 +1,158 @@
+import CoreAudio
+import Foundation
+
+/// One app routed to one output device. Owns three HAL resources, created in this order:
+///
+///   1. **Process tap**: captures the app's audio. With `.mutedWhenTapped`, the app's normal output goes silent while
+///      we read the tap, which is what *moves* the audio instead of duplicating it.
+///   2. **Private aggregate device**: a virtual device made of the real output device plus the tap. The tap shows
+///      up as an input stream, the real device as the output. "Private" = only visible to our process.
+///   3. **IOProc**: our callback, run by the HAL on every audio cycle, copying tap input → device output.
+///
+/// Teardown is the reverse: stop the IOProc
+/// before destroying the device it runs on, and destroy the aggregate before the tap it contains.
+///
+/// Spike version (step 1.4): taps by **bundle ID** with process restore (macOS 26). Step 2.2 hardens it (preferred
+/// stereo channels, input streams off, async teardown, typed errors).
+///
+/// Not `@MainActor` on purpose: the IOProc closure is created in `start()`, and a closure created in a main-actor
+/// context would inherit that isolation, and Swift 6 would trap when the audio thread calls it.
+final class RouteSession {
+    let bundleID: String
+    let outputUID: String
+    let stats = IOStats()
+
+    private var tapID = AudioObjectID.unknown
+    private var aggregateID = AudioObjectID.unknown
+    private var ioProcID: AudioDeviceIOProcID?
+    /// The HAL calls our IOProc block on this high-priority queue.
+    private let ioQueue = DispatchQueue(label: "com.tommyk.AudioRouter.io", qos: .userInteractive)
+
+    /// Builds and starts the route. On failure, everything created so far is torn down before the error is rethrown.
+    init(bundleID: String, outputUID: String) throws {
+        self.bundleID = bundleID
+        self.outputUID = outputUID
+        do {
+            try start()
+        } catch {
+            stop()
+            throw error
+        }
+    }
+
+    deinit {
+        stop()
+    }
+
+    // MARK: - Start
+
+    private func start() throws {
+        // Resolve the output's *current* device ID from its stable UID, right before use.
+        guard let outputID = try AudioObjectID.deviceID(forUID: outputUID) else {
+            throw CoreAudioError(status: kAudioHardwareBadDeviceError, operation: "find output device \(outputUID)")
+        }
+        let outputIsBluetooth = AudioDevice.Transport(rawValue: (try? outputID.readTransportType()) ?? 0).isBluetooth
+
+        // 1. Process tap, by bundle ID.
+        let tapDescription = CATapDescription(stereoMixdownOfProcesses: [])  // no process object IDs…
+        tapDescription.bundleIDs = [bundleID]                               // …the bundle ID instead (macOS 26)
+        tapDescription.isProcessRestoreEnabled = true                       // follow the app across relaunches
+        tapDescription.uuid = UUID()                                        // the aggregate refers to the tap by this
+        tapDescription.name = "AudioRouter tap: \(bundleID)"
+        tapDescription.muteBehavior = .mutedWhenTapped                      // silence the original output while tapped
+        tapDescription.isPrivate = true                                     // invisible to other processes
+
+        var tapID = AudioObjectID.unknown
+        try CoreAudioError.check(AudioHardwareCreateProcessTap(tapDescription, &tapID), "create process tap")
+        self.tapID = tapID
+
+        if let format: AudioStreamBasicDescription = try? tapID.read(kAudioTapPropertyFormat) {
+            Log.routing.info("""
+                Tap \(tapID) for \(self.bundleID, privacy: .public): \(format.mSampleRate) Hz, \
+                \(format.mChannelsPerFrame) ch, format flags 0x\(String(format.mFormatFlags, radix: 16), privacy: .public)
+                """)
+        }
+
+        // 2. Private aggregate device = output device + tap.
+        let description: [String: Any] = [
+            kAudioAggregateDeviceNameKey: AudioDevice.ownAggregatePrefix + bundleID,
+            kAudioAggregateDeviceUIDKey: UUID().uuidString,
+            kAudioAggregateDeviceMainSubDeviceKey: outputUID,    // the device the aggregate is built around…
+            kAudioAggregateDeviceClockDeviceKey: outputUID,      // …and whose clock it runs on
+            kAudioAggregateDeviceIsPrivateKey: true,
+            kAudioAggregateDeviceIsStackedKey: true,
+            kAudioAggregateDeviceTapAutoStartKey: true,          // start the tap when the device starts
+            kAudioAggregateDeviceSubDeviceListKey: [
+                // The only sub-device is also the clock, so it needs no drift compensation.
+                [kAudioSubDeviceUIDKey: outputUID, kAudioSubDeviceDriftCompensationKey: false],
+            ],
+            kAudioAggregateDeviceTapListKey: [
+                // Drift compensation resamples the tap to match the output clock. Off for Bluetooth: there it causes
+                // rhythmic crackle.
+                [kAudioSubTapUIDKey: tapDescription.uuid.uuidString, kAudioSubTapDriftCompensationKey: !outputIsBluetooth],
+            ],
+        ]
+
+        var aggregateID = AudioObjectID.unknown
+        try CoreAudioError.check(
+            AudioHardwareCreateAggregateDevice(description as CFDictionary, &aggregateID), "create aggregate device"
+        )
+        self.aggregateID = aggregateID
+
+        // 3. A new aggregate takes a moment to come alive. Starting it too early fails.
+        guard aggregateID.waitUntilAlive(timeout: 2) else {
+            throw CoreAudioError(status: kAudioHardwareNotRunningError, operation: "wait for aggregate to come alive",
+                                 objectID: aggregateID)
+        }
+
+        // 4. IOProc. The block captures only `stats` (Sendable, lock-free): never `self`, never main-actor state.
+        //    `@Sendable` guarantees the closure has no actor isolation of its own.
+        let stats = self.stats
+        var procID: AudioDeviceIOProcID?
+        try CoreAudioError.check(
+            AudioDeviceCreateIOProcIDWithBlock(&procID, aggregateID, ioQueue) { @Sendable _, input, _, output, _ in
+                AudioCopy.copyTapToOutput(input: input, output: output, stats: stats)
+            },
+            "create IOProc", objectID: aggregateID
+        )
+        self.ioProcID = procID
+
+        // 5. Go.
+        try CoreAudioError.check(AudioDeviceStart(aggregateID, procID), "start aggregate device", objectID: aggregateID)
+
+        Log.routing.info("""
+            Routing \(self.bundleID, privacy: .public) → \(self.outputUID, privacy: .public) \
+            (tap \(tapID), aggregate \(aggregateID), bluetooth: \(outputIsBluetooth))
+            """)
+    }
+
+    // MARK: - Stop
+
+    /// Tears down whatever exists, in reverse order. Safe to call more than once.
+    ///
+    /// Spike version: runs synchronously on the caller's thread. `AudioDeviceDestroyIOProcID` waits for a running
+    /// callback to finish (at most one cycle, about 10 ms). Step 2.2 moves teardown off the main thread.
+    func stop() {
+        if aggregateID.isValid, let procID = ioProcID {
+            logIfFailed(AudioDeviceStop(aggregateID, procID), "stop aggregate device")
+            logIfFailed(AudioDeviceDestroyIOProcID(aggregateID, procID), "destroy IOProc")
+        }
+        ioProcID = nil
+
+        if aggregateID.isValid {
+            logIfFailed(AudioHardwareDestroyAggregateDevice(aggregateID), "destroy aggregate device")
+            Log.routing.info("Stopped routing \(self.bundleID, privacy: .public) (aggregate \(self.aggregateID))")
+        }
+        aggregateID = .unknown
+
+        if tapID.isValid {
+            logIfFailed(AudioHardwareDestroyProcessTap(tapID), "destroy process tap")
+        }
+        tapID = .unknown
+    }
+
+    private func logIfFailed(_ status: OSStatus, _ operation: String) {
+        guard status != noErr else { return }
+        Log.routing.error("\(operation, privacy: .public) failed: \(CoreAudioError.describe(status), privacy: .public)")
+    }
+}
