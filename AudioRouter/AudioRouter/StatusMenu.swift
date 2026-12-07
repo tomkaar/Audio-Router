@@ -2,14 +2,15 @@ import AppKit
 import CoreAudio
 import SwiftUI
 
-/// The menu-bar menu: permission status and output devices. Later steps add routes.
+/// The menu-bar menu: permission status, output devices and what's playing. Later steps add routes.
 ///
 /// Devices come from `DeviceMonitor`, which updates live; because it's `@Observable`, SwiftUI re-renders the menu
-/// whenever `devices` or `defaultOutputUID` change. Permission has no change notification, so it's re-read whenever
+/// whenever `devices` or `defaultOutputUID` change. `ProcessMonitor` works the same way for "Playing Now". Permission has no change notification, so it's re-read whenever
 /// the menu opens.
 struct StatusMenu: View {
     let permission: AudioCapturePermission
     let deviceMonitor: DeviceMonitor
+    let processMonitor: ProcessMonitor
     #if DEBUG
     let debugRoutes: DebugRoutes
     #endif
@@ -49,6 +50,10 @@ struct StatusMenu: View {
                     }
                 }
             }
+
+            Divider()
+
+            playingSection
 
             Divider()
 
@@ -93,6 +98,59 @@ struct StatusMenu: View {
         }
     }
     #endif
+
+    /// Playing apps, each with a submenu showing how its processes were classified (what the Router will tap).
+    /// Apps that are audio clients but silent sit in one submenu, handy to check Chrome's helpers while paused.
+    @ViewBuilder private var playingSection: some View {
+        Section("Playing Now") {
+            if let error = processMonitor.lastError {
+                Text(verbatim: "Error: \(error)")
+            }
+            let playing = processMonitor.playingApps
+            if playing.isEmpty {
+                Text("Nothing playing")
+            }
+            ForEach(playing) { app in
+                Menu(title(for: app)) { appDetails(app) }
+            }
+            let silent = processMonitor.apps.filter { !$0.isPlaying }
+            if !silent.isEmpty {
+                Menu("Other Audio Clients (\(silent.count))") {
+                    ForEach(silent) { app in
+                        Menu(app.name) { appDetails(app) }
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func appDetails(_ app: AudioApp) -> some View {
+        Text(verbatim: app.bundleID)
+        Text(verbatim: "Owned helpers (bundle tap): \(list(app.ownedHelperBundleIDs))")
+        Text(verbatim: "Shared helpers (object tap): \(list(app.sharedHelperObjectIDs.map { "#\($0)" }))")
+        Divider()
+        ForEach(app.members, id: \.process.objectID) { member in
+            Text(verbatim: line(for: member))
+        }
+    }
+
+    private func title(for app: AudioApp) -> String {
+        app.playingVia.isEmpty ? app.name : "\(app.name)  (via \(app.playingVia.joined(separator: ", ")))"
+    }
+
+    private func line(for member: AudioApp.Member) -> String {
+        let role = switch member.role {
+        case .main: "main"
+        case .ownedHelper: "owned"
+        case .sharedHelper: "shared"
+        }
+        let state = member.process.isPlaying ? "▶" : "·"
+        return "\(state) \(member.process.label)  · pid \(member.process.pid) · #\(member.process.objectID) · \(role)"
+    }
+
+    private func list(_ items: [String]) -> String {
+        items.isEmpty ? "none" : items.joined(separator: ", ")
+    }
 
     private var permissionLine: String {
         let label = switch permission.status {

@@ -6,6 +6,7 @@ import SwiftUI
 struct AudioRouterApp: App {
     @State private var permission: AudioCapturePermission
     @State private var deviceMonitor: DeviceMonitor
+    @State private var processMonitor: ProcessMonitor
     #if DEBUG
     @State private var debugRoutes = DebugRoutes()  // TEMPORARY: step 2.2 → 2.8
     #endif
@@ -24,14 +25,20 @@ struct AudioRouterApp: App {
         let deviceMonitor = DeviceMonitor()
         deviceMonitor.start()
         _deviceMonitor = State(initialValue: deviceMonitor)
+
+        // Same for processes: reading the process list needs no permission (only tapping does).
+        let processMonitor = ProcessMonitor()
+        processMonitor.start()
+        _processMonitor = State(initialValue: processMonitor)
     }
 
     var body: some Scene {
         MenuBarExtra("AudioRouter", systemImage: "hifispeaker.2") {
             #if DEBUG
-            StatusMenu(permission: permission, deviceMonitor: deviceMonitor, debugRoutes: debugRoutes)
+            StatusMenu(permission: permission, deviceMonitor: deviceMonitor, processMonitor: processMonitor,
+                       debugRoutes: debugRoutes)
             #else
-            StatusMenu(permission: permission, deviceMonitor: deviceMonitor)
+            StatusMenu(permission: permission, deviceMonitor: deviceMonitor, processMonitor: processMonitor)
             #endif
         }
     }

@@ -9,5 +9,6 @@ enum Log {
     static let app = Logger(subsystem: subsystem, category: "app")
     static let permission = Logger(subsystem: subsystem, category: "permission")
     static let devices = Logger(subsystem: subsystem, category: "devices")
+    static let processes = Logger(subsystem: subsystem, category: "processes")
     static let routing = Logger(subsystem: subsystem, category: "routing")
 }
