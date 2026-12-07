@@ -44,3 +44,26 @@ A rule `app → device` turns into up to two taps, each its own `RouteSession` (
 Hard rules from the spike:
 - **Never create taps unless permission is `granted`** (1.5g: denied = silent *and* muted everywhere).
 - Hardware-input disabling (`IOProcStreamUsage`) isn't needed with this aggregate setup (1.5e/f); only revisit if a device shows a mic dot.
+
+## Orphans and crash cleanup (step 2.7, 2026-12-07)
+Probe: one process creates a private and a public aggregate (no tap), a second process lists devices, then the
+creator is killed with `kill -9`.
+
+| | Creator sees it | Other process sees it | After `kill -9` of creator |
+|---|---|---|---|
+| private aggregate (what we create) | ✓ | ✗ | not visible to anyone |
+| public aggregate | ✓ | ✓ | **still there** (real orphan, until destroyed) |
+
+Also seen: the device list updates asynchronously. Right after a create or destroy, the same process can still read
+the old list for a moment.
+
+Consequences:
+- A launch-time sweep by name can only ever find **public** aggregates. Kept as cheap
+  insurance (`OrphanCleanup`), but it doesn't address `kill -9` with private aggregates.
+- The SDK header says a private aggregate "is not persistent across launches of the process that created it". Whether
+  coreaudiod also drops the private **tap** right away (so a `.mutedWhenTapped` app is audible again) is checked by ear:
+  route Music, `kill -9` AudioRouter → does Music come back on the speakers? Result decides whether a signal-handler
+  CrashGuard is needed: _pending_.
+- Clean exits (Quit, SIGTERM, SIGINT) are handled by `Shutdown`: signals arrive through a `DispatchSource` (ordinary
+  code on the main queue, not a signal handler), all paths end in `willTerminate`, which stops routes and waits for
+  their teardown.

@@ -7,12 +7,19 @@ struct AudioRouterApp: App {
     @State private var permission: AudioCapturePermission
     @State private var deviceMonitor: DeviceMonitor
     @State private var processMonitor: ProcessMonitor
+    @State private var shutdown: Shutdown
     #if DEBUG
-    @State private var debugRoutes = DebugRoutes()  // TEMPORARY: step 2.2 → 2.8
+    @State private var debugRoutes: DebugRoutes  // TEMPORARY: step 2.2 → 2.8
     #endif
 
     init() {
         Log.app.info("AudioRouter \(Self.version, privacy: .public) starting (tests: \(AppEnvironment.isRunningTests))")
+
+        // Before any route exists: afterwards the sweep would destroy our own live aggregates.
+        OrphanCleanup.destroyLeftoverAggregates()
+        let shutdown = Shutdown(handleSignals: !AppEnvironment.isRunningTests)
+        _shutdown = State(initialValue: shutdown)
+
         let permission = AudioCapturePermission()
         // Ask at launch, so the prompt appears right away instead of at the first route.
         // Skipped under unit tests: the test bundle runs inside this app and must not pop up dialogs.
@@ -30,6 +37,12 @@ struct AudioRouterApp: App {
         let processMonitor = ProcessMonitor()
         processMonitor.start()
         _processMonitor = State(initialValue: processMonitor)
+
+        #if DEBUG
+        let debugRoutes = DebugRoutes()
+        _debugRoutes = State(initialValue: debugRoutes)
+        shutdown.onTerminate { debugRoutes.stop() }
+        #endif
     }
 
     var body: some Scene {

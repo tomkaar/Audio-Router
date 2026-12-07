@@ -176,11 +176,17 @@ final class RouteSession {
         }
     }
 
-    /// Like `stop()`, but blocks until teardown has finished. For app termination, where a pending async teardown
-    /// would never run and leave an orphaned aggregate behind.
+    /// Like `stop()`, but blocks until teardown has finished.
     func stopAndWait() {
         stop()
-        Self.teardownQueue.sync {}  // runs after every teardown queued before it
+        Self.waitForPendingTeardowns()
+    }
+
+    /// Blocks until every teardown queued so far (by any session) has finished. Used at quit: the process exits right
+    /// after, and a teardown still waiting on the queue would never run. (The HAL drops our private objects when the
+    /// process dies, but a clean stop ends the IOProc properly and is logged.)
+    static func waitForPendingTeardowns() {
+        teardownQueue.sync {}  // a serial queue: this runs after everything queued before it
     }
 }
 
