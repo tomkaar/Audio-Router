@@ -5,6 +5,7 @@ import SwiftUI
 @main
 struct AudioRouterApp: App {
     @State private var permission: AudioCapturePermission
+    @State private var deviceMonitor: DeviceMonitor
 
     init() {
         Log.app.info("AudioRouter \(Self.version, privacy: .public) starting (tests: \(AppEnvironment.isRunningTests))")
@@ -15,11 +16,16 @@ struct AudioRouterApp: App {
             permission.requestIfNeeded()
         }
         _permission = State(initialValue: permission)
+
+        // Reading devices never prompts, so this also runs under tests (harmless, and it exercises the listeners).
+        let deviceMonitor = DeviceMonitor()
+        deviceMonitor.start()
+        _deviceMonitor = State(initialValue: deviceMonitor)
     }
 
     var body: some Scene {
         MenuBarExtra("AudioRouter", systemImage: "hifispeaker.2") {
-            StatusMenu(permission: permission)
+            StatusMenu(permission: permission, deviceMonitor: deviceMonitor)
         }
     }
 

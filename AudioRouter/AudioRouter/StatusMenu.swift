@@ -4,14 +4,12 @@ import SwiftUI
 
 /// The menu-bar menu: permission status and output devices. Later steps add routes.
 ///
-/// Permission status and the device list are re-read whenever the menu opens. Step 2.1 replaces the device part
-/// with a `DeviceMonitor` that listens to the HAL and updates automatically when you plug or unplug something.
+/// Devices come from `DeviceMonitor`, which updates live; because it's `@Observable`, SwiftUI re-renders the menu
+/// whenever `devices` or `defaultOutputUID` change. Permission has no change notification, so it's re-read whenever
+/// the menu opens.
 struct StatusMenu: View {
     let permission: AudioCapturePermission
-
-    @State private var devices: [AudioDevice] = []
-    @State private var defaultUID: String?
-    @State private var loadError: String?
+    let deviceMonitor: DeviceMonitor
 
     var body: some View {
         Group {
@@ -34,10 +32,10 @@ struct StatusMenu: View {
             Divider()
 
             Section("Output Devices") {
-                if let loadError {
-                    Text("Error: \(loadError)")
+                if let error = deviceMonitor.lastError {
+                    Text(verbatim: "Error: \(error)")
                 }
-                ForEach(devices) { device in
+                ForEach(deviceMonitor.devices) { device in
                     Menu(title(for: device)) {
                         Text(verbatim: "UID: \(device.uid)")
                         Text(verbatim: "\(device.transport) · \(device.outputChannels) ch · ID \(device.objectID)")
@@ -47,7 +45,6 @@ struct StatusMenu: View {
                         }
                     }
                 }
-                Button("Refresh Devices", action: reload)
             }
 
             Divider()
@@ -59,7 +56,6 @@ struct StatusMenu: View {
         }
         .onAppear {
             permission.refresh()
-            reload()
         }
     }
 
@@ -75,16 +71,6 @@ struct StatusMenu: View {
     }
 
     private func title(for device: AudioDevice) -> String {
-        device.uid == defaultUID ? "\(device.name)  (default)" : device.name
-    }
-
-    private func reload() {
-        do {
-            devices = try AudioDevice.currentOutputDevices()
-            defaultUID = try? AudioObjectID.readDefaultOutputDevice().readDeviceUID()
-            loadError = nil
-        } catch {
-            loadError = String(describing: error)
-        }
+        device.uid == deviceMonitor.defaultOutputUID ? "\(device.name)  (default)" : device.name
     }
 }
