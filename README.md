@@ -1,10 +1,174 @@
 # raycast-audio-poc
 
-Per-app audio output routing on macOS, e.g. Spotify on the speakers while Zoom plays in the headphones.
+Per-app audio output routing on macOS, controlled from Raycast: Music in the EarPods while Safari plays on the
+speakers. macOS has no setting for this, so a small helper app does it with CoreAudio process taps.
 
-- **`AudioRouter/`**: a small menu-bar helper app (Swift, macOS 26+). It routes chosen apps to chosen output devices using
-  CoreAudio process taps, and exposes a JSON API on a Unix socket.
-- **`raycast-extension/`**: a personal Raycast extension that lists apps and devices and talks to AudioRouter.
-- **`docs/`**: the socket API contract and notes.
+| Folder | What |
+|---|---|
+| [`AudioRouter/`](AudioRouter/) | Menu-bar helper app (Swift 6, macOS 26+). Does the routing; serves a JSON API on a Unix socket |
+| [`raycast-extension/`](raycast-extension/) | Personal Raycast extension, one command: **Route App Audio** |
+| [`scripts/install.sh`](scripts/install.sh) | Builds AudioRouter and installs it to `/Applications` |
+| [`docs/api.md`](docs/api.md) | The socket API contract |
+| [`docs/spike-notes.md`](docs/spike-notes.md) | Experiments and findings that shaped the design |
 
-Status: work in progress.
+## How it works
+
+```
+Raycast ── HTTP/JSON over ~/Library/Application Support/AudioRouter/ctl.sock ──▶ AudioRouter (menu bar)
+                                                                                     │
+           rules.json ◀── RulesStore                                                 │
+                                                                                     ▼
+   per rule:  process tap (mutes the app) ──▶ private aggregate device ──▶ IOProc copies tap → rule's device
+```
+
+For each rule, AudioRouter creates a **process tap** on the app (which takes its audio and mutes it everywhere
+else), a private **aggregate device** around the rule's output device, and an **IOProc** that copies the tapped
+audio into that device in real time. Apps without a rule are never touched.
+
+- **Bundle-ID taps** (macOS 26): a tap names the app by bundle ID and follows it across quits and relaunches, so a
+  rule works before the app is even running.
+- **Hybrid taps**: helper processes with the app's own ID prefix (`com.google.Chrome.helper`) are added to that
+  bundle tap and remembered in `rules.json`. Shared helpers attributed to the app (Safari's `com.apple.WebKit.GPU`)
+  get an extra tap on their exact process.
+- **Router**: one place decides which taps should exist from rules, connected devices, running apps and permission,
+  compares that with what runs, and starts/stops the difference. Unplug a rule's device and its app falls back to the
+  default output; plug it back in and the route returns.
+- **Crash-safe**: taps and aggregates are private to the process, so macOS removes them if AudioRouter dies, even
+  with `kill -9`, and the apps play normally again.
+
+The source is commented for learning: start at [`AppModel.swift`](AudioRouter/AudioRouter/AppModel.swift), then
+[`Router.swift`](AudioRouter/AudioRouter/Routing/Router.swift) and
+[`RouteSession.swift`](AudioRouter/AudioRouter/Routing/RouteSession.swift).
+
+## Requirements
+
+- macOS 26 or later (bundle-ID process taps)
+- Xcode 26, with an Apple Development signing identity (team set in the project). A stable signature keeps the audio
+  permission across rebuilds
+- Raycast, Node 23.6 or later (the extension's tests run TypeScript directly)
+
+## Setup
+
+1. **Install the helper**
+   ```sh
+   scripts/install.sh
+   ```
+   Builds Release, quits a running AudioRouter cleanly, installs `/Applications/AudioRouter.app` and starts it.
+   Rerun it after pulling changes.
+2. **Allow System Audio Recording** when macOS asks (or in System Settings ▸ Privacy & Security ▸ Screen & System
+   Audio Recording ▸ *System Audio Recording Only*). AudioRouter routes nothing until it's granted. The purple dot in
+   the menu bar while routing is the system's recording indicator, as expected for taps.
+3. **Launch at Login**: turn it on in AudioRouter's menu (the speaker icon in the menu bar).
+4. **Raycast extension**
+   ```sh
+   cd raycast-extension
+   npm install
+   npm run dev
+   ```
+   This adds **Route App Audio** to Raycast (development mode, rebuilt on every save). Raycast keeps the extension
+   after you stop `npm run dev`.
+
+## Use
+
+Open **Route App Audio** in Raycast:
+
+| Section | Shows |
+|---|---|
+| Permission | only when System Audio Recording isn't granted; ↵ opens the settings |
+| Saved Rules | each routed app with its device and status (Active, Waiting for App, Device Missing, No Permission, Error) |
+| Playing Now | apps making sound that have no rule |
+| Applications | every installed app, while you type |
+
+Actions on every app: **↵ Route to ▸ device**, **⌃X Follow System Default** (remove the rule), **⌘⇧C Copy Bundle
+ID**, **⌘R Refresh**. If AudioRouter isn't running, ↵ starts it.
+
+AudioRouter's menu shows the same rules with their taps, the output devices (with UIDs), what's playing, the API
+status and Launch at Login.
+
+### rules.json
+
+Rules live in `~/Library/Application Support/AudioRouter/rules.json` and can be edited by hand (relaunch
+AudioRouter afterwards; it reads the file at startup):
+
+```json
+{
+  "version" : 1,
+  "rules" : [
+    { "bundleID" : "com.apple.Music", "appName" : "Music", "deviceUID" : "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1" }
+  ]
+}
+```
+
+Device UIDs are in AudioRouter's menu (Output Devices ▸ device ▸ Copy UID) or in `GET /v1/state`.
+`helperBundleIDs` is filled in automatically. A file that can't be read is moved to `rules.corrupt.json` and
+AudioRouter starts with no rules.
+
+### API
+
+Anything that can speak HTTP over a Unix socket can control AudioRouter:
+
+```sh
+S=~/Library/Application\ Support/AudioRouter/ctl.sock
+curl -s --unix-socket "$S" http://localhost/v1/state
+curl -s --unix-socket "$S" -X PUT -d '{"deviceUID":"BuiltInSpeakerDevice"}' http://localhost/v1/rules/com.apple.Music
+curl -s --unix-socket "$S" -X DELETE http://localhost/v1/rules/com.apple.Music
+```
+
+Full contract: [`docs/api.md`](docs/api.md).
+
+## Troubleshooting
+
+### Logs
+
+Everything AudioRouter does is in the unified log:
+
+```sh
+log stream --level info --predicate 'subsystem == "com.tommyk.AudioRouter"'
+log show --last 1h --info --predicate 'subsystem == "com.tommyk.AudioRouter" AND category == "routing"'
+```
+
+| Category | What |
+|---|---|
+| `app` | startup, shutdown, Launch at Login |
+| `api` | every request with status and time: `PUT /v1/rules/com.apple.Music → 200 (2ms)` |
+| `permission` | System Audio Recording status changes |
+| `devices` | output devices connected/disconnected, default output |
+| `processes` | apps starting/stopping playback (`Playing: Safari via com.apple.WebKit.GPU`) |
+| `rules` | rules.json loaded, rules saved/removed |
+| `routing` | routes started/stopped, learned helpers, tap errors |
+
+### Common problems
+
+| Symptom | Cause and fix |
+|---|---|
+| Raycast: "AudioRouter isn't running" | Press ↵ to start it, or run `scripts/install.sh` if it isn't installed |
+| Rules show **No Permission** | Allow AudioRouter under System Audio Recording (see Setup). Noticed within ~5 s |
+| Permission is stuck or the prompt never comes | Remove AudioRouter from the list in System Settings (–), or reset it with `tccutil reset AudioCapture com.tommyk.AudioRouter` (the service behind `kTCCServiceAudioCapture`; untested here), then relaunch AudioRouter to get the prompt again |
+| Menu says `API: Another AudioRouter is already serving …` | Two copies are running (e.g. Xcode's and the installed one). Quit one |
+| A rule shows **Device Missing** | The device isn't connected; the app plays on the default output until it is |
+| A rule shows **Error** | Hover the tag in Raycast or open the rule in the menu for the reason; check the `routing` log. Retried on the next change of rules, devices, apps or permission |
+| Chrome or a browser tab isn't routed | The audio comes from a helper process. Play something once while routed: the helper is learned and the tap rebuilt (`Learned helpers for …` in the log) |
+| Menu says "Running from a build folder" | Launch at Login would point at that build. Install with `scripts/install.sh` and use the installed copy |
+| Leftover devices in Audio MIDI Setup | Shouldn't happen (all private); AudioRouter removes any public `AudioRouter-*` aggregate at launch |
+
+## Development
+
+```sh
+# Helper: build and unit tests (131 tests; no real taps, the Router runs against a fake backend)
+cd AudioRouter && xcodebuild test -scheme AudioRouter -destination 'platform=macOS' -derivedDataPath build
+
+# Extension: API client tests against a fake helper, lint, build
+cd raycast-extension && npm test && npm run lint && npm run build
+```
+
+Running AudioRouter from Xcode (⌘R) while the installed copy runs: quit the installed one first, the second copy
+can't open the API socket.
+
+## Limitations
+
+- Personal tool: Raycast development mode, not in the Store; AudioRouter is signed for development, not notarized.
+- Relies on two private macOS functions (TCC permission check, responsible-process lookup). If a future macOS removes
+  them, permission shows as `unknown` and Safari's helper can't be attributed.
+- Bluetooth output is untested (drift compensation is set for it, but there was no Bluetooth device to try).
+- A rule in **Error** is retried on the next change, not on a timer.
+- No per-app volume yet (planned next).
