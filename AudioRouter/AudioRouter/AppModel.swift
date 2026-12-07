@@ -22,6 +22,8 @@ final class AppModel {
     let processes: ProcessMonitor
     let store: RulesStore
     let router: Router
+    /// The login item toggle. Not part of routing; here so the menu finds everything in one place.
+    let launchAtLogin = LaunchAtLogin()
     /// The HTTP API on the Unix socket (routes in API/APIRoutes.swift). nil when disabled (tests).
     @ObservationIgnored private(set) var server: SocketServer?
     /// One line for the menu: where the API listens, or why it doesn't.

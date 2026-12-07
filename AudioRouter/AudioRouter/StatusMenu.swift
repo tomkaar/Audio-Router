@@ -61,6 +61,10 @@ struct StatusMenu: View {
 
             Divider()
 
+            launchAtLoginSection
+
+            Divider()
+
             Button("Quit AudioRouter") {
                 NSApplication.shared.terminate(nil)
             }
@@ -68,6 +72,25 @@ struct StatusMenu: View {
         }
         .onAppear {
             permission.refresh()
+            model.launchAtLogin.refresh()  // the user may have changed it in System Settings
+        }
+    }
+
+    /// A checkmark item, plus a note when it needs approval or when this copy isn't the installed one.
+    @ViewBuilder private var launchAtLoginSection: some View {
+        let launchAtLogin = model.launchAtLogin
+        Toggle("Launch at Login", isOn: Binding(
+            get: { launchAtLogin.isEnabled },
+            set: { launchAtLogin.setEnabled($0) }
+        ))
+        if let note = LaunchAtLogin.note(status: launchAtLogin.status, bundlePath: Bundle.main.bundlePath) {
+            Text(verbatim: note)
+        }
+        if launchAtLogin.status == .requiresApproval {
+            Button("Open Login Items Settings…") { launchAtLogin.openLoginItemsSettings() }
+        }
+        if let error = launchAtLogin.lastError {
+            Text(verbatim: "⚠ \(error)")
         }
     }
 
