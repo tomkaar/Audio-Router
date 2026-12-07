@@ -6,14 +6,7 @@ import SwiftUI
 struct AudioRouterApp: App {
     var body: some Scene {
         MenuBarExtra("AudioRouter", systemImage: "hifispeaker.2") {
-            Text("AudioRouter \(Self.version)")
-
-            Divider()
-
-            Button("Quit AudioRouter") {
-                NSApplication.shared.terminate(nil)
-            }
-            .keyboardShortcut("q")
+            StatusMenu()
         }
     }
 

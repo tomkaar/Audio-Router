@@ -1,0 +1,72 @@
+import CoreAudio
+
+// Device-level reads on top of the generic helpers in AudioObjectID+Properties.swift.
+// (`AudioDeviceID` is just a typealias for `AudioObjectID`; these only make sense on device objects.)
+
+extension AudioObjectID {
+    // MARK: System-level
+
+    /// Every audio device the HAL knows about: inputs, outputs, virtual devices and aggregates.
+    static func readDeviceList() throws -> [AudioDeviceID] {
+        try AudioObjectID.system.readArray(kAudioHardwarePropertyDevices)
+    }
+
+    /// The output selected in System Settings ▸ Sound. (Not the *system* output used for alert sounds, which is separate.)
+    static func readDefaultOutputDevice() throws -> AudioDeviceID {
+        try AudioObjectID.system.read(kAudioHardwarePropertyDefaultOutputDevice)
+    }
+
+    /// The device's *current* runtime ID for a UID, or nil if no such device is connected.
+    /// The UID is the stable identity; the ID can change when a device reconnects, so always resolve again right
+    /// before using it.
+    static func deviceID(forUID uid: String) throws -> AudioDeviceID? {
+        let id: AudioDeviceID = try AudioObjectID.system.read(
+            kAudioHardwarePropertyTranslateUIDToDevice, qualifier: uid as CFString
+        )
+        return id.isValid ? id : nil
+    }
+
+    // MARK: Per device
+
+    /// Stable identifier, e.g. "BuiltInSpeakerDevice". Survives reconnects and reboots. This is what we persist.
+    func readDeviceUID() throws -> String {
+        try readString(kAudioDevicePropertyDeviceUID)
+    }
+
+    /// Human-readable name, e.g. "MacBook Pro Speakers".
+    func readName() throws -> String {
+        try readString(kAudioObjectPropertyName)
+    }
+
+    /// How the device is connected: a four-character code such as 'bltn' (built-in), 'usb ', 'blue' (Bluetooth).
+    func readTransportType() throws -> UInt32 {
+        try read(kAudioDevicePropertyTransportType)
+    }
+
+    /// The object's class. Aggregate devices (including the ones we create) report `kAudioAggregateDeviceClassID`.
+    func readClassID() throws -> AudioClassID {
+        try read(kAudioObjectPropertyClass)
+    }
+
+    /// Drivers set this on maintenance/utility devices that shouldn't appear in pickers. System Settings respects it too.
+    /// Not every device has the property, so a missing one means "not hidden".
+    func readIsHidden() -> Bool {
+        guard has(kAudioDevicePropertyIsHidden) else { return false }
+        return (try? readBool(kAudioDevicePropertyIsHidden)) ?? false
+    }
+
+    /// The device's streams in one direction. A device is an *output* device exactly when it has output streams.
+    /// (The EarPods have both: an output stream for the earbuds and an input stream for the mic.)
+    func readStreams(scope: AudioScope) throws -> [AudioStreamID] {
+        try readArray(kAudioDevicePropertyStreams, scope: scope)
+    }
+
+    /// Total channels across the device's output streams (2 for the speakers and the EarPods).
+    /// Each stream reports its format as an `AudioStreamBasicDescription`; we sum `mChannelsPerFrame`.
+    func readOutputChannelCount() throws -> Int {
+        try readStreams(scope: .output).reduce(0) { total, stream in
+            let format: AudioStreamBasicDescription = try stream.read(kAudioStreamPropertyVirtualFormat)
+            return total + Int(format.mChannelsPerFrame)
+        }
+    }
+}
