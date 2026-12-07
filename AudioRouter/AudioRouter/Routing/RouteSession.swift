@@ -66,11 +66,15 @@ final class RouteSession {
         try CoreAudioError.check(AudioHardwareCreateProcessTap(tapDescription, &tapID), "create process tap")
         self.tapID = tapID
 
-        if let format: AudioStreamBasicDescription = try? tapID.read(kAudioTapPropertyFormat) {
+        // Diagnostic only (experiment 1.5e). Failure must not stop the route, but it must be visible.
+        do {
+            let format: AudioStreamBasicDescription = try tapID.read(kAudioTapPropertyFormat)
             Log.routing.info("""
                 Tap \(tapID) for \(self.bundleID, privacy: .public): \(format.mSampleRate) Hz, \
                 \(format.mChannelsPerFrame) ch, format flags 0x\(String(format.mFormatFlags, radix: 16), privacy: .public)
                 """)
+        } catch {
+            Log.routing.error("Tap \(tapID) format unreadable: \(String(describing: error), privacy: .public)")
         }
 
         // 2. Private aggregate device = output device + tap.
@@ -104,6 +108,16 @@ final class RouteSession {
             throw CoreAudioError(status: kAudioHardwareNotRunningError, operation: "wait for aggregate to come alive",
                                  objectID: aggregateID)
         }
+
+        // Diagnostic (experiments 1.5e/f): does the aggregate include the output device's input (mic) streams?
+        let inputStreams = (try? aggregateID.readStreams(scope: .input).count).map(String.init) ?? "?"
+        let outputStreams = (try? aggregateID.readStreams(scope: .output).count).map(String.init) ?? "?"
+        let sampleRate = (try? aggregateID.read(kAudioDevicePropertyNominalSampleRate, as: Float64.self))
+            .map { "\($0)" } ?? "?"
+        Log.routing.info("""
+            Aggregate \(aggregateID): \(inputStreams, privacy: .public) input / \(outputStreams, privacy: .public) \
+            output streams, \(sampleRate, privacy: .public) Hz
+            """)
 
         // 4. IOProc. The block captures only `stats` (Sendable, lock-free): never `self`, never main-actor state.
         //    `@Sendable` guarantees the closure has no actor isolation of its own.
