@@ -24,3 +24,22 @@ stacked, tap auto-start.
 - One tap per rule, created once, survives app relaunches. The Router does **not** need to watch for process launches to
   rebuild taps. ProcessMonitor is still useful for the "Playing Now" list
   and the `waiting-for-app` status, but not for keeping routes alive.
+
+## Decision (step 1.6, 2026-12-07): hybrid taps
+
+Keep bundle-ID taps (decision 11) as the default, and add process-object taps only where bundle IDs can't work.
+
+A rule `app → device` turns into up to two taps, each its own `RouteSession` (aggregate) on the same device:
+
+1. **Bundle tap** (always): `bundleIDs = [app] + helper IDs that start with the app's ID` (e.g. `com.google.Chrome.helper`),
+   `processRestoreEnabled`. Survives relaunches and is in place before the app's first sound.
+   - Helper IDs are learned from ProcessMonitor (responsible PID → app), stored with the rule so the next launch taps them from
+     the start, and the tap is rebuilt when a new one is learned.
+   - If one tap can't hold several bundle IDs (unverified, see 1.5d), fall back to one bundle tap per ID.
+2. **Object tap** (only when needed): for audio processes attributed to the app whose bundle ID is **shared** (doesn't start with
+   the app's ID, e.g. `com.apple.WebKit.GPU` for Safari). Process objects die with the process, so the Router rebuilds this tap
+   whenever that set of processes changes.
+
+Hard rules from the spike:
+- **Never create taps unless permission is `granted`** (1.5g: denied = silent *and* muted everywhere).
+- Hardware-input disabling (`IOProcStreamUsage`) isn't needed with this aggregate setup (1.5e/f); only revisit if a device shows a mic dot.

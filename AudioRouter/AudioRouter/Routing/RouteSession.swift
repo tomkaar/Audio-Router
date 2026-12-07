@@ -12,8 +12,9 @@ import Foundation
 /// Teardown is the reverse: stop the IOProc
 /// before destroying the device it runs on, and destroy the aggregate before the tap it contains.
 ///
-/// Spike version (step 1.4): taps by **bundle ID** with process restore (macOS 26). Step 2.2 hardens it (preferred
-/// stereo channels, input streams off, async teardown, typed errors).
+/// Two kinds of target (decided in step 1.6, see docs/spike-notes.md): bundle IDs (the default, survives relaunches) and
+/// process objects (for audio played by shared system helpers like Safari's WebKit GPU process).
+/// Step 2.2 hardens this spike-quality version (preferred stereo channels, async teardown, typed errors).
 ///
 /// Not `@MainActor` on purpose: the IOProc closure is created in `start()`, and a closure created in a main-actor
 /// context would inherit that isolation, and Swift 6 would trap when the audio thread calls it.

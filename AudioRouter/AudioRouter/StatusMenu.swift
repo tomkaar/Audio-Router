@@ -8,7 +8,6 @@ import SwiftUI
 /// with a `DeviceMonitor` that listens to the HAL and updates automatically when you plug or unplug something.
 struct StatusMenu: View {
     let permission: AudioCapturePermission
-    let spike: SpikeController
 
     @State private var devices: [AudioDevice] = []
     @State private var defaultUID: String?
@@ -53,10 +52,6 @@ struct StatusMenu: View {
 
             Divider()
 
-            spikeSection
-
-            Divider()
-
             Button("Quit AudioRouter") {
                 NSApplication.shared.terminate(nil)
             }
@@ -65,34 +60,6 @@ struct StatusMenu: View {
         .onAppear {
             permission.refresh()
             reload()
-        }
-    }
-
-    /// TEMPORARY (steps 1.4–1.5): route one candidate app to one device.
-    @ViewBuilder private var spikeSection: some View {
-        Section("Spike (step 1.4)") {
-            if spike.session != nil {
-                Text(verbatim: "Routing \(spike.routeDescription)")
-                Text(verbatim: spike.statsLine.isEmpty ? "(stats every 2 s)" : spike.statsLine)
-                Button("Stop Spike") { spike.stop() }
-            } else {
-                ForEach(SpikeController.candidates) { candidate in
-                    Menu("Route \(candidate.name) to") {
-                        ForEach(devices) { device in
-                            Button(device.name) { spike.start(candidate, on: device) }
-                        }
-                    }
-                }
-                Menu("Route playing processes (by object ID) to") {
-                    ForEach(devices) { device in
-                        Button(device.name) { spike.startPlayingProcesses(on: device) }
-                    }
-                }
-            }
-            if let error = spike.lastError {
-                Text(verbatim: "Error: \(error)")
-            }
-            Button("Log Audio Processes") { spike.logAudioProcesses() }
         }
     }
 
