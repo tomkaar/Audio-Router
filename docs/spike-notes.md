@@ -6,14 +6,15 @@ stacked, tap auto-start.
 
 | # | Experiment | Result |
 |---|---|---|
-| a | Music → EarPods: audio moves, speakers silent | **Tap delivers audio** (peak ≈ 0.71, callbacks steady). Audible confirmation: _pending_ |
+| a | Music → EarPods: audio moves, speakers silent | ✅ **Works.** Heard in EarPods, speakers silent. Peak ≈ 0.6–0.74, callbacks steady. |
 | b | Quit and relaunch Music while routed: does the route restore itself? | _pending_ |
 | c | Create the route before Music is running | _pending_ |
 | d | Safari / WebKit WebContent / Chrome / Chrome Helper | _pending_ |
-| e | IOProc buffer layout | EarPods: **1 input buffer (the tap, 2 ch)**, 1 output buffer (2 ch), 512 frames/cycle, ~86 cycles/s → 44.1 kHz. The EarPods' mic stream is **not** among the inputs. |
-| f | Mic indicator when routing to EarPods | _pending_ |
+| e | IOProc buffer layout | EarPods: **1 input buffer (the tap, 2 ch)**, 1 output buffer (2 ch), 512 frames/cycle, ~86 cycles/s → 44.1 kHz. Aggregate reports **1 input / 1 output stream**: the EarPods' mic is not part of it. Tap format: 48 kHz, 2 ch, flags 0x9 (Float32, packed/interleaved). **Tap 48 kHz vs device 44.1 kHz → the aggregate converts the rate itself** (same 512 frames in and out). |
+| f | Mic indicator when routing to EarPods | ✅ **No orange (mic) dot.** A **purple** dot (system audio recording) appears; expected for any process tap. It names Xcode because Xcode launched the app. |
 | g | Permission denied: error or silence? | _pending_ |
 
 ## Observations
-- 2026-12-07: `kAudioTapPropertyFormat` read failed silently (`try?`) on the first run → now logged as an error, to investigate.
+- 2026-12-07: on the first run the `kAudioTapPropertyFormat` log line was missing (`try?` hid the reason). With error logging added it read fine on every later run. Not reproduced.
+- Consequence for step 2.2: disabling hardware input streams (`IOProcStreamUsage`) looks **unnecessary** with this aggregate config (the mic isn't included). Re-check before building it.
 - Callback math: Δcallbacks ≈ 172 per 2 s; 172/2 × 512 = 44,032 ≈ 44.1 kHz.
