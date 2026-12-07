@@ -156,9 +156,13 @@ final class RouteSession {
 
     /// Tears down whatever exists, in reverse order, on a background queue. Returns immediately; safe to call more
     /// than once. The session is inert afterwards: create a new one to route again.
-    ///
-    /// - Parameter completion: called on the teardown queue once everything is destroyed.
-    func stop(completion: (@Sendable () -> Void)? = nil) {
+    func stop() {
+        stop(completion: nil)
+    }
+
+    /// `stop()` with a callback, run on the teardown queue once everything is destroyed.
+    /// (Two methods instead of a default argument: a defaulted parameter wouldn't satisfy `ActiveRoute.stop()`.)
+    func stop(completion: (@Sendable () -> Void)?) {
         let toDestroy = resources
         resources = Resources()
         guard toDestroy.exists else {
