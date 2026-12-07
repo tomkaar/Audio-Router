@@ -1,8 +1,28 @@
-import { Application, Color, getApplications, Icon, Image, List } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Application,
+  Color,
+  getApplications,
+  Icon,
+  Image,
+  Keyboard,
+  List,
+  showToast,
+  Toast,
+} from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useMemo, useState } from "react";
 
-import { App, getState, Rule, RuleStatus } from "./api";
+import { deleteRule, Device, getState, putRule, Rule, RuleStatus } from "./api";
+import { findRule, withoutRule, withRule } from "./state-updates";
+
+/** Whatever a row stands for: an app, and its rule if it has one. */
+interface Target {
+  bundleId: string;
+  name: string;
+  rule?: Rule;
+}
 
 /**
  * Route App Audio: one list with three sections.
@@ -11,15 +31,23 @@ import { App, getState, Rule, RuleStatus } from "./api";
  *   Playing Now    apps making sound that have no rule yet
  *   Applications   every installed app, only while searching (otherwise it would be hundreds of rows)
  *
+ * Every row has the same actions: Route to ▸ <device>, Follow System Default (rules only), Copy Bundle ID, Refresh.
+ *
  * The helper is the source of truth: this command keeps no state of its own. `useCachedPromise` shows the last known
- * state the moment the command opens (Raycast caches it between runs), then refreshes in the background.
+ * state the moment the command opens (Raycast caches it between runs), then refreshes in the background. Changes go
+ * through `mutate`: the list updates optimistically at once, the request runs, then the state is fetched again.
  */
 export default function Command() {
   const [searchText, setSearchText] = useState("");
-  const { data: state, isLoading: stateLoading } = useCachedPromise(getState, [], { keepPreviousData: true });
+  const {
+    data: state,
+    isLoading: stateLoading,
+    mutate,
+    revalidate,
+  } = useCachedPromise(getState, [], { keepPreviousData: true });
   const { data: installed, isLoading: appsLoading } = useCachedPromise(installedApplications);
 
-  // Icons and fallback names come from the installed apps, looked up by bundle ID (case-insensitive, like macOS).
+  // Icons come from the installed apps, looked up by bundle ID (case-insensitive, like macOS).
   const appsByBundleId = useMemo(
     () => new Map((installed ?? []).map((app) => [app.bundleId!.toLowerCase(), app])),
     [installed],
@@ -29,11 +57,81 @@ export default function Command() {
     return app ? { fileIcon: app.path } : Icon.AppWindow;
   };
 
+  const devices = state?.devices ?? [];
   const rules = state?.rules ?? [];
   const ruled = new Set(rules.map((rule) => rule.bundleId.toLowerCase()));
   const playing = (state?.apps ?? []).filter((app) => app.isPlaying && !ruled.has(app.bundleId.toLowerCase()));
   const shown = new Set([...ruled, ...playing.map((app) => app.bundleId.toLowerCase())]);
   const others = searchText ? (installed ?? []).filter((app) => !shown.has(app.bundleId!.toLowerCase())) : [];
+
+  async function route(target: Target, device: Device) {
+    const toast = await showToast({ style: Toast.Style.Animated, title: `Routing ${target.name} to ${device.name}…` });
+    try {
+      const rule: Rule = await mutate(putRule(target.bundleId, { deviceUID: device.uid, appName: target.name }), {
+        optimisticUpdate: (current) => current && withRule(current, target.bundleId, target.name, device),
+      });
+      toast.style = Toast.Style.Success;
+      toast.title = `${target.name} → ${device.name}`;
+      toast.message = statusTag(rule.status).label;
+    } catch (error) {
+      toast.style = Toast.Style.Failure;
+      toast.title = `Couldn't route ${target.name}`;
+      toast.message = messageOf(error);
+    }
+  }
+
+  async function followSystemDefault(target: Target) {
+    const toast = await showToast({ style: Toast.Style.Animated, title: `Removing rule for ${target.name}…` });
+    try {
+      await mutate(deleteRule(target.bundleId), {
+        optimisticUpdate: (current) => current && withoutRule(current, target.bundleId),
+      });
+      toast.style = Toast.Style.Success;
+      toast.title = `${target.name} follows the system default`;
+    } catch (error) {
+      toast.style = Toast.Style.Failure;
+      toast.title = `Couldn't remove the rule for ${target.name}`;
+      toast.message = messageOf(error);
+    }
+  }
+
+  const actions = (target: Target) => (
+    <ActionPanel>
+      <ActionPanel.Section>
+        <ActionPanel.Submenu title="Route to" icon={Icon.Speaker}>
+          {devices.map((device) => (
+            <Action
+              key={device.uid}
+              title={device.isDefault ? `${device.name} (System Default)` : device.name}
+              icon={device.uid === target.rule?.deviceUID ? Icon.CheckCircle : Icon.Circle}
+              onAction={() => route(target, device)}
+            />
+          ))}
+        </ActionPanel.Submenu>
+        {target.rule && (
+          <Action
+            title="Follow System Default"
+            icon={Icon.ArrowCounterClockwise}
+            shortcut={Keyboard.Shortcut.Common.Remove}
+            onAction={() => followSystemDefault(target)}
+          />
+        )}
+      </ActionPanel.Section>
+      <ActionPanel.Section>
+        <Action.CopyToClipboard
+          title="Copy Bundle ID"
+          content={target.bundleId}
+          shortcut={Keyboard.Shortcut.Common.Copy}
+        />
+        <Action
+          title="Refresh"
+          icon={Icon.ArrowClockwise}
+          shortcut={Keyboard.Shortcut.Common.Refresh}
+          onAction={revalidate}
+        />
+      </ActionPanel.Section>
+    </ActionPanel>
+  );
 
   return (
     <List
@@ -45,54 +143,53 @@ export default function Command() {
       filtering={{ keepSectionOrder: true }}
     >
       <List.Section title="Saved Rules">
-        {rules.map((rule) => (
-          <RuleItem key={rule.bundleId} rule={rule} icon={iconFor(rule.bundleId)} />
-        ))}
+        {rules.map((rule) => {
+          const status = statusTag(rule.status);
+          const target = { bundleId: rule.bundleId, name: rule.appName ?? rule.bundleId, rule };
+          return (
+            <List.Item
+              key={rule.bundleId}
+              icon={iconFor(rule.bundleId)}
+              title={target.name}
+              keywords={[rule.bundleId]}
+              accessories={[
+                { icon: Icon.Speaker, text: rule.deviceName ?? "Disconnected device" },
+                { tag: { value: status.label, color: status.color }, tooltip: rule.error ?? status.tooltip },
+              ]}
+              actions={actions(target)}
+            />
+          );
+        })}
       </List.Section>
 
       <List.Section title="Playing Now">
         {playing.map((app) => (
-          <PlayingItem key={app.bundleId} app={app} icon={iconFor(app.bundleId)} />
+          <List.Item
+            key={app.bundleId}
+            icon={iconFor(app.bundleId)}
+            title={app.name}
+            keywords={[app.bundleId]}
+            accessories={[{ icon: Icon.Play, tooltip: "Playing on the system default output" }]}
+            actions={actions({ bundleId: app.bundleId, name: app.name })}
+          />
         ))}
       </List.Section>
 
       <List.Section title="Applications">
-        {others.map((app) => (
-          <List.Item
-            key={app.bundleId}
-            icon={{ fileIcon: app.path }}
-            title={app.localizedName ?? app.name}
-            keywords={[app.bundleId!]}
-          />
-        ))}
+        {others.map((app) => {
+          const target = { bundleId: app.bundleId!, name: app.localizedName ?? app.name };
+          return (
+            <List.Item
+              key={app.bundleId}
+              icon={{ fileIcon: app.path }}
+              title={target.name}
+              keywords={[app.bundleId!]}
+              actions={actions({ ...target, rule: state && findRule(state, target.bundleId) })}
+            />
+          );
+        })}
       </List.Section>
     </List>
-  );
-}
-
-function RuleItem({ rule, icon }: { rule: Rule; icon: Image.ImageLike }) {
-  const status = statusTag(rule.status);
-  return (
-    <List.Item
-      icon={icon}
-      title={rule.appName ?? rule.bundleId}
-      keywords={[rule.bundleId]}
-      accessories={[
-        { icon: Icon.Speaker, text: rule.deviceName ?? "Disconnected device" },
-        { tag: { value: status.label, color: status.color }, tooltip: rule.error ?? status.tooltip },
-      ]}
-    />
-  );
-}
-
-function PlayingItem({ app, icon }: { app: App; icon: Image.ImageLike }) {
-  return (
-    <List.Item
-      icon={icon}
-      title={app.name}
-      keywords={[app.bundleId]}
-      accessories={[{ icon: Icon.Play, tooltip: "Playing on the system default output" }]}
-    />
   );
 }
 
@@ -110,8 +207,13 @@ function statusTag(status: RuleStatus): { label: string; color: Color; tooltip: 
     case "error":
       return { label: "Error", color: Color.Red, tooltip: "Couldn't route; retried on the next change" };
     case "pending":
-      return { label: "Pending", color: Color.SecondaryText, tooltip: "Not evaluated yet" };
+      return { label: "Pending", color: Color.SecondaryText, tooltip: "Being applied…" };
   }
+}
+
+/** The text for a failure toast. ApiError and HelperNotRunningError messages are written to be shown as-is. */
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 /** Installed apps that have a bundle ID (the only kind a rule can name), sorted by name. */
