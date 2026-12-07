@@ -4,7 +4,7 @@ import Observation
 /// The whole app in one object: permission, monitors, rules and the Router, and the wiring that keeps routes in line
 /// with them. The menu (and in phase 3 the socket API) read from here.
 ///
-/// **What triggers a reconcile.** `startTracking()` reads every Router input inside `withObservationTracking`, the
+/// **What triggers a reconcile.** `reconcileAndTrack()` reads every Router input inside `withObservationTracking`, the
 /// mechanism SwiftUI uses to know when to re-render. Any later change to one of those values (a rule saved, a device
 /// unplugged, Safari starting to play, permission flipped) calls `onChange` once; we schedule a reconcile, which reads
 /// the inputs again and so registers for the next change.
@@ -22,8 +22,8 @@ final class AppModel {
     let processes: ProcessMonitor
     let store: RulesStore
     let router: Router
-    /// The HTTP API on the Unix socket. nil when disabled (tests).
-    let server: SocketServer?
+    /// The HTTP API on the Unix socket (routes in API/APIRoutes.swift). nil when disabled (tests).
+    @ObservationIgnored private(set) var server: SocketServer?
     /// One line for the menu: where the API listens, or why it doesn't.
     private(set) var apiStatus = "not started"
 
@@ -51,13 +51,11 @@ final class AppModel {
                 Log.routing.error("Couldn't save learned helpers for \(bundleID, privacy: .public): \(error.localizedDescription, privacy: .public)")
             }
         }
-        // TEMPORARY handler (step 3.2): only `GET /v1/ping`. Step 3.3 replaces it with the real routes.
+        // Created last: its handler captures `self`, which Swift only allows once every stored property is set.
+        // `weak`: the server must not keep the model alive (the model owns the server).
         self.server = socketURL.map { url in
-            SocketServer(socketURL: url) { request in
-                guard request.method == "GET", request.pathSegments == ["v1", "ping"] else {
-                    return .error(.notFound, code: "not_found", message: "No route for \(request.method) \(request.path)")
-                }
-                return (try? .json(["status": "ok", "version": AudioRouterApp.version])) ?? HTTPResponse(status: .internalServerError)
+            SocketServer(socketURL: url) { [weak self] request in
+                self?.handleAPI(request) ?? .error(.internalServerError, code: "shutting_down", message: "AudioRouter is quitting")
             }
         }
     }
@@ -107,6 +105,14 @@ final class AppModel {
             deviceUIDs: Set(devices.devices.map(\.uid)),
             apps: processes.apps
         )
+    }
+
+    /// Reconciles right away, without waiting for the observation-triggered one. For the API: a `PUT` should answer
+    /// with the rule's real status. The tracked reconcile still runs afterwards and finds nothing to change.
+    func reconcileNow() {
+        guard isStarted else { return }
+        reconcileCount += 1
+        router.reconcile(inputs)
     }
 
     // MARK: - Private

@@ -1,0 +1,74 @@
+/// The JSON shapes of the socket API: the contract with the Raycast extension (documented in docs/api.md).
+///
+/// Deliberately separate from the app's own types (`AudioDevice`, `Rule`, `RuleStatus`…). Renaming a Swift property
+/// must never silently rename a JSON field Raycast depends on. Here every field name *is* the contract, and the
+/// mapping from app types happens in one place (APIRoutes). Codable both ways, so tests can decode responses the way
+/// the client will.
+///
+/// Optional fields are left out of the JSON when nil (Swift's synthesized `encodeIfPresent`), so TypeScript sees them
+/// as optional properties.
+enum API {
+    struct State: Codable, Equatable, Sendable {
+        let version: String
+        /// "granted" | "denied" | "notDetermined" | "unknown"
+        let permission: String
+        let devices: [Device]
+        /// Apps with audio processes right now (playing or not), sorted by name.
+        let apps: [App]
+        /// Sorted by app name.
+        let rules: [Rule]
+    }
+
+    struct Device: Codable, Equatable, Sendable {
+        let uid: String
+        let name: String
+        /// "built-in" | "usb" | "bluetooth" | "bluetooth-le" | "hdmi" | "displayport" | "airplay" | "thunderbolt" |
+        /// "virtual" | "aggregate" | "other"
+        let transport: String
+        let isDefault: Bool
+    }
+
+    struct App: Codable, Equatable, Sendable {
+        let bundleId: String
+        let name: String
+        let isPlaying: Bool
+    }
+
+    struct Rule: Codable, Equatable, Sendable {
+        let bundleId: String
+        let appName: String?
+        let deviceUID: String
+        /// Absent while the device isn't connected.
+        let deviceName: String?
+        /// "active" | "waiting-for-app" | "device-missing" | "no-permission" | "error" | "pending"
+        let status: String
+        /// Only with status "error".
+        let error: String?
+    }
+
+    /// Body of `PUT /v1/rules/{bundleId}`.
+    struct PutRule: Codable, Equatable, Sendable {
+        let deviceUID: String
+        /// Display name, remembered for when the app isn't running. Optional: falls back to the running app's name.
+        let appName: String?
+    }
+}
+
+extension AudioDevice.Transport {
+    /// Stable spelling for the API, independent of the menu's `description`.
+    var apiCode: String {
+        switch self {
+        case .builtIn: "built-in"
+        case .usb: "usb"
+        case .bluetooth: "bluetooth"
+        case .bluetoothLE: "bluetooth-le"
+        case .hdmi: "hdmi"
+        case .displayPort: "displayport"
+        case .airPlay: "airplay"
+        case .thunderbolt: "thunderbolt"
+        case .virtual: "virtual"
+        case .aggregate: "aggregate"
+        case .other: "other"
+        }
+    }
+}

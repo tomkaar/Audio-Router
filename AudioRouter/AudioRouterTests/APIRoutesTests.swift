@@ -1,0 +1,148 @@
+import CoreAudio
+import Foundation
+import Testing
+@testable import AudioRouter
+
+/// The routes, called the way the server calls them: raw HTTP text → parser → `handleAPI`. No socket (that's
+/// SocketServerTests); FakeBackend instead of real taps; a temporary rules.json.
+@MainActor
+struct APIRoutesTests {
+    let backend = FakeBackend()
+    let model: AppModel
+    let speakers: AudioDevice
+
+    init() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "APIRoutesTests-\(UUID().uuidString)")
+        model = AppModel(
+            permission: AudioCapturePermission(preflight: { 0 }),
+            store: RulesStore(fileURL: folder.appending(path: "rules.json")),
+            backend: backend,
+            socketURL: nil
+        )
+        model.start(requestPermission: false, permissionPollInterval: nil)
+        // The default output: certainly connected, so routable.
+        let uid = try AudioObjectID.readDefaultOutputDevice().readDeviceUID()
+        speakers = try #require(model.devices.device(withUID: uid))
+    }
+
+    private func call(_ method: String, _ path: String, body: String? = nil) throws -> HTTPResponse {
+        var raw = "\(method) \(path) HTTP/1.1\r\nHost: localhost\r\n"
+        if let body { raw += "Content-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\n" }
+        raw += "\r\n" + (body ?? "")
+        var parser = HTTPRequestParser()
+        guard case .complete(let request) = parser.append(Data(raw.utf8)) else {
+            Issue.record("test request didn't parse: \(raw)")
+            throw CancellationError()
+        }
+        return model.handleAPI(request)
+    }
+
+    private func decode<T: Decodable>(_ type: T.Type, _ response: HTTPResponse) throws -> T {
+        try JSONDecoder().decode(type, from: response.body)
+    }
+
+    private func errorCode(_ response: HTTPResponse) -> String? {
+        (try? decode(APIErrorBody.self, response))?.error.code
+    }
+
+    private func putBody(_ uid: String, appName: String? = nil) -> String {
+        appName.map { #"{"deviceUID":"\#(uid)","appName":"\#($0)"}"# } ?? #"{"deviceUID":"\#(uid)"}"#
+    }
+
+    // MARK: GET /v1/state
+
+    @Test func stateDescribesEverything() throws {
+        let response = try call("GET", "/v1/state")
+        #expect(response.status == .ok)
+        let state = try decode(API.State.self, response)
+        #expect(state.version == AudioRouterApp.version)
+        #expect(state.permission == "granted")
+        #expect(state.devices.contains { $0.uid == speakers.uid && $0.isDefault })
+        #expect(state.devices.filter(\.isDefault).count == 1)
+        #expect(state.rules.isEmpty)
+    }
+
+    /// The field names are the contract with Raycast: pin them, so a rename can't slip through.
+    @Test func jsonFieldNamesAreTheContract() throws {
+        _ = try call("PUT", "/v1/rules/com.example.app", body: putBody(speakers.uid, appName: "Example"))
+        let json = try #require(try JSONSerialization.jsonObject(with: call("GET", "/v1/state").body) as? [String: Any])
+        #expect(Set(json.keys) == ["version", "permission", "devices", "apps", "rules"])
+
+        let device = try #require((json["devices"] as? [[String: Any]])?.first)
+        #expect(Set(device.keys) == ["uid", "name", "transport", "isDefault"])
+        let rule = try #require((json["rules"] as? [[String: Any]])?.first)
+        #expect(Set(rule.keys) == ["bundleId", "appName", "deviceUID", "deviceName", "status"])  // no "error" unless failed
+    }
+
+    // MARK: PUT
+
+    @Test func putCreatesARuleAndAnswersWithItsFreshStatus() throws {
+        let response = try call("PUT", "/v1/rules/com.example.app", body: putBody(speakers.uid, appName: "Example"))
+        #expect(response.status == .ok)
+        let rule = try decode(API.Rule.self, response)
+        #expect(rule == API.Rule(bundleId: "com.example.app", appName: "Example", deviceUID: speakers.uid,
+                                 deviceName: speakers.name, status: "waiting-for-app", error: nil))
+        #expect(backend.running.map(\.target) == [.bundleIDs(["com.example.app"])])
+        #expect(model.store.rules["com.example.app"]?.appName == "Example")
+    }
+
+    @Test func putKeepsLearnedHelpersAndTheExistingSpelling() throws {
+        try model.store.upsert(Rule(bundleID: "com.google.Chrome", deviceUID: speakers.uid, appName: "Google Chrome",
+                                    helperBundleIDs: ["com.google.Chrome.helper"]))
+        // Different capitalisation, no appName: still the same rule.
+        let response = try call("PUT", "/v1/rules/COM.GOOGLE.CHROME", body: putBody(speakers.uid))
+        #expect(response.status == .ok)
+        #expect(model.store.rules.count == 1)
+        let rule = try #require(model.store.rules["com.google.Chrome"])
+        #expect(rule.helperBundleIDs == ["com.google.Chrome.helper"])
+        #expect(rule.appName == "Google Chrome")
+    }
+
+    @Test func putErrors() throws {
+        #expect(errorCode(try call("PUT", "/v1/rules/com.example.app", body: putBody("NoSuchDevice"))) == "device_not_found")
+        #expect(errorCode(try call("PUT", "/v1/rules/com.example.app", body: "not json")) == "invalid_body")
+        #expect(errorCode(try call("PUT", "/v1/rules/com.example.app", body: #"{"appName":"x"}"#)) == "invalid_body")
+        #expect(errorCode(try call("PUT", "/v1/rules/com.example.app")) == "invalid_body")              // no body
+        #expect(errorCode(try call("PUT", "/v1/rules/com.example.app", body: putBody(""))) == "invalid_body")
+        #expect(errorCode(try call("PUT", "/v1/rules/bad%20id", body: putBody(speakers.uid))) == "invalid_bundle_id")
+        #expect(model.store.rules.isEmpty)
+        #expect(backend.started.isEmpty)
+    }
+
+    // MARK: DELETE
+
+    @Test func deleteStopsTheRouteAndIsIdempotent() throws {
+        _ = try call("PUT", "/v1/rules/com.example.app", body: putBody(speakers.uid))
+        #expect(backend.running.count == 1)
+
+        #expect(try call("DELETE", "/v1/rules/com.example.app").status == .noContent)
+        #expect(backend.running.isEmpty)
+        #expect(model.store.rules.isEmpty)
+        #expect(try call("DELETE", "/v1/rules/com.example.app").status == .noContent)   // again: still fine
+    }
+
+    // MARK: Routing
+
+    @Test func wrongMethodIs405WithAllow() throws {
+        let response = try call("POST", "/v1/state")
+        #expect(response.status == .methodNotAllowed)
+        #expect(response.headers.contains { $0.name == "Allow" && $0.value == "GET" })
+
+        let rules = try call("GET", "/v1/rules/com.example.app")
+        #expect(rules.headers.contains { $0.name == "Allow" && $0.value == "PUT, DELETE" })
+    }
+
+    @Test func unknownPathIs404() throws {
+        let response = try call("GET", "/v2/state")
+        #expect(response.status == .notFound)
+        #expect(errorCode(response) == "not_found")
+    }
+
+    @Test(arguments: [
+        ("com.apple.Music", true), ("com.google.Chrome.helper", true), ("org.foo_bar-baz", true),
+        ("", false), ("has space", false), ("a/b", false), ("åäö.app", false),
+    ])
+    func bundleIDValidation(bundleID: String, valid: Bool) {
+        #expect(AppModel.isValidBundleID(bundleID) == valid)
+    }
+}
