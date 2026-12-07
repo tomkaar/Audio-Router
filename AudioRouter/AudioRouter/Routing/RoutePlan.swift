@@ -70,6 +70,9 @@ enum RuleStatus: Hashable, Sendable, CustomStringConvertible {
 struct RoutePlan: Equatable, Sendable {
     /// Every route that should be running.
     var routes: [RouteKey: PlannedRoute] = [:]
+    /// The volume of each planned route (its rule's). Kept out of `PlannedRoute` on purpose: a different volume must
+    /// not count as a different route, or every volume change would stop and restart the tap (an audible gap).
+    var volumes: [RouteKey: Double] = [:]
     /// Rules that get no routes at all, and why (`noPermission` or `deviceMissing`).
     var blocked: [String: RuleStatus] = [:]
     /// Owned helper IDs seen in ProcessMonitor but not yet in the rule, per rule. The Router persists them.
@@ -103,12 +106,15 @@ struct RoutePlan: Equatable, Sendable {
                 continue
             }
 
-            routes[RouteKey(bundleID: rule.bundleID, kind: .bundle)] =
-                PlannedRoute(target: .bundleIDs(merged.tapBundleIDs), outputUID: rule.deviceUID)
+            let bundleKey = RouteKey(bundleID: rule.bundleID, kind: .bundle)
+            routes[bundleKey] = PlannedRoute(target: .bundleIDs(merged.tapBundleIDs), outputUID: rule.deviceUID)
+            volumes[bundleKey] = rule.volume
 
             if let objects = app?.sharedHelperObjectIDs, !objects.isEmpty {
-                routes[RouteKey(bundleID: rule.bundleID, kind: .sharedHelpers)] =
-                    PlannedRoute(target: .processObjects(objects), outputUID: rule.deviceUID)
+                // Same volume as the bundle tap: to the user it's one app.
+                let helpersKey = RouteKey(bundleID: rule.bundleID, kind: .sharedHelpers)
+                routes[helpersKey] = PlannedRoute(target: .processObjects(objects), outputUID: rule.deviceUID)
+                volumes[helpersKey] = rule.volume
             }
         }
     }

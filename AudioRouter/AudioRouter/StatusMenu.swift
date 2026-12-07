@@ -108,6 +108,7 @@ struct StatusMenu: View {
                 Menu(title(for: rule)) {
                     Text(verbatim: rule.bundleID)
                     Text(verbatim: "Device: \(rule.deviceUID)")
+                    Text(verbatim: "Volume: \(Int((rule.volume * 100).rounded()))%")
                     Text(verbatim: "Status: \(model.router.statuses[rule.bundleID]?.description ?? "not reconciled yet")")
                     Text(verbatim: "Learned helpers: \(list(rule.helperBundleIDs))")
                     let taps = model.router.running.filter { $0.key.bundleID == rule.bundleID }.sorted { $0.key < $1.key }

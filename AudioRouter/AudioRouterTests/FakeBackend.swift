@@ -12,9 +12,9 @@ final class FakeBackend: AudioBackend {
     /// Routes started and not yet stopped.
     var running: [FakeRoute] { started.filter { !$0.isStopped } }
 
-    func startRoute(target: RouteSession.Target, outputUID: String) throws(RouteError) -> any ActiveRoute {
+    func startRoute(target: RouteSession.Target, outputUID: String, volume: Double) throws(RouteError) -> any ActiveRoute {
         if let error = failure(target, outputUID) { throw error }
-        let route = FakeRoute(target: target, outputUID: outputUID)
+        let route = FakeRoute(target: target, outputUID: outputUID, volume: volume)
         started.append(route)
         return route
     }
@@ -25,10 +25,18 @@ final class FakeRoute: ActiveRoute {
     let outputUID: String
     private(set) var isStopped = false
     private(set) var stopCount = 0
+    /// The volume it started with, then every change, in order.
+    private(set) var volumeHistory: [Double]
+    var volume: Double { volumeHistory.last ?? 1 }
 
-    init(target: RouteSession.Target, outputUID: String) {
+    init(target: RouteSession.Target, outputUID: String, volume: Double = 1) {
         self.target = target
         self.outputUID = outputUID
+        self.volumeHistory = [volume]
+    }
+
+    func setVolume(_ volume: Double) {
+        volumeHistory.append(volume)
     }
 
     func stop() {

@@ -6,7 +6,8 @@ import Observation
 ///   1. **Decide**: `RoutePlan(inputs)` works out the routes that *should* exist (pure).
 ///   2. **Compare**: any running route that's not in the plan, or differs from it (other device, other processes),
 ///      is stopped. Planned routes that aren't running are started.
-///   3. **Publish**: one status per rule.
+///   3. **Volume**: running routes whose volume differs from their rule's get `setVolume`: a fade, not a restart.
+///   4. **Publish**: one status per rule.
 ///
 /// It doesn't matter *why* reconcile runs (device unplugged, Safari launched, rule edited, permission revoked): the
 /// same inputs always produce the same routes. A route is never patched in place. A change means stop, then start.
@@ -55,13 +56,21 @@ final class Router {
         var errors: [String: String] = [:]
         for (key, route) in plan.routes.sorted(by: { $0.key < $1.key }) where sessions[key] == nil {
             do {
-                sessions[key] = try backend.startRoute(target: route.target, outputUID: route.outputUID)
+                sessions[key] = try backend.startRoute(target: route.target, outputUID: route.outputUID,
+                                                       volume: plan.volumes[key] ?? 1)
                 Log.routing.info("Started \(key.description, privacy: .public): \(route.target.description, privacy: .public) → \(route.outputUID, privacy: .public)")
             } catch {
                 // Keep the first error per rule; it's usually the cause of any others.
                 if errors[key.bundleID] == nil { errors[key.bundleID] = error.description }
                 Log.routing.error("Couldn't start \(key.description, privacy: .public): \(error.description, privacy: .public)")
             }
+        }
+
+        // Volume changes on routes that keep running (new routes already started at the right volume).
+        for (key, session) in sessions.sorted(by: { $0.key < $1.key }) {
+            guard let volume = plan.volumes[key], volume != session.volume else { continue }
+            session.setVolume(volume)
+            Log.routing.info("Volume \(key.description, privacy: .public): \(Int((volume * 100).rounded()))%")
         }
 
         let newStatuses = Dictionary(uniqueKeysWithValues: inputs.rules.map { rule in

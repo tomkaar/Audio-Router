@@ -41,6 +41,9 @@ final class RouteSession {
     let target: Target
     let outputUID: String
     let stats = IOStats()
+    /// The volume level last set (0…1). The audio fades to it within one buffer.
+    private(set) var volume: Double
+    private let volumeControl: VolumeControl
 
     private var resources = Resources()
     /// The HAL calls our IOProc block on this high-priority queue.
@@ -56,9 +59,12 @@ final class RouteSession {
         try self.init(target: .bundleIDs([bundleID]), outputUID: outputUID)
     }
 
-    init(target: Target, outputUID: String) throws(RouteError) {
+    /// - Parameter volume: level 0…1 (see `VolumeControl`); the route starts at it, no fade-in.
+    init(target: Target, outputUID: String, volume: Double = 1) throws(RouteError) {
         self.target = target
         self.outputUID = outputUID
+        self.volume = volume
+        self.volumeControl = VolumeControl(level: volume)
         do {
             try start()
         } catch {
@@ -135,11 +141,13 @@ final class RouteSession {
         // 4. IOProc. The block captures only Sendable constants and `stats` (lock-free): never `self`, never
         //    main-actor state. `@Sendable` guarantees the closure has no actor isolation of its own.
         let stats = self.stats
+        let volumeControl = self.volumeControl
         let (left, right) = (stereo.left, stereo.right)
         var procID: AudioDeviceIOProcID?
         try RouteError.check(.createIOProc, AudioDeviceCreateIOProcIDWithBlock(&procID, aggregateID, ioQueue) {
             @Sendable _, input, _, output, _ in
-            AudioCopy.copyTapToOutput(input: input, output: output, leftChannel: left, rightChannel: right, stats: stats)
+            AudioCopy.copyTapToOutput(input: input, output: output, leftChannel: left, rightChannel: right,
+                                      gain: volumeControl.nextRamp(), stats: stats)
         })
         resources.ioProcID = procID
 
@@ -148,8 +156,17 @@ final class RouteSession {
 
         Log.routing.info("""
             Routing \(self.target, privacy: .public) → \(self.outputUID, privacy: .public) \
-            (tap \(tapID), aggregate \(aggregateID), stereo ch \(left)/\(right), bluetooth: \(outputIsBluetooth))
+            (tap \(tapID), aggregate \(aggregateID), stereo ch \(left)/\(right), bluetooth: \(outputIsBluetooth), \
+            volume \(Int((self.volume * 100).rounded()))%)
             """)
+    }
+
+    // MARK: - Volume
+
+    /// Changes the volume while playing: no new tap, no gap, just a fade to the new level over the next buffer.
+    func setVolume(_ volume: Double) {
+        self.volume = volume
+        volumeControl.setLevel(volume)
     }
 
     // MARK: - Stop

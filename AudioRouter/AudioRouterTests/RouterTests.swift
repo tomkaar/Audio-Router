@@ -228,3 +228,56 @@ struct RoutePlanTests {
                 == ["active", "waiting-for-app", "device-missing", "no-permission", "error"])
     }
 }
+
+// MARK: - Volume (phase 6)
+
+@MainActor
+struct RouterVolumeTests {
+    let backend = FakeBackend()
+    let router: Router
+
+    init() {
+        router = Router(backend: backend)
+    }
+
+    private func musicAt(_ volume: Double, device: String = earpods) -> Rule {
+        Rule(bundleID: "com.apple.Music", deviceUID: device, volume: volume)
+    }
+
+    @Test func aRouteStartsAtItsRulesVolume() throws {
+        router.reconcile(inputs([musicAt(0.3)]))
+        let route = try #require(backend.running.first)
+        #expect(route.volumeHistory == [0.3])   // started at 0.3: no fade from 100%
+    }
+
+    @Test func changingTheVolumeAdjustsTheRunningRouteWithoutRestartingIt() throws {
+        router.reconcile(inputs([musicAt(1)]))
+        router.reconcile(inputs([musicAt(0.4)]))
+
+        #expect(backend.started.count == 1)     // same tap, no gap
+        let route = try #require(backend.running.first)
+        #expect(route.volumeHistory == [1, 0.4])
+
+        router.reconcile(inputs([musicAt(0.4)]))   // unchanged → no call
+        #expect(route.volumeHistory == [1, 0.4])
+    }
+
+    @Test func bothSafariTapsGetTheSameVolume() {
+        let safari = Rule(bundleID: "com.apple.Safari", deviceUID: earpods, volume: 0.5)
+        router.reconcile(inputs([safari], apps: [app("com.apple.Safari", shared: [124])]))
+        #expect(backend.running.count == 2)
+        #expect(backend.running.allSatisfy { $0.volume == 0.5 })
+
+        var quieter = safari
+        quieter.volume = 0.2
+        router.reconcile(inputs([quieter], apps: [app("com.apple.Safari", shared: [124])]))
+        #expect(backend.started.count == 2)
+        #expect(backend.running.allSatisfy { $0.volume == 0.2 })
+    }
+
+    @Test func aDeviceChangeRestartsAtTheCurrentVolume() {
+        router.reconcile(inputs([musicAt(0.6)]))
+        router.reconcile(inputs([musicAt(0.6, device: speakers)]))
+        #expect(backend.started.map(\.volumeHistory) == [[0.6], [0.6]])
+    }
+}

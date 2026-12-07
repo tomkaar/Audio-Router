@@ -81,14 +81,16 @@ extension AppModel {
                           message: "No connected output device with UID \(put.deviceUID)")
         }
 
-        // Bundle IDs are case-insensitive: update an existing rule whatever its spelling, keeping learned helpers.
+        // Bundle IDs are case-insensitive: update an existing rule whatever its spelling, keeping learned helpers
+        // and the volume (moving Music to other headphones shouldn't reset how loud it is).
         let key = existingKey(for: bundleID) ?? bundleID
         let existing = store.rules[key]
         let rule = Rule(
             bundleID: key,
             deviceUID: put.deviceUID,
             appName: put.appName ?? existing?.appName ?? processes.app(withBundleID: key)?.name,
-            helperBundleIDs: existing?.helperBundleIDs ?? []
+            helperBundleIDs: existing?.helperBundleIDs ?? [],
+            volume: existing?.volume ?? 1
         )
         do {
             try store.upsert(rule)

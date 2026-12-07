@@ -3,6 +3,24 @@ import Testing
 @testable import AudioRouter
 
 struct RuleTests {
+    @Test func volumeDefaultsToFullAndIsClamped() {
+        #expect(Rule(bundleID: "a", deviceUID: "d").volume == 1)
+        #expect(Rule(bundleID: "a", deviceUID: "d", volume: 1.5).volume == 1)
+        #expect(Rule(bundleID: "a", deviceUID: "d", volume: .nan).volume == 1)
+        var rule = Rule(bundleID: "a", deviceUID: "d")
+        rule.volume = -2
+        #expect(rule.volume == 0)
+    }
+
+    @Test func volumeRoundTripsAndOlderFilesLoadAtFullVolume() throws {
+        let rule = Rule(bundleID: "com.apple.Music", deviceUID: "d", volume: 0.3)
+        let decoded = try JSONDecoder().decode(Rule.self, from: JSONEncoder().encode(rule))
+        #expect(decoded.volume == 0.3)
+
+        let old = Data(#"{"bundleID":"com.apple.Music","deviceUID":"d"}"#.utf8)
+        #expect(try JSONDecoder().decode(Rule.self, from: old).volume == 1)
+    }
+
     @Test func helperIDsAreSortedUniqueAndNeverTheAppItself() {
         let rule = Rule(bundleID: "com.google.Chrome", deviceUID: "dev",
                         helperBundleIDs: ["z.helper", "com.google.Chrome", "a.helper", "z.helper"])

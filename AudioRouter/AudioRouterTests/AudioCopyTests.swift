@@ -156,3 +156,72 @@ struct PreferredStereoChannelsTests {
         #expect(stereo == (0, 1))
     }
 }
+
+// MARK: - Volume (phase 6)
+
+struct AudioCopyGainTests {
+    @Test func constantGainScalesEverySample() {
+        let input = TestBuffers([(2, [0.8, -0.4, 0.2, 1.0])])
+        let output = TestBuffers([(2, [0, 0, 0, 0])])
+        let stats = IOStats()
+
+        AudioCopy.copyTapToOutput(input: input.pointer, output: output.pointer, gain: (0.5, 0.5), stats: stats)
+
+        #expect(output.samples(0) == [0.4, -0.2, 0.1, 0.5])
+        #expect(stats.snapshot().peak == 0.5)  // measured after the gain: what the device plays
+    }
+
+    @Test func aChangeFadesLinearlyAcrossTheBuffer() {
+        // 4 frames of a constant 1.0, fading 0 → 1: frame n gets n/4. The next buffer starts at 1.
+        let input = TestBuffers([(1, [1, 1, 1, 1])])
+        let output = TestBuffers([(1, [7, 7, 7, 7])])
+
+        AudioCopy.copyTapToOutput(input: input.pointer, output: output.pointer, gain: (0, 1), stats: IOStats())
+
+        #expect(output.samples(0) == [0, 0.25, 0.5, 0.75])
+    }
+
+    @Test func gainAppliesWhenPlacingStereoOnAWiderDevice() {
+        let input = TestBuffers([(2, [1, -1])])
+        let output = TestBuffers([(4, [7, 7, 7, 7])])
+
+        AudioCopy.copyTapToOutput(input: input.pointer, output: output.pointer, leftChannel: 2, rightChannel: 3,
+                                  gain: (0.25, 0.25), stats: IOStats())
+
+        #expect(output.samples(0) == [0, 0, 0.25, -0.25])
+    }
+
+    @Test func zeroGainIsSilence() {
+        let input = TestBuffers([(2, [0.9, 0.9])])
+        let output = TestBuffers([(2, [7, 7])])
+        AudioCopy.copyTapToOutput(input: input.pointer, output: output.pointer, gain: (0, 0), stats: IOStats())
+        #expect(output.samples(0) == [0, 0])
+    }
+}
+
+struct VolumeControlTests {
+    @Test(arguments: [(0, 0), (0.5, 0.25), (1, 1), (1.7, 1), (-0.3, 0), (.nan, 1), (.infinity, 1)] as [(Double, Float)])
+    func levelMapsToGainOnAPerceptualCurve(level: Double, gain: Float) {
+        #expect(VolumeControl.gain(forLevel: level) == gain)
+    }
+
+    @Test func startsAtItsLevelWithoutAFade() {
+        let control = VolumeControl(level: 0.5)
+        #expect(control.nextRamp() == (0.25, 0.25))
+    }
+
+    @Test func aNewLevelFadesOnceThenHolds() {
+        let control = VolumeControl(level: 1)
+        control.setLevel(0.5)
+        #expect(control.nextRamp() == (1, 0.25))     // this buffer fades
+        #expect(control.nextRamp() == (0.25, 0.25))  // later buffers hold the new gain
+    }
+
+    @Test func aChangeMidFadeContinuesFromWhereItWas() {
+        let control = VolumeControl(level: 1)
+        control.setLevel(0)
+        _ = control.nextRamp()                       // faded 1 → 0
+        control.setLevel(1)
+        #expect(control.nextRamp() == (0, 1))        // back up from 0, no jump
+    }
+}
