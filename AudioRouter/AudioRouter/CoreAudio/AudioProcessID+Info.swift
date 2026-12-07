@@ -26,7 +26,8 @@ extension AudioObjectID {
     }
 
     /// Is the process sending audio to an output right now? (`IsRunning` would also count recording; the separate
-    /// `IsRunningOutput` is the "playing" flag.)
+    /// `IsRunningOutput` is the "playing" flag.) Read it, but don't listen on it: its listener never fires. Listen on
+    /// `kAudioProcessPropertyIsRunning` instead (see ProcessMonitor).
     func readProcessIsRunningOutput() throws -> Bool {
         try readBool(kAudioProcessPropertyIsRunningOutput)
     }

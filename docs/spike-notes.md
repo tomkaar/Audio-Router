@@ -19,6 +19,7 @@ stacked, tap auto-start.
 - Consequence for step 2.2: disabling hardware input streams (`IOProcStreamUsage`) looks **unnecessary** with this aggregate config (the mic isn't included). Re-check before building it.
 - Trap found: `let pid: pid_t = (try? obj.read(sel)) ?? -1` infers `T = pid_t?` (5 bytes) → size error hidden by `try?`. Debug assert added in `read<T>`; pass `as:` explicitly.
 - Callback math: Δcallbacks ≈ 172 per 2 s; 172/2 × 512 = 44,032 ≈ 44.1 kHz.
+- Trap found (step 2.5): a listener on `kAudioProcessPropertyIsRunningOutput` registers fine (status 0) but **never fires**; only `kAudioProcessPropertyIsRunning` notifies (on output start and stop too). Verified with a probe that started/stopped an `AVAudioEngine` while watching its own process object. ProcessMonitor listens on `IsRunning` and reads `IsRunningOutput`.
 
 ## Consequences so far
 - One tap per rule, created once, survives app relaunches. The Router does **not** need to watch for process launches to

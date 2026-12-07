@@ -11,8 +11,12 @@ import Observation
 ///
 /// How it stays current, all events funnelled into one debounced refresh (like `DeviceMonitor`):
 ///   - one listener on the system's `kAudioHardwarePropertyProcessObjectList`: a process connected to or left the HAL
-///   - one listener **per process object** on `kAudioProcessPropertyIsRunningOutput`: it started or stopped playing.
+///   - one listener **per process object** on `kAudioProcessPropertyIsRunning`: it started or stopped audio I/O.
 ///     These come and go with the processes, so each refresh syncs them with the current list.
+///
+/// Trap (found in step 2.5): we *read* `IsRunningOutput` (playing, not recording), but must *listen* on `IsRunning`.
+/// A listener on `IsRunningOutput` registers without error and never fires (macOS 26). Only `IsRunning` notifies, and
+/// output starting or stopping changes it too.
 ///
 /// The monitor classifies helpers for the hybrid taps; grouping is a pure function in `AudioApp.group`, so the
 /// interesting logic is unit-tested without CoreAudio.
@@ -137,7 +141,8 @@ final class ProcessMonitor {
         return AppIdentity(bundleID: ownBundleID, name: processName ?? ownBundleID)
     }
 
-    /// One `IsRunningOutput` listener per live process object: add for new ones, drop for gone ones.
+    /// One `IsRunning` listener per live process object: add for new ones, drop for gone ones. (Not `IsRunningOutput`:
+    /// that one never notifies; see the type comment.)
     private func syncPlayingObservers(with live: Set<AudioObjectID>) {
         for (objectID, observer) in playingObservers where !live.contains(objectID) {
             observer.cancel()
@@ -146,7 +151,7 @@ final class ProcessMonitor {
         for objectID in live where playingObservers[objectID] == nil {
             // If the process vanished meanwhile, adding fails; it'll be gone from the next list anyway.
             playingObservers[objectID] = try? PropertyListener(
-                objectID: objectID, selector: kAudioProcessPropertyIsRunningOutput, queue: .main
+                objectID: objectID, selector: kAudioProcessPropertyIsRunning, queue: .main
             ) { [weak self] in
                 MainActor.assumeIsolated { self?.scheduleRefresh() }
             }
