@@ -8,13 +8,24 @@ import {
   Image,
   Keyboard,
   List,
+  open,
   showToast,
   Toast,
 } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useMemo, useState } from "react";
 
-import { deleteRule, Device, getState, putRule, Rule, RuleStatus } from "./api";
+import {
+  deleteRule,
+  Device,
+  getState,
+  HelperNotRunningError,
+  Permission,
+  putRule,
+  Rule,
+  RuleStatus,
+  startHelper,
+} from "./api";
 import { findRule, withoutRule, withRule } from "./state-updates";
 
 /** Whatever a row stands for: an app, and its rule if it has one. */
@@ -33,18 +44,31 @@ interface Target {
  *
  * Every row has the same actions: Route to ▸ <device>, Follow System Default (rules only), Copy Bundle ID, Refresh.
  *
+ * Two states replace or extend the list:
+ *   - helper not running → an empty view with "Start AudioRouter" (the cached list is hidden: it would show routes
+ *     as if they were live)
+ *   - permission not granted → a warning row on top, with "Open Privacy Settings"; the list stays usable
+ *
  * The helper is the source of truth: this command keeps no state of its own. `useCachedPromise` shows the last known
  * state the moment the command opens (Raycast caches it between runs), then refreshes in the background. Changes go
  * through `mutate`: the list updates optimistically at once, the request runs, then the state is fetched again.
  */
 export default function Command() {
   const [searchText, setSearchText] = useState("");
+  const [starting, setStarting] = useState(false);
   const {
     data: state,
+    error,
     isLoading: stateLoading,
     mutate,
     revalidate,
-  } = useCachedPromise(getState, [], { keepPreviousData: true });
+  } = useCachedPromise(getState, [], {
+    keepPreviousData: true,
+    // The default failure toast would say "AudioRouter isn't running" on top of the empty view saying the same.
+    onError: (error) => {
+      if (!(error instanceof HelperNotRunningError)) showFailureToast(error, { title: "Couldn't load AudioRouter" });
+    },
+  });
   const { data: installed, isLoading: appsLoading } = useCachedPromise(installedApplications);
 
   // Icons come from the installed apps, looked up by bundle ID (case-insensitive, like macOS).
@@ -77,6 +101,23 @@ export default function Command() {
       toast.style = Toast.Style.Failure;
       toast.title = `Couldn't route ${target.name}`;
       toast.message = messageOf(error);
+    }
+  }
+
+  async function start() {
+    setStarting(true);
+    const toast = await showToast({ style: Toast.Style.Animated, title: "Starting AudioRouter…" });
+    try {
+      // mutate waits for the start (which itself waits until the socket answers), then fetches the state again.
+      await mutate(startHelper());
+      toast.style = Toast.Style.Success;
+      toast.title = "AudioRouter started";
+    } catch (error) {
+      toast.style = Toast.Style.Failure;
+      toast.title = "Couldn't start AudioRouter";
+      toast.message = messageOf(error);
+    } finally {
+      setStarting(false);
     }
   }
 
@@ -133,6 +174,46 @@ export default function Command() {
     </ActionPanel>
   );
 
+  if (error instanceof HelperNotRunningError) {
+    return (
+      <List isLoading={starting}>
+        <List.EmptyView
+          icon={Icon.SpeakerOff}
+          title="AudioRouter isn't running"
+          description="The helper app does the routing; this command only controls it. Press ↵ to start it."
+          actions={
+            <ActionPanel>
+              <Action title="Start AudioRouter" icon={Icon.Play} onAction={start} />
+              <Action
+                title="Try Again"
+                icon={Icon.ArrowClockwise}
+                shortcut={Keyboard.Shortcut.Common.Refresh}
+                onAction={revalidate}
+              />
+            </ActionPanel>
+          }
+        />
+      </List>
+    );
+  }
+
+  if (error && !state) {
+    return (
+      <List>
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Couldn't reach AudioRouter"
+          description={messageOf(error)}
+          actions={
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      </List>
+    );
+  }
+
   return (
     <List
       isLoading={stateLoading || appsLoading}
@@ -142,6 +223,28 @@ export default function Command() {
       // *whether* there's a search, Raycast still does the matching.
       filtering={{ keepSectionOrder: true }}
     >
+      {state && state.permission !== "granted" && (
+        <List.Section title="Permission">
+          <List.Item
+            icon={{ source: Icon.Warning, tintColor: Color.Red }}
+            title="AudioRouter can't route audio"
+            subtitle={permissionHint(state.permission)}
+            keywords={["permission", "privacy"]}
+            actions={
+              <ActionPanel>
+                <Action title="Open Privacy Settings" icon={Icon.Gear} onAction={() => open(PRIVACY_SETTINGS_URL)} />
+                <Action
+                  title="Refresh"
+                  icon={Icon.ArrowClockwise}
+                  shortcut={Keyboard.Shortcut.Common.Refresh}
+                  onAction={revalidate}
+                />
+              </ActionPanel>
+            }
+          />
+        </List.Section>
+      )}
+
       <List.Section title="Saved Rules">
         {rules.map((rule) => {
           const status = statusTag(rule.status);
@@ -208,6 +311,21 @@ function statusTag(status: RuleStatus): { label: string; color: Color; tooltip: 
       return { label: "Error", color: Color.Red, tooltip: "Couldn't route; retried on the next change" };
     case "pending":
       return { label: "Pending", color: Color.SecondaryText, tooltip: "Being applied…" };
+  }
+}
+
+/** System Settings ▸ Privacy & Security ▸ Screen & System Audio Recording (docs/api.md ▸ Permission). */
+const PRIVACY_SETTINGS_URL = "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture";
+
+function permissionHint(permission: Permission): string {
+  switch (permission) {
+    case "denied":
+    case "unknown":
+      return "Allow it under System Audio Recording, then reopen";
+    case "notDetermined":
+      return "Answer the prompt from AudioRouter, or allow it in Privacy Settings";
+    case "granted":
+      return "";
   }
 }
 
