@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 
 /// The whole app in one object: permission, monitors, rules and the Router, and the wiring that keeps routes in line
@@ -21,6 +22,10 @@ final class AppModel {
     let processes: ProcessMonitor
     let store: RulesStore
     let router: Router
+    /// The HTTP API on the Unix socket. nil when disabled (tests).
+    let server: SocketServer?
+    /// One line for the menu: where the API listens, or why it doesn't.
+    private(set) var apiStatus = "not started"
 
     @ObservationIgnored private var permissionPolling: Task<Void, Never>?
     @ObservationIgnored private var isStarted = false
@@ -30,7 +35,8 @@ final class AppModel {
     init(
         permission: AudioCapturePermission = AudioCapturePermission(),
         store: RulesStore = RulesStore(),
-        backend: any AudioBackend = CoreAudioBackend()
+        backend: any AudioBackend = CoreAudioBackend(),
+        socketURL: URL? = SocketServer.defaultSocketURL
     ) {
         self.permission = permission
         self.devices = DeviceMonitor()
@@ -43,6 +49,15 @@ final class AppModel {
                 try store.addHelperBundleIDs(helperIDs, toRuleFor: bundleID)
             } catch {
                 Log.routing.error("Couldn't save learned helpers for \(bundleID, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            }
+        }
+        // TEMPORARY handler (step 3.2): only `GET /v1/ping`. Step 3.3 replaces it with the real routes.
+        self.server = socketURL.map { url in
+            SocketServer(socketURL: url) { request in
+                guard request.method == "GET", request.pathSegments == ["v1", "ping"] else {
+                    return .error(.notFound, code: "not_found", message: "No route for \(request.method) \(request.path)")
+                }
+                return (try? .json(["status": "ok", "version": AudioRouterApp.version])) ?? HTTPResponse(status: .internalServerError)
             }
         }
     }
@@ -60,6 +75,7 @@ final class AppModel {
         processes.start()
         Log.app.info("Starting with \(self.store.rules.count) rule(s), permission \(self.permission.status.rawValue, privacy: .public)")
         reconcileAndTrack()
+        startServer()
 
         if let interval = permissionPollInterval {
             permissionPolling = Task { [weak self] in
@@ -77,6 +93,7 @@ final class AppModel {
         isStarted = false
         permissionPolling?.cancel()
         permissionPolling = nil
+        server?.stop()
         router.stopAll()
         devices.stop()
         processes.stop()
@@ -93,6 +110,20 @@ final class AppModel {
     }
 
     // MARK: - Private
+
+    /// Last in the startup sequence: by the time Raycast can ask, the state it gets back is already reconciled.
+    private func startServer() {
+        guard let server else { return }
+        Task {
+            do {
+                try await server.start()
+                apiStatus = "listening on \(server.socketURL.lastPathComponent)"
+            } catch {
+                apiStatus = String(describing: error)
+                Log.api.error("API not available: \(String(describing: error), privacy: .public)")
+            }
+        }
+    }
 
     private func reconcileAndTrack() {
         guard isStarted else { return }

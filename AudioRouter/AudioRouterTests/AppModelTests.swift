@@ -23,7 +23,8 @@ struct AppModelTests {
         model = AppModel(
             permission: AudioCapturePermission(preflight: { preflight.value }),
             store: RulesStore(fileURL: folder.appending(path: "rules.json")),
-            backend: backend
+            backend: backend,
+            socketURL: nil   // no API socket in these tests (SocketServerTests cover it)
         )
         // A device that's certainly connected, so rules on it are routable.
         speakersUID = try AudioObjectID.readDefaultOutputDevice().readDeviceUID()

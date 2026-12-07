@@ -17,6 +17,7 @@ struct StatusMenu: View {
     var body: some View {
         Group {
             Text("AudioRouter \(AudioRouterApp.version)")
+            Text(verbatim: "API: \(model.apiStatus)")
 
             Divider()
 
