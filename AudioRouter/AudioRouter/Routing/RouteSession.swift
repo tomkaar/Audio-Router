@@ -18,7 +18,23 @@ import Foundation
 /// Not `@MainActor` on purpose: the IOProc closure is created in `start()`, and a closure created in a main-actor
 /// context would inherit that isolation, and Swift 6 would trap when the audio thread calls it.
 final class RouteSession {
-    let bundleID: String
+    /// What to tap.
+    enum Target: Sendable, CustomStringConvertible {
+        /// By bundle ID (macOS 26). With process restore, the tap follows the app across relaunches (spike 1.5b).
+        /// Only matches processes whose *own* bundle ID is listed, so helpers need their own entries (1.5d).
+        case bundleIDs([String])
+        /// By HAL process object ID. Tied to those exact processes: gone when they quit.
+        case processObjects([AudioObjectID])
+
+        var description: String {
+            switch self {
+            case .bundleIDs(let ids): ids.joined(separator: "+")
+            case .processObjects(let objects): "objects-" + objects.map(String.init).joined(separator: "+")
+            }
+        }
+    }
+
+    let target: Target
     let outputUID: String
     let stats = IOStats()
 
@@ -29,8 +45,12 @@ final class RouteSession {
     private let ioQueue = DispatchQueue(label: "com.tommyk.AudioRouter.io", qos: .userInteractive)
 
     /// Builds and starts the route. On failure, everything created so far is torn down before the error is rethrown.
-    init(bundleID: String, outputUID: String) throws {
-        self.bundleID = bundleID
+    convenience init(bundleID: String, outputUID: String) throws {
+        try self.init(target: .bundleIDs([bundleID]), outputUID: outputUID)
+    }
+
+    init(target: Target, outputUID: String) throws {
+        self.target = target
         self.outputUID = outputUID
         do {
             try start()
@@ -53,12 +73,18 @@ final class RouteSession {
         }
         let outputIsBluetooth = AudioDevice.Transport(rawValue: (try? outputID.readTransportType()) ?? 0).isBluetooth
 
-        // 1. Process tap, by bundle ID.
-        let tapDescription = CATapDescription(stereoMixdownOfProcesses: [])  // no process object IDs…
-        tapDescription.bundleIDs = [bundleID]                               // …the bundle ID instead (macOS 26)
-        tapDescription.isProcessRestoreEnabled = true                       // follow the app across relaunches
+        // 1. Process tap.
+        let tapDescription: CATapDescription
+        switch target {
+        case .bundleIDs(let bundleIDs):
+            tapDescription = CATapDescription(stereoMixdownOfProcesses: [])  // no process object IDs…
+            tapDescription.bundleIDs = bundleIDs                            // …bundle IDs instead (macOS 26)
+            tapDescription.isProcessRestoreEnabled = true                   // follow the app across relaunches
+        case .processObjects(let objects):
+            tapDescription = CATapDescription(stereoMixdownOfProcesses: objects)
+        }
         tapDescription.uuid = UUID()                                        // the aggregate refers to the tap by this
-        tapDescription.name = "AudioRouter tap: \(bundleID)"
+        tapDescription.name = "AudioRouter tap: \(target)"
         tapDescription.muteBehavior = .mutedWhenTapped                      // silence the original output while tapped
         tapDescription.isPrivate = true                                     // invisible to other processes
 
@@ -70,7 +96,7 @@ final class RouteSession {
         do {
             let format: AudioStreamBasicDescription = try tapID.read(kAudioTapPropertyFormat)
             Log.routing.info("""
-                Tap \(tapID) for \(self.bundleID, privacy: .public): \(format.mSampleRate) Hz, \
+                Tap \(tapID) for \(self.target, privacy: .public): \(format.mSampleRate) Hz, \
                 \(format.mChannelsPerFrame) ch, format flags 0x\(String(format.mFormatFlags, radix: 16), privacy: .public)
                 """)
         } catch {
@@ -79,7 +105,7 @@ final class RouteSession {
 
         // 2. Private aggregate device = output device + tap.
         let description: [String: Any] = [
-            kAudioAggregateDeviceNameKey: AudioDevice.ownAggregatePrefix + bundleID,
+            kAudioAggregateDeviceNameKey: AudioDevice.ownAggregatePrefix + target.description,
             kAudioAggregateDeviceUIDKey: UUID().uuidString,
             kAudioAggregateDeviceMainSubDeviceKey: outputUID,    // the device the aggregate is built around…
             kAudioAggregateDeviceClockDeviceKey: outputUID,      // …and whose clock it runs on
@@ -135,7 +161,7 @@ final class RouteSession {
         try CoreAudioError.check(AudioDeviceStart(aggregateID, procID), "start aggregate device", objectID: aggregateID)
 
         Log.routing.info("""
-            Routing \(self.bundleID, privacy: .public) → \(self.outputUID, privacy: .public) \
+            Routing \(self.target, privacy: .public) → \(self.outputUID, privacy: .public) \
             (tap \(tapID), aggregate \(aggregateID), bluetooth: \(outputIsBluetooth))
             """)
     }
@@ -155,7 +181,7 @@ final class RouteSession {
 
         if aggregateID.isValid {
             logIfFailed(AudioHardwareDestroyAggregateDevice(aggregateID), "destroy aggregate device")
-            Log.routing.info("Stopped routing \(self.bundleID, privacy: .public) (aggregate \(self.aggregateID))")
+            Log.routing.info("Stopped routing \(self.target, privacy: .public) (aggregate \(self.aggregateID))")
         }
         aggregateID = .unknown
 

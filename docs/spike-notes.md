@@ -9,7 +9,7 @@ stacked, tap auto-start.
 | a | Music → EarPods: audio moves, speakers silent | ✅ **Works.** Heard in EarPods, speakers silent. Peak ≈ 0.6–0.74, callbacks steady. |
 | b | Quit and relaunch Music while routed: does the route restore itself? | ✅ **Yes.** After ⌘Q + relaunch, Music plays in the EarPods again without rebuilding anything. `processRestoreEnabled` works. |
 | c | Create the route before Music is running | ✅ **Yes.** Tap + aggregate are created without errors while Music isn't running. Music plays in the EarPods once launched. |
-| d | Safari / WebKit WebContent / Chrome / Chrome Helper | Safari: tapping `com.apple.Safari` → **nothing moves**. Chrome: `com.google.Chrome.helper` → **works**. So a bundle-ID tap only catches processes whose *own* bundle ID matches; helpers aren't included automatically. Pending: WebContent / WebKit GPU for Safari, and `com.google.Chrome` alone. |
+| d | Safari / WebKit WebContent / Chrome / Chrome Helper | Safari: tapping `com.apple.Safari` → **nothing moves**. Chrome: `com.google.Chrome.helper` → **works**. So a bundle-ID tap only catches processes whose *own* bundle ID matches; helpers aren't included automatically. Safari's audio is played by **`com.apple.WebKit.GPU`** (the only `▶ PLAYING` process), but a bundle-ID tap on `com.apple.WebKit.GPU` → **no audio either**. Pending: process-object tap on Safari's GPU process, `com.google.Chrome` alone, `Chrome + Helper` combined. |
 | e | IOProc buffer layout | EarPods: **1 input buffer (the tap, 2 ch)**, 1 output buffer (2 ch), 512 frames/cycle, ~86 cycles/s → 44.1 kHz. Aggregate reports **1 input / 1 output stream**: the EarPods' mic is not part of it. Tap format: 48 kHz, 2 ch, flags 0x9 (Float32, packed/interleaved). **Tap 48 kHz vs device 44.1 kHz → the aggregate converts the rate itself** (same 512 frames in and out). |
 | f | Mic indicator when routing to EarPods | ✅ **No orange (mic) dot.** A **purple** dot (system audio recording) appears; expected for any process tap. It names Xcode because Xcode launched the app. |
 | g | Permission denied: error or silence? | _pending_ |
@@ -17,6 +17,7 @@ stacked, tap auto-start.
 ## Observations
 - 2026-12-07: on the first run the `kAudioTapPropertyFormat` log line was missing (`try?` hid the reason). With error logging added it read fine on every later run. Not reproduced.
 - Consequence for step 2.2: disabling hardware input streams (`IOProcStreamUsage`) looks **unnecessary** with this aggregate config (the mic isn't included). Re-check before building it.
+- Trap found: `let pid: pid_t = (try? obj.read(sel)) ?? -1` infers `T = pid_t?` (5 bytes) → size error hidden by `try?`. Debug assert added in `read<T>`; pass `as:` explicitly.
 - Callback math: Δcallbacks ≈ 172 per 2 s; 172/2 × 512 = 44,032 ≈ 44.1 kHz.
 
 ## Consequences so far

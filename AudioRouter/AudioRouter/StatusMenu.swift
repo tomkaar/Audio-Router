@@ -83,6 +83,11 @@ struct StatusMenu: View {
                         }
                     }
                 }
+                Menu("Route playing processes (by object ID) to") {
+                    ForEach(devices) { device in
+                        Button(device.name) { spike.startPlayingProcesses(on: device) }
+                    }
+                }
             }
             if let error = spike.lastError {
                 Text(verbatim: "Error: \(error)")

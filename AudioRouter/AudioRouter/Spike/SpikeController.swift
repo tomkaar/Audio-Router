@@ -10,19 +10,25 @@ import Observation
 final class SpikeController {
     struct Candidate: Identifiable {
         let name: String
-        let bundleID: String
-        var id: String { bundleID }
+        let bundleIDs: [String]
+        var id: String { bundleIDs.joined(separator: "+") }
+
+        init(_ name: String, _ bundleIDs: String...) {
+            self.name = name
+            self.bundleIDs = bundleIDs
+        }
     }
 
     /// Apps for the step 1.5 experiments. Tapping an app that isn't running is itself an experiment (1.5c).
     static let candidates: [Candidate] = [
-        Candidate(name: "Music", bundleID: "com.apple.Music"),
-        Candidate(name: "Spotify", bundleID: "com.spotify.client"),
-        Candidate(name: "Safari", bundleID: "com.apple.Safari"),
-        Candidate(name: "WebKit WebContent (all WebKit apps!)", bundleID: "com.apple.WebKit.WebContent"),
-        Candidate(name: "WebKit GPU (all WebKit apps!)", bundleID: "com.apple.WebKit.GPU"),
-        Candidate(name: "Chrome", bundleID: "com.google.Chrome"),
-        Candidate(name: "Chrome Helper", bundleID: "com.google.Chrome.helper"),
+        Candidate("Music", "com.apple.Music"),
+        Candidate("Spotify", "com.spotify.client"),
+        Candidate("Safari", "com.apple.Safari"),
+        Candidate("WebKit WebContent (all WebKit apps!)", "com.apple.WebKit.WebContent"),
+        Candidate("WebKit GPU (all WebKit apps!)", "com.apple.WebKit.GPU"),
+        Candidate("Chrome", "com.google.Chrome"),
+        Candidate("Chrome Helper", "com.google.Chrome.helper"),
+        Candidate("Chrome + Helper", "com.google.Chrome", "com.google.Chrome.helper"),
     ]
 
     private(set) var session: RouteSession?
@@ -32,10 +38,26 @@ final class SpikeController {
     private var timer: Timer?
 
     func start(_ candidate: Candidate, on device: AudioDevice) {
+        start(.bundleIDs(candidate.bundleIDs), named: candidate.name, on: device)
+    }
+
+    /// Experiment 1.5d: tap every process that is outputting audio right now (except us), by *process object ID*
+    /// to compare with bundle-ID taps.
+    func startPlayingProcesses(on device: AudioDevice) {
+        let playing = Self.playingProcessObjects()
+        guard !playing.isEmpty else {
+            lastError = "No process is playing audio right now"
+            return
+        }
+        Log.routing.info("Tapping playing process objects: \(playing.map(String.init).joined(separator: ", "), privacy: .public)")
+        start(.processObjects(playing), named: "Playing processes \(playing)", on: device)
+    }
+
+    private func start(_ target: RouteSession.Target, named name: String, on device: AudioDevice) {
         stop()
         do {
-            session = try RouteSession(bundleID: candidate.bundleID, outputUID: device.uid)
-            routeDescription = "\(candidate.name) → \(device.name)"
+            session = try RouteSession(target: target, outputUID: device.uid)
+            routeDescription = "\(name) → \(device.name)"
             lastError = nil
             // Experiment 1.5e: log what the audio thread sees, from a timer (never from the audio thread itself).
             timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
@@ -44,6 +66,15 @@ final class SpikeController {
         } catch {
             lastError = String(describing: error)
             Log.routing.error("Spike failed: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    private static func playingProcessObjects() -> [AudioObjectID] {
+        let objects: [AudioObjectID] = (try? AudioObjectID.system.readArray(kAudioHardwarePropertyProcessObjectList)) ?? []
+        return objects.filter { object in
+            let playing = (try? object.readBool(kAudioProcessPropertyIsRunningOutput)) ?? false
+            let bundleID = try? object.readString(kAudioProcessPropertyBundleID)
+            return playing && bundleID != Bundle.main.bundleIdentifier
         }
     }
 
@@ -63,7 +94,7 @@ final class SpikeController {
         do {
             let objects: [AudioObjectID] = try AudioObjectID.system.readArray(kAudioHardwarePropertyProcessObjectList)
             let rows = objects.map { object -> (playing: Bool, line: String) in
-                let pid: pid_t = (try? object.read(kAudioProcessPropertyPID)) ?? -1
+                let pid = (try? object.read(kAudioProcessPropertyPID, as: pid_t.self)) ?? -1
                 let bundleID = (try? object.readString(kAudioProcessPropertyBundleID)) ?? "-"
                 let playing = (try? object.readBool(kAudioProcessPropertyIsRunningOutput)) ?? false
                 let responsible = SpikeProcessLookup.responsiblePID(for: pid)

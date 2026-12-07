@@ -147,6 +147,11 @@ extension AudioObjectID {
         qualifierSize: UInt32,
         qualifier: UnsafeRawPointer?
     ) throws -> T {
+        // Inference trap: in `let pid: pid_t = (try? x.read(sel)) ?? -1`, Swift may pick T = `pid_t?` (try? flattens
+        // the double optional), so we'd ask the HAL for 5 bytes. The size check below would throw, and `try?` would
+        // hide that. Catch it loudly in debug builds; at the call site, pass `as: pid_t.self`.
+        assert(!(T.self is any OptionalMarker.Type),
+               "read<T> was inferred as an Optional (\(T.self)); pass `as:` explicitly")
         var address = AudioObjectPropertyAddress(selector, scope: scope)
         return try withUnsafeTemporaryAllocation(of: T.self, capacity: 1) { buffer in
             let expectedSize = UInt32(MemoryLayout<T>.size)
@@ -165,3 +170,7 @@ extension AudioObjectID {
         }
     }
 }
+
+/// Lets `read<T>` detect "T is some Optional" at runtime (Swift has no public protocol for that).
+protocol OptionalMarker {}
+extension Optional: OptionalMarker {}
