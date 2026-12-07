@@ -112,11 +112,47 @@ struct IOStatsTests {
 }
 
 struct RouteSessionTests {
-    /// Fails before touching any HAL resource (no tap, no permission prompt), so it's safe in unit tests.
-    @Test func unknownOutputDeviceThrows() {
-        let error = #expect(throws: CoreAudioError.self) {
+    /// Fails before touching any HAL resource (no tap, nothing muted), so it's safe in unit tests.
+    @Test func unknownOutputDeviceThrowsATypedError() {
+        let error = #expect(throws: RouteError.self) {
             _ = try RouteSession(bundleID: "com.apple.Music", outputUID: "no-such-device-uid")
         }
-        #expect(error?.status == kAudioHardwareBadDeviceError)
+        #expect(error == .outputDeviceNotFound(uid: "no-such-device-uid"))
+    }
+
+    @Test func errorDescriptionsNameTheStep() {
+        #expect(RouteError.failed(.createTap, status: kAudioHardwareBadObjectError).description
+                == "Couldn't create process tap: '!obj' (560947818)")
+        #expect(RouteError.outputDeviceNotFound(uid: "x").description == "Output device not connected (x)")
+    }
+
+    @Test func destroyingNothingIsSafe() {
+        let empty = RouteSession.Resources()
+        #expect(!empty.exists)
+        empty.destroy(label: "test")  // must not touch the HAL or crash
+    }
+
+    @Test func partialResourcesStillCountAsExisting() {
+        // A start that failed after creating the tap must still be torn down.
+        var resources = RouteSession.Resources()
+        resources.tapID = 42
+        #expect(resources.exists)
+    }
+}
+
+struct PreferredStereoChannelsTests {
+    @Test func defaultOutputHasAValidStereoPair() throws {
+        let device = try AudioObjectID.readDefaultOutputDevice()
+        let channels = try device.readOutputChannelCount()
+        let stereo = device.readPreferredStereoChannels()
+
+        #expect(stereo.left != stereo.right)
+        #expect((0..<channels).contains(stereo.left))
+        #expect((0..<channels).contains(stereo.right))
+    }
+
+    @Test func unknownObjectFallsBackToFirstPair() {
+        let stereo = AudioObjectID.unknown.readPreferredStereoChannels()
+        #expect(stereo == (0, 1))
     }
 }

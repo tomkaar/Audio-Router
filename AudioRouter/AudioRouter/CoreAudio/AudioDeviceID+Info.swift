@@ -76,6 +76,18 @@ extension AudioObjectID {
         return false
     }
 
+    /// The output channel pair the user (or driver) designated for stereo, as **0-based** indexes into the device's
+    /// interleaved output frame. The HAL reports 1-based channel numbers (`[1, 2]` for ordinary stereo).
+    /// Falls back to (0, 1) if the property is missing or malformed.
+    ///
+    /// This lets stereo land on the right outputs of multichannel interfaces instead of always channels 1–2.
+    func readPreferredStereoChannels() -> (left: Int, right: Int) {
+        guard let channels: [UInt32] = try? readArray(kAudioDevicePropertyPreferredChannelsForStereo, scope: .output),
+              channels.count >= 2, channels[0] >= 1, channels[1] >= 1
+        else { return (0, 1) }
+        return (Int(channels[0]) - 1, Int(channels[1]) - 1)
+    }
+
     /// Total channels across the device's output streams (2 for the speakers and the EarPods).
     /// Each stream reports its format as an `AudioStreamBasicDescription`; we sum `mChannelsPerFrame`.
     func readOutputChannelCount() throws -> Int {

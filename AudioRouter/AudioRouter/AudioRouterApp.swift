@@ -6,6 +6,9 @@ import SwiftUI
 struct AudioRouterApp: App {
     @State private var permission: AudioCapturePermission
     @State private var deviceMonitor: DeviceMonitor
+    #if DEBUG
+    @State private var debugRoutes = DebugRoutes()  // TEMPORARY: step 2.2 → 2.8
+    #endif
 
     init() {
         Log.app.info("AudioRouter \(Self.version, privacy: .public) starting (tests: \(AppEnvironment.isRunningTests))")
@@ -25,7 +28,11 @@ struct AudioRouterApp: App {
 
     var body: some Scene {
         MenuBarExtra("AudioRouter", systemImage: "hifispeaker.2") {
+            #if DEBUG
+            StatusMenu(permission: permission, deviceMonitor: deviceMonitor, debugRoutes: debugRoutes)
+            #else
             StatusMenu(permission: permission, deviceMonitor: deviceMonitor)
+            #endif
         }
     }
 

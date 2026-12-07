@@ -10,6 +10,9 @@ import SwiftUI
 struct StatusMenu: View {
     let permission: AudioCapturePermission
     let deviceMonitor: DeviceMonitor
+    #if DEBUG
+    let debugRoutes: DebugRoutes
+    #endif
 
     var body: some View {
         Group {
@@ -49,6 +52,11 @@ struct StatusMenu: View {
 
             Divider()
 
+            #if DEBUG
+            debugSection
+            Divider()
+            #endif
+
             Button("Quit AudioRouter") {
                 NSApplication.shared.terminate(nil)
             }
@@ -58,6 +66,33 @@ struct StatusMenu: View {
             permission.refresh()
         }
     }
+
+    #if DEBUG
+    /// TEMPORARY (step 2.2 → removed in 2.8): one route at a time, to check RouteSession by ear.
+    @ViewBuilder private var debugSection: some View {
+        Section("Debug") {
+            if let session = debugRoutes.session {
+                Text(verbatim: "Routing \(debugRoutes.label)")
+                // Snapshot on menu open: callback count and loudest sample since the last look.
+                Text(verbatim: session.stats.snapshot().description)
+                Button("Stop Debug Route") { debugRoutes.stop() }
+            } else {
+                ForEach(DebugRoutes.presets) { preset in
+                    Menu("Route \(preset.name) to") {
+                        ForEach(deviceMonitor.devices) { device in
+                            Button(device.name) {
+                                debugRoutes.start(preset, on: device, permission: permission.status)
+                            }
+                        }
+                    }
+                }
+            }
+            if let error = debugRoutes.lastError {
+                Text(verbatim: "Error: \(error)")
+            }
+        }
+    }
+    #endif
 
     private var permissionLine: String {
         let label = switch permission.status {
