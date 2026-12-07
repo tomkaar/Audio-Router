@@ -4,6 +4,7 @@
 // without Raycast. Plain TypeScript only (no enums, no parameter properties): Node runs the tests by stripping types.
 
 import { execFile } from "node:child_process";
+import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
@@ -107,14 +108,23 @@ export async function deleteRule(bundleId: string, options: ClientOptions = {}):
   await request<undefined>("DELETE", `/v1/rules/${encodeURIComponent(bundleId)}`, undefined, options);
 }
 
+/** Where scripts/install.sh puts the helper. */
+export const INSTALLED_APP_PATH = "/Applications/AudioRouter.app";
+
 /**
- * Launches the helper (`open -b`, so LaunchServices finds it wherever it's installed), then waits until its socket
- * answers. The socket opens last in the helper's startup, so once it answers, routes are already in place.
+ * Launches the helper, then waits until its socket answers. The socket opens last in the helper's startup, so once
+ * it answers, routes are already in place.
+ *
+ * Prefers the installed copy: development builds share the bundle ID, and `open -b` would pick any of them. Without
+ * an installed copy, `open -b` lets LaunchServices find one.
  */
 export async function startHelper(options: ClientOptions & { waitMs?: number } = {}): Promise<State> {
+  const args = fs.existsSync(INSTALLED_APP_PATH) ? [INSTALLED_APP_PATH] : ["-b", HELPER_BUNDLE_ID];
   await new Promise<void>((resolve, reject) => {
-    execFile("open", ["-b", HELPER_BUNDLE_ID], (error) =>
-      error ? reject(new Error(`Couldn't launch AudioRouter (${HELPER_BUNDLE_ID}). Is it installed?`)) : resolve(),
+    execFile("open", args, (error) =>
+      error
+        ? reject(new Error(`Couldn't launch AudioRouter. Install it with scripts/install.sh in the repo.`))
+        : resolve(),
     );
   });
 
