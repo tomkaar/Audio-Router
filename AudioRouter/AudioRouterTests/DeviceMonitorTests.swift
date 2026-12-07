@@ -33,7 +33,8 @@ struct DebouncerTests {
         let counter = Counter()
         for _ in 0..<5 { debouncer.schedule { counter.value += 1 } }
 
-        try await Task.sleep(for: .milliseconds(200))
+        #expect(await waitUntil { counter.value >= 1 })
+        try await Task.sleep(for: .milliseconds(100))   // room for (wrong) extra runs to show up
         #expect(counter.value == 1)
     }
 
@@ -41,10 +42,10 @@ struct DebouncerTests {
         let debouncer = Debouncer(delay: .milliseconds(20))
         let counter = Counter()
         debouncer.schedule { counter.value += 1 }
-        try await Task.sleep(for: .milliseconds(150))
+        #expect(await waitUntil { counter.value == 1 })
+        // Scheduled after the first one ran: a separate burst, so it runs too.
         debouncer.schedule { counter.value += 1 }
-        try await Task.sleep(for: .milliseconds(150))
-        #expect(counter.value == 2)
+        #expect(await waitUntil { counter.value == 2 })
     }
 
     @Test func cancelPreventsTheAction() async throws {

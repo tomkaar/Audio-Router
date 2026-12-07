@@ -30,7 +30,7 @@ struct AppModelTests {
         speakersUID = try AudioObjectID.readDefaultOutputDevice().readDeviceUID()
     }
 
-    /// Lets the main-actor task scheduled by `onChange` (or the poll timer) run.
+    /// A fixed pause, only for "nothing more should happen" checks (positive checks use `waitUntil`).
     private func settle(_ milliseconds: Int = 50) async throws {
         try await Task.sleep(for: .milliseconds(milliseconds))
     }
@@ -57,13 +57,12 @@ struct AppModelTests {
         #expect(backend.started.isEmpty)
 
         try model.store.upsert(rule("com.example.test"))
-        try await settle()
+        #expect(await waitUntil { backend.running.count == 1 })
         #expect(backend.running.map(\.target) == [.bundleIDs(["com.example.test"])])
         #expect(model.router.statuses["com.example.test"] == .waitingForApp)
 
         try model.store.remove(bundleID: "com.example.test")
-        try await settle()
-        #expect(backend.running.isEmpty)
+        #expect(await waitUntil { backend.running.isEmpty })
     }
 
     @Test func aBurstOfChangesCoalesces() async throws {
@@ -73,7 +72,8 @@ struct AppModelTests {
 
         // Three saves in one main-actor turn: `onChange` fires on the first, the reconcile sees all three.
         for name in ["a", "b", "c"] { try model.store.upsert(rule("com.example.\(name)")) }
-        try await settle()
+        #expect(await waitUntil { backend.started.count == 3 })
+        try await settle()                               // room for any (wrong) extra reconciles to show up
 
         #expect(backend.started.count == 3)              // each route started exactly once
         #expect(model.reconcileCount - before < 3)       // fewer reconciles than changes (1, unless a device or
@@ -84,13 +84,11 @@ struct AppModelTests {
         model.start(requestPermission: false, permissionPollInterval: nil)
         defer { model.stop() }
         try model.store.upsert(rule("com.example.test"))
-        try await settle()
-        #expect(backend.running.count == 1)
+        #expect(await waitUntil { backend.running.count == 1 })
 
         preflight.value = 1
         model.permission.refresh()
-        try await settle()
-        #expect(backend.running.isEmpty)
+        #expect(await waitUntil { backend.running.isEmpty })
         #expect(model.router.statuses["com.example.test"] == .noPermission)
     }
 
@@ -98,11 +96,10 @@ struct AppModelTests {
         model.start(requestPermission: false, permissionPollInterval: .milliseconds(20))
         defer { model.stop() }
         try model.store.upsert(rule("com.example.test"))
-        try await settle()
+        #expect(await waitUntil { backend.running.count == 1 })
 
         preflight.value = 1          // flipped in System Settings: no notification, only the poll sees it
-        try await settle(250)
-        #expect(model.router.statuses["com.example.test"] == .noPermission)
+        #expect(await waitUntil { model.router.statuses["com.example.test"] == .noPermission })
     }
 
     @Test func pollingAnUnchangedPermissionDoesNotReconcile() async throws {
@@ -116,7 +113,7 @@ struct AppModelTests {
     @Test func stopTearsDownAndStopsReacting() async throws {
         model.start(requestPermission: false, permissionPollInterval: nil)
         try model.store.upsert(rule("com.example.test"))
-        try await settle()
+        #expect(await waitUntil { backend.running.count == 1 })
 
         model.stop()
         #expect(backend.running.isEmpty)
