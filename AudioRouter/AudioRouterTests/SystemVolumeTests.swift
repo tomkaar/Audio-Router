@@ -7,7 +7,7 @@ import Testing
 @MainActor
 struct SystemVolumeTests {
     @Test func readsTheDefaultOutput() throws {
-        let current = try #require(CoreAudioSystemVolume().read())
+        let current = try #require(CoreAudioSystemVolume().current)
         #expect(current.deviceUID == (try AudioObjectID.readDefaultOutputDevice().readDeviceUID()))
         #expect(!current.deviceName.isEmpty)
         if let volume = current.volume {

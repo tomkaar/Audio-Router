@@ -24,6 +24,8 @@ final class AppModel {
     let router: Router
     /// The default output's own volume and mute (the macOS slider). Not part of routing; the API reads and sets it.
     @ObservationIgnored let systemVolume: any SystemVolumeControl
+    /// Subscribers of `GET /v1/events`. Created lazily: its snapshot closure needs `self`.
+    @ObservationIgnored private(set) lazy var stateEvents = StateEvents { [unowned self] in self.encodedStateForAPI() }
     /// The login item toggle. Not part of routing; here so the menu finds everything in one place.
     let launchAtLogin = LaunchAtLogin()
     /// The HTTP API on the Unix socket (routes in API/APIRoutes.swift). nil when disabled (tests).
@@ -97,6 +99,7 @@ final class AppModel {
         isStarted = false
         permissionPolling?.cancel()
         permissionPolling = nil
+        stateEvents.finishAll()   // end open event streams cleanly before the server closes their connections
         server?.stop()
         router.stopAll()
         devices.stop()

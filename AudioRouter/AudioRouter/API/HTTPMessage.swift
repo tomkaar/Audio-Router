@@ -63,11 +63,31 @@ struct HTTPResponse: Equatable, Sendable {
     /// Extra headers, in order. `Content-Length` and `Connection` are added by `serialized()`.
     var headers: [(name: String, value: String)]
     var body: Data
+    /// Set for a Server-Sent Events response: instead of `body`, the server sends each string from this stream as it
+    /// comes, and keeps the connection open until the stream ends or the client hangs up (which cancels it).
+    var events: AsyncStream<String>?
 
     init(status: HTTPStatus, headers: [(name: String, value: String)] = [], body: Data = Data()) {
         self.status = status
         self.headers = headers
         self.body = body
+    }
+
+    /// A Server-Sent Events response (`text/event-stream`). Each element must be one or more complete events, e.g.
+    /// `"event: state\ndata: {…}\n\n"`; see `HTTPResponse.event(_:data:)`.
+    static func eventStream(_ events: AsyncStream<String>) -> HTTPResponse {
+        var response = HTTPResponse(status: .ok, headers: [
+            ("Content-Type", "text/event-stream; charset=utf-8"),
+            ("Cache-Control", "no-cache"),
+        ])
+        response.events = events
+        return response
+    }
+
+    /// One SSE event: a name and a single line of data (compact JSON has no newlines; a blank line ends the event).
+    static func event(_ name: String, data: String) -> String {
+        precondition(!data.contains("\n"), "SSE data with a newline would need one data: line per line")
+        return "event: \(name)\ndata: \(data)\n\n"
     }
 
     /// A JSON response. Keys sorted, so output is stable (easy to read, and to compare in tests).
@@ -100,6 +120,18 @@ struct HTTPResponse: Equatable, Sendable {
         head += "Content-Length: \(body.count)\r\n"
         head += "Connection: close\r\n\r\n"
         return Data(head.utf8) + body
+    }
+
+    /// The head of a streamed response: no `Content-Length`, because the length isn't known. With `Connection: close`
+    /// the body simply runs until the connection closes, which HTTP/1.1 allows for responses (chunked encoding would
+    /// be the other way; it's more work and buys us nothing, since a stream is the last thing on its connection).
+    func serializedStreamHead() -> Data {
+        var head = "HTTP/1.1 \(status.code) \(status.reason)\r\n"
+        for (name, value) in headers {
+            head += "\(name): \(value)\r\n"
+        }
+        head += "Connection: close\r\n\r\n"
+        return Data(head.utf8)
     }
 
     static func == (lhs: HTTPResponse, rhs: HTTPResponse) -> Bool {

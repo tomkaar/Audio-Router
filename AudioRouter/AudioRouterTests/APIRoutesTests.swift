@@ -244,6 +244,34 @@ struct APIRoutesTests {
         #expect(errorCode(try call("PUT", "/v1/system-volume", body: #"{"muted":true}"#)) == "no_default_output")
     }
 
+    // MARK: Events
+
+    /// The whole chain with the fakes: a change anywhere in the state reaches an open stream as a new `state` event.
+    @Test func theEventStreamSendsTheStateThenEachChange() async throws {
+        let response = try call("GET", "/v1/events")
+        #expect(response.status == .ok)
+        #expect(response.headers.contains { $0.name == "Content-Type" && $0.value.hasPrefix("text/event-stream") })
+        var iterator = try #require(response.events).makeAsyncIterator()
+
+        var event = await iterator.next()
+        #expect(try state(from: event) == (try decode(API.State.self, try call("GET", "/v1/state"))))
+
+        systemVolume.current?.volume = 0.2                 // e.g. the volume keys
+        event = await iterator.next()
+        #expect(try state(from: event).systemVolume?.volume == 0.2)
+
+        _ = try call("PUT", "/v1/rules/com.example.app", body: putBody(speakers.uid, appName: "Example"))
+        event = await iterator.next()
+        #expect(try state(from: event).rules.map(\.bundleId) == ["com.example.app"])
+    }
+
+    /// The `data:` line of a `state` event, decoded.
+    private func state(from event: String?) throws -> API.State {
+        let event = try #require(event)
+        let json = try #require(event.split(separator: "\n").first { $0.hasPrefix("data: ") }?.dropFirst(6))
+        return try JSONDecoder().decode(API.State.self, from: Data(json.utf8))
+    }
+
     // MARK: DELETE
 
     @Test func deleteStopsTheRouteAndIsIdempotent() throws {

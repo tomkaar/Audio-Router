@@ -8,6 +8,7 @@ import Foundation
 ///                                  body {"deviceUID"? | "followsSystemDefault"?, "appName"?, "volume"?, "muted"?}
 ///   DELETE /v1/rules/{bundleId}    stop routing it (the app follows the system default again)
 ///   PUT    /v1/system-volume       the default output's own volume/mute: body {"volume"?, "muted"?}
+///   GET    /v1/events              Server-Sent Events: `state` (the /v1/state JSON) on connect and on every change
 extension AppModel {
     func handleAPI(_ request: HTTPRequest) -> HTTPResponse {
         let segments = request.pathSegments
@@ -15,6 +16,10 @@ extension AppModel {
         case ["v1", "state"]:
             guard request.method == "GET" else { return .methodNotAllowed(allow: ["GET"]) }
             return Self.respond(json: stateForAPI())
+
+        case ["v1", "events"]:
+            guard request.method == "GET" else { return .methodNotAllowed(allow: ["GET"]) }
+            return .eventStream(stateEvents.subscribe())
 
         case ["v1", "system-volume"]:
             guard request.method == "PUT" else { return .methodNotAllowed(allow: ["PUT"]) }
@@ -39,6 +44,11 @@ extension AppModel {
 
     // MARK: - GET /v1/state
 
+    /// The state as compact JSON, for the event stream: the same encoding as `GET /v1/state`'s body.
+    func encodedStateForAPI() -> Data {
+        (try? HTTPResponse.json(stateForAPI()).body) ?? Data("{}".utf8)
+    }
+
     func stateForAPI() -> API.State {
         API.State(
             version: AudioRouterApp.version,
@@ -56,7 +66,7 @@ extension AppModel {
     }
 
     private func systemVolumeForAPI() -> API.SystemVolume? {
-        systemVolume.read().map {
+        systemVolume.current.map {
             API.SystemVolume(deviceUID: $0.deviceUID, deviceName: $0.deviceName, volume: $0.volume, muted: $0.muted)
         }
     }

@@ -187,6 +187,40 @@ Response `200`: the new `systemVolume` object, as in `/v1/state`.
 
 Errors: `invalid_body`, `invalid_volume`, `no_default_output`, `volume_unsupported`, `coreaudio_error`.
 
+### `GET /v1/events`
+
+A [Server-Sent Events](https://html.spec.whatwg.org/multipage/server-sent-events.html) stream of the state, for a
+client that stays open (Raycast's list): no polling, and changes made elsewhere (the volume keys, a device plugged in,
+an app starting to play, another client's `PUT`) show up within milliseconds.
+
+```
+HTTP/1.1 200 OK
+Content-Type: text/event-stream; charset=utf-8
+Cache-Control: no-cache
+Connection: close
+
+event: state
+data: {"apps":[…],"devices":[…],"permission":"granted","rules":[…],"systemVolume":{…},"version":"0.1.0"}
+
+: keep-alive
+
+event: state
+data: {…}
+```
+
+- `event: state`: `data` is exactly the `GET /v1/state` body (compact JSON, one line). Sent **at once** on connect,
+  then after every change. Every event is the complete state, never a delta: just replace what you have.
+- Identical states are never sent twice in a row. A burst of changes in one moment becomes one event.
+- A slow reader only ever gets the newest state; older undelivered ones are dropped (each is complete anyway).
+- `: keep-alive` comment lines every 15 seconds; ignore lines starting with `:`. They let the helper notice a client
+  that vanished.
+- The response has no `Content-Length`: the body runs until the connection closes. It ends when the client hangs up
+  or AudioRouter quits; reconnect after a short delay to resume (the first event brings you up to date).
+
+```sh
+curl -N --unix-socket "$S" http://localhost/v1/events
+```
+
 ### `DELETE /v1/rules/{bundleId}`
 
 Stop routing an app: it plays on the system default output again.

@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import Synchronization
 import Testing
 @testable import AudioRouter
 
@@ -46,6 +47,36 @@ enum UnixSocketClient {
         }.value
     }
 
+    /// Sends `request`, reads until the response contains `marker`, then hangs up. For streams, which don't end.
+    static func readStream(_ request: String, from path: String, until marker: String) async throws -> String {
+        try await Task.detached {
+            let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+            guard fd >= 0 else { throw Failure(description: "socket() failed") }
+            defer { close(fd) }
+            var timeout = timeval(tv_sec: 3, tv_usec: 0)
+            setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
+            var address = sockaddr_un()
+            address.sun_family = sa_family_t(AF_UNIX)
+            withUnsafeMutableBytes(of: &address.sun_path) { $0.copyBytes(from: path.utf8.prefix(103)) }
+            let connected = withUnsafePointer(to: &address) {
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                    connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+                }
+            }
+            guard connected == 0 else { throw Failure(description: "connect() failed: errno \(errno)") }
+            _ = request.withCString { write(fd, $0, strlen($0)) }
+
+            var response = ""
+            var buffer = [UInt8](repeating: 0, count: 4096)
+            while !response.contains(marker) {
+                let count = read(fd, &buffer, buffer.count)
+                if count <= 0 { throw Failure(description: "closed or timed out before \(marker.debugDescription); got \(response.debugDescription)") }
+                response += String(decoding: buffer[0..<count], as: UTF8.self)
+            }
+            return response
+        }.value
+    }
+
     static func send(_ text: String, to path: String) async throws -> String {
         try await exchange(path: path, chunks: [Data(text.utf8)])
     }
@@ -56,8 +87,14 @@ struct SocketServerTests {
     /// Short path: Unix socket paths are limited to 103 bytes.
     let socketURL = FileManager.default.temporaryDirectory.appending(path: "ar-\(UUID().uuidString.prefix(8)).sock")
 
-    private func makeServer(timeout: Duration = .seconds(5)) -> SocketServer {
-        SocketServer(socketURL: socketURL, requestTimeout: timeout) { request in
+    /// The stream `GET /v1/events` answers with; set by a test before the request.
+    private let events = EventsBox()
+
+    private func makeServer(timeout: Duration = .seconds(5), keepAlive: Duration = .seconds(15)) -> SocketServer {
+        SocketServer(socketURL: socketURL, requestTimeout: timeout, keepAliveInterval: keepAlive) { [events] request in
+            if request.pathSegments == ["v1", "events"], let stream = events.stream {
+                return .eventStream(stream)
+            }
             if request.method == "GET", request.pathSegments == ["v1", "ping"] {
                 return (try? .json(["ok": true])) ?? HTTPResponse(status: .internalServerError)
             }
@@ -66,6 +103,51 @@ struct SocketServerTests {
             }
             return .error(.notFound, code: "not_found", message: "no route")
         }
+    }
+
+    // MARK: Event streams
+
+    @Test func anEventStreamSendsAHeadWithoutLengthThenEachEventThenCloses() async throws {
+        let (stream, continuation) = AsyncStream.makeStream(of: String.self)
+        events.stream = stream
+        let server = makeServer()
+        try await server.start()
+        defer { server.stop() }
+
+        continuation.yield(HTTPResponse.event("state", data: #"{"n":1}"#))
+        continuation.yield(HTTPResponse.event("state", data: #"{"n":2}"#))
+        continuation.finish()
+        let response = try await UnixSocketClient.send("GET /v1/events HTTP/1.1\r\n\r\n", to: socketURL.path)
+        #expect(response.hasPrefix("HTTP/1.1 200 OK\r\n"))
+        #expect(response.contains("Content-Type: text/event-stream; charset=utf-8\r\n"))
+        #expect(!response.contains("Content-Length"))
+        #expect(response.hasSuffix("\r\n\r\nevent: state\ndata: {\"n\":1}\n\nevent: state\ndata: {\"n\":2}\n\n"))
+    }
+
+    @Test func aClientHangingUpCancelsTheStream() async throws {
+        let (stream, continuation) = AsyncStream.makeStream(of: String.self)
+        let ended = Flag()
+        continuation.onTermination = { _ in ended.set() }
+        events.stream = stream
+        let server = makeServer()
+        try await server.start()
+        defer { server.stop() }
+
+        continuation.yield(HTTPResponse.event("state", data: "{}"))
+        _ = try await UnixSocketClient.readStream("GET /v1/events HTTP/1.1\r\n\r\n", from: socketURL.path, until: "data: {}")
+        // The client has closed its socket; the server notices and cancels the stream.
+        try await waitUntil { ended.isSet }
+    }
+
+    @Test func aQuietStreamGetsKeepAliveComments() async throws {
+        let (stream, _) = AsyncStream.makeStream(of: String.self)
+        events.stream = stream
+        let server = makeServer(keepAlive: .milliseconds(50))
+        try await server.start()
+        defer { server.stop() }
+
+        let response = try await UnixSocketClient.readStream("GET /v1/events HTTP/1.1\r\n\r\n", from: socketURL.path, until: ": keep-alive\n\n")
+        #expect(response.contains("text/event-stream"))
     }
 
     @Test func answersAGet() async throws {
@@ -165,4 +247,17 @@ struct SocketServerTests {
             try await SocketServer(socketURL: long) { _ in HTTPResponse(status: .ok) }.start()
         }
     }
+}
+
+/// Holds the stream a test wants `GET /v1/events` to answer with (the server's handler is built before the test sets it).
+@MainActor
+final class EventsBox {
+    var stream: AsyncStream<String>?
+}
+
+/// A thread-safe one-way switch, for callbacks that run off the main actor.
+final class Flag: Sendable {
+    private let value = Mutex(false)
+    var isSet: Bool { value.withLock { $0 } }
+    func set() { value.withLock { $0 = true } }
 }
