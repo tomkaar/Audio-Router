@@ -106,6 +106,11 @@ export default function Command() {
   }
 
   async function changeVolume(target: Target, volume: number) {
+    // At the end of the range (or picking the current preset): say so, rather than doing nothing visible.
+    if (target.rule && Math.abs(target.rule.volume - volume) < 0.005) {
+      await showToast({ style: Toast.Style.Success, title: `${target.name} is already at ${formatVolume(volume)}` });
+      return;
+    }
     try {
       // Only the volume: the helper keeps the device (even an unplugged one) and fades the running route.
       await mutate(putRule(target.bundleId, { volume }), {
@@ -153,8 +158,8 @@ export default function Command() {
     }
   }
 
-  // A fragment, not a section: these sit between Route to and Follow System Default. Louder/Quieter are left out at
-  // the ends of the range, so their shortcut simply does nothing there.
+  // A fragment, not a section: these sit between Route to and Follow System Default. Louder/Quieter are always there,
+  // also at 100%/0%, so a key press always gives feedback (changeVolume says "already at 100%").
   const volumeActions = (target: Target, rule: Rule) => (
     <>
       <ActionPanel.Submenu title="Volume" icon={volumeIcon(rule.volume)}>
@@ -167,23 +172,19 @@ export default function Command() {
           />
         ))}
       </ActionPanel.Submenu>
-      {rule.volume < 1 && (
-        <Action
-          title="Louder"
-          icon={Icon.SpeakerUp}
-          // ⌘↑/⌘↓ never reach an extension: Raycast keeps them for jumping to the top/bottom of the list.
-          shortcut={Keyboard.Shortcut.Common.MoveUp}
-          onAction={() => changeVolume(target, stepVolume(rule.volume, "up"))}
-        />
-      )}
-      {rule.volume > 0 && (
-        <Action
-          title="Quieter"
-          icon={Icon.SpeakerDown}
-          shortcut={Keyboard.Shortcut.Common.MoveDown}
-          onAction={() => changeVolume(target, stepVolume(rule.volume, "down"))}
-        />
-      )}
+      <Action
+        title="Louder"
+        icon={Icon.SpeakerUp}
+        // ⌘⇧↑. Not ⌘↑/⌘↓: Raycast keeps those for jumping to the top/bottom of the list, they never reach an action.
+        shortcut={Keyboard.Shortcut.Common.MoveUp}
+        onAction={() => changeVolume(target, stepVolume(rule.volume, "up"))}
+      />
+      <Action
+        title="Quieter"
+        icon={Icon.SpeakerDown}
+        shortcut={Keyboard.Shortcut.Common.MoveDown} // ⌘⇧↓
+        onAction={() => changeVolume(target, stepVolume(rule.volume, "down"))}
+      />
     </>
   );
 
