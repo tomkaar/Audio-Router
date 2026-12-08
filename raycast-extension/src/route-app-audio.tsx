@@ -15,17 +15,41 @@ import {
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useMemo, useState } from "react";
 
-import { deleteRule, getState, HelperNotRunningError, Permission, putRule, Rule, RuleStatus, startHelper } from "./api";
+import {
+  deleteRule,
+  getState,
+  HelperNotRunningError,
+  Permission,
+  putRule,
+  putSystemVolume,
+  Rule,
+  RuleStatus,
+  startHelper,
+} from "./api";
 import {
   findRule,
   formatVolume,
   Output,
   stepVolume,
   VOLUME_PRESETS,
+  volumeBar,
+  volumeChange,
   withoutRule,
   withChanges,
   withRule,
+  withSystemVolume,
 } from "./state-updates";
+
+/**
+ * What the shared volume actions act on: an app row or the System Volume row. `volume`/`muted` undefined: that
+ * control doesn't exist (a device without volume or mute), so its actions are left out.
+ */
+interface Level {
+  volume?: number;
+  muted?: boolean;
+  setVolume: (volume: number) => void;
+  toggleMute: () => void;
+}
 
 /** Whatever a row stands for: an app, and its rule if it has one. */
 interface Target {
@@ -35,8 +59,9 @@ interface Target {
 }
 
 /**
- * Route App Audio: one list with three sections.
+ * Route App Audio: one list with four sections.
  *
+ *   System         the default output's own volume (the macOS slider): a text bar, presets, Louder/Quieter, Mute
  *   Saved Rules    every rule, with its volume, device and status
  *   Playing Now    apps making sound that have no rule yet
  *   Applications   every installed app, only while searching (otherwise it would be hundreds of rows)
@@ -83,6 +108,7 @@ export default function Command() {
     return app ? { fileIcon: app.path } : Icon.AppWindow;
   };
 
+  const system = state?.systemVolume;
   const devices = state?.devices ?? [];
   const rules = state?.rules ?? [];
   const ruled = new Set(rules.map((rule) => rule.bundleId.toLowerCase()));
@@ -139,21 +165,56 @@ export default function Command() {
   }
 
   async function changeVolume(target: Target, volume: number) {
-    const muted = target.rule?.muted ?? false;
-    // At the end of the range (or picking the current preset): say so, rather than doing nothing visible. An app
-    // without a rule plays at 100%. While muted there's always something to do: unmute.
-    if (!muted && Math.abs((target.rule?.volume ?? 1) - volume) < 0.005) {
-      await showToast({ style: Toast.Style.Success, title: `${target.name} is already at ${formatVolume(volume)}` });
+    // An app without a rule plays at 100%, unmuted.
+    const change = volumeChange(
+      target.name,
+      { volume: target.rule?.volume ?? 1, muted: target.rule?.muted ?? false },
+      volume,
+    );
+    if ("already" in change) {
+      // At the end of the range (or picking the current preset): say so, rather than doing nothing visible.
+      await showToast({ style: Toast.Style.Success, title: change.already });
       return;
     }
-    // The API keeps volume and mute independent; this command couples them like the macOS volume keys do.
-    const changes = muted ? { volume, muted: false } : { volume };
-    await changeLevel(target, changes, `${target.name}: ${formatVolume(volume)}${muted ? ", unmuted" : ""}`);
+    await changeLevel(target, change.changes, change.message);
   }
 
   async function toggleMute(target: Target) {
     const muted = !(target.rule?.muted ?? false);
     await changeLevel(target, { muted }, `${target.name} ${muted ? "muted" : "unmuted"}`);
+  }
+
+  // MARK: System volume
+
+  async function changeSystem(changes: { volume?: number; muted?: boolean }, success: string) {
+    try {
+      await mutate(putSystemVolume(changes), {
+        optimisticUpdate: (current) => current && withSystemVolume(current, changes),
+      });
+      await showToast({ style: Toast.Style.Success, title: success });
+    } catch (error) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Couldn't change the system volume",
+        message: messageOf(error),
+      });
+    }
+  }
+
+  async function changeSystemVolume(volume: number) {
+    const system = state?.systemVolume;
+    if (system?.volume === undefined) return;
+    const change = volumeChange("System volume", { volume: system.volume, muted: system.muted ?? false }, volume);
+    if ("already" in change) {
+      await showToast({ style: Toast.Style.Success, title: change.already });
+      return;
+    }
+    await changeSystem(change.changes, change.message);
+  }
+
+  async function toggleSystemMute() {
+    const muted = !(state?.systemVolume?.muted ?? false);
+    await changeSystem({ muted }, `System volume ${muted ? "muted" : "unmuted"}`);
   }
 
   async function start() {
@@ -189,40 +250,55 @@ export default function Command() {
     }
   }
 
-  // A fragment, not a section: these sit between Route to and Remove Rule. Louder/Quieter are always there, also at
-  // 100%/0%, so a key press always gives feedback (changeVolume says "already at 100%").
-  const volumeActions = (target: Target, volume: number, muted: boolean) => (
+  // A fragment, not a section: on app rows these sit between Route to and Remove Rule. Louder/Quieter are always
+  // there, also at 100%/0%, so a key press always gives feedback ("already at 100%").
+  const volumeActions = ({ volume, muted, setVolume, toggleMute }: Level) => (
     <>
-      <ActionPanel.Submenu title="Volume" icon={volumeIcon(volume)}>
-        {VOLUME_PRESETS.map((preset) => (
+      {volume !== undefined && (
+        <>
+          <ActionPanel.Submenu title="Volume" icon={volumeIcon(volume)}>
+            {VOLUME_PRESETS.map((preset) => (
+              <Action
+                key={preset}
+                title={formatVolume(preset)}
+                icon={Math.abs(preset - volume) < 0.005 ? Icon.CheckCircle : Icon.Circle}
+                onAction={() => setVolume(preset)}
+              />
+            ))}
+          </ActionPanel.Submenu>
           <Action
-            key={preset}
-            title={formatVolume(preset)}
-            icon={Math.abs(preset - volume) < 0.005 ? Icon.CheckCircle : Icon.Circle}
-            onAction={() => changeVolume(target, preset)}
+            title="Louder"
+            icon={Icon.SpeakerUp}
+            // ⌘⇧↑. Not ⌘↑/⌘↓: Raycast keeps those for jumping to the top/bottom of the list, they never reach an action.
+            shortcut={Keyboard.Shortcut.Common.MoveUp}
+            onAction={() => setVolume(stepVolume(volume, "up"))}
           />
-        ))}
-      </ActionPanel.Submenu>
-      <Action
-        title="Louder"
-        icon={Icon.SpeakerUp}
-        // ⌘⇧↑. Not ⌘↑/⌘↓: Raycast keeps those for jumping to the top/bottom of the list, they never reach an action.
-        shortcut={Keyboard.Shortcut.Common.MoveUp}
-        onAction={() => changeVolume(target, stepVolume(volume, "up"))}
-      />
-      <Action
-        title="Quieter"
-        icon={Icon.SpeakerDown}
-        shortcut={Keyboard.Shortcut.Common.MoveDown} // ⌘⇧↓
-        onAction={() => changeVolume(target, stepVolume(volume, "down"))}
-      />
-      <Action
-        title={muted ? "Unmute" : "Mute"}
-        icon={muted ? Icon.SpeakerOn : Icon.SpeakerOff}
-        shortcut={{ modifiers: ["cmd", "shift"], key: "m" }}
-        onAction={() => toggleMute(target)}
-      />
+          <Action
+            title="Quieter"
+            icon={Icon.SpeakerDown}
+            shortcut={Keyboard.Shortcut.Common.MoveDown} // ⌘⇧↓
+            onAction={() => setVolume(stepVolume(volume, "down"))}
+          />
+        </>
+      )}
+      {muted !== undefined && (
+        <Action
+          title={muted ? "Unmute" : "Mute"}
+          icon={muted ? Icon.SpeakerOn : Icon.SpeakerOff}
+          shortcut={{ modifiers: ["cmd", "shift"], key: "m" }}
+          onAction={toggleMute}
+        />
+      )}
     </>
+  );
+
+  const refreshAction = (
+    <Action
+      title="Refresh"
+      icon={Icon.ArrowClockwise}
+      shortcut={Keyboard.Shortcut.Common.Refresh}
+      onAction={revalidate}
+    />
   );
 
   const actions = (target: Target) => (
@@ -244,7 +320,12 @@ export default function Command() {
             />
           ))}
         </ActionPanel.Submenu>
-        {volumeActions(target, target.rule?.volume ?? 1, target.rule?.muted ?? false)}
+        {volumeActions({
+          volume: target.rule?.volume ?? 1,
+          muted: target.rule?.muted ?? false,
+          setVolume: (volume) => changeVolume(target, volume),
+          toggleMute: () => toggleMute(target),
+        })}
         {target.rule && (
           <Action
             title="Remove Rule"
@@ -319,6 +400,43 @@ export default function Command() {
       // *whether* there's a search, Raycast still does the matching.
       filtering={{ keepSectionOrder: true }}
     >
+      {system && (
+        <List.Section title="System">
+          <List.Item
+            icon={system.muted ? Icon.SpeakerOff : volumeIcon(system.volume ?? 1)}
+            title="System Volume"
+            subtitle={system.deviceName}
+            keywords={["volume", "system", "output", "sound", "mute"]}
+            accessories={
+              system.volume === undefined
+                ? [{ text: "No volume control", tooltip: "This device's level is set on the device itself" }]
+                : [
+                    {
+                      text: volumeBar(system.volume),
+                      tooltip: "The default output's own volume, as in Control Center",
+                    },
+                    system.muted
+                      ? { icon: Icon.SpeakerOff, text: "Muted", tooltip: `Unmutes at ${formatVolume(system.volume)}` }
+                      : { text: formatVolume(system.volume) },
+                  ]
+            }
+            actions={
+              <ActionPanel>
+                <ActionPanel.Section>
+                  {volumeActions({
+                    volume: system.volume,
+                    muted: system.muted,
+                    setVolume: changeSystemVolume,
+                    toggleMute: toggleSystemMute,
+                  })}
+                </ActionPanel.Section>
+                <ActionPanel.Section>{refreshAction}</ActionPanel.Section>
+              </ActionPanel>
+            }
+          />
+        </List.Section>
+      )}
+
       {state && state.permission !== "granted" && (
         <List.Section title="Permission">
           <List.Item

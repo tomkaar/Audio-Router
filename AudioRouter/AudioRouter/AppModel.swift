@@ -22,6 +22,8 @@ final class AppModel {
     let processes: ProcessMonitor
     let store: RulesStore
     let router: Router
+    /// The default output's own volume and mute (the macOS slider). Not part of routing; the API reads and sets it.
+    @ObservationIgnored let systemVolume: any SystemVolumeControl
     /// The login item toggle. Not part of routing; here so the menu finds everything in one place.
     let launchAtLogin = LaunchAtLogin()
     /// The HTTP API on the Unix socket (routes in API/APIRoutes.swift). nil when disabled (tests).
@@ -38,9 +40,11 @@ final class AppModel {
         permission: AudioCapturePermission = AudioCapturePermission(),
         store: RulesStore = RulesStore(),
         backend: any AudioBackend = CoreAudioBackend(),
+        systemVolume: any SystemVolumeControl = CoreAudioSystemVolume(),
         socketURL: URL? = SocketServer.defaultSocketURL
     ) {
         self.permission = permission
+        self.systemVolume = systemVolume
         self.devices = DeviceMonitor()
         self.processes = ProcessMonitor()
         self.store = store

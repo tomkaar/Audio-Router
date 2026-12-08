@@ -70,6 +70,34 @@ export function stepVolume(volume: number, direction: "up" | "down"): number {
   return Math.min(100, Math.max(0, next)) / 100;
 }
 
+/** The state with the system volume and/or mute changed (no-op without a default output). */
+export function withSystemVolume(state: State, changes: { volume?: number; muted?: boolean }): State {
+  return state.systemVolume ? { ...state, systemVolume: { ...state.systemVolume, ...changes } } : state;
+}
+
+/** A text "slider" for a list row, which can't show a real one: 0.6 → "▰▰▰▰▰▰▱▱▱▱". Rounds to the nearest segment. */
+export function volumeBar(volume: number, segments = 10): string {
+  const filled = Math.min(segments, Math.max(0, Math.round(volume * segments)));
+  return "▰".repeat(filled) + "▱".repeat(segments - filled);
+}
+
+/**
+ * What a volume pick means for something at `current`: nothing to do ("already at 40%"), or the changes to send.
+ * Picking a volume while muted also unmutes, like the macOS volume keys; the API itself keeps the two independent.
+ */
+export function volumeChange(
+  name: string,
+  current: { volume: number; muted: boolean },
+  volume: number,
+): { already: string } | { changes: { volume: number; muted?: boolean }; message: string } {
+  if (!current.muted && Math.abs(current.volume - volume) < 0.005) {
+    return { already: `${name} is already at ${formatVolume(volume)}` };
+  }
+  return current.muted
+    ? { changes: { volume, muted: false }, message: `${name}: ${formatVolume(volume)}, unmuted` }
+    : { changes: { volume }, message: `${name}: ${formatVolume(volume)}` };
+}
+
 /** "40%". */
 export function formatVolume(volume: number): string {
   return `${Math.round(volume * 100)}%`;

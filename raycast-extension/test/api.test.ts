@@ -8,7 +8,15 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, test } from "node:test";
 
-import { ApiError, deleteRule, getState, HelperNotRunningError, putRule, type State } from "../src/api.ts";
+import {
+  ApiError,
+  deleteRule,
+  getState,
+  HelperNotRunningError,
+  putRule,
+  putSystemVolume,
+  type State,
+} from "../src/api.ts";
 
 interface Received {
   method?: string;
@@ -76,6 +84,15 @@ test("putRule with only a volume sends only the volume", async () => {
   const received = await fakeHelper(200, { bundleId: "com.apple.Music", deviceUID: "X", volume: 0.4, status: "active" });
   await putRule("com.apple.Music", { volume: 0.4 }, { socketPath });
   assert.deepEqual(JSON.parse(received.body), { volume: 0.4 });
+});
+
+test("putSystemVolume sends PUT /v1/system-volume with only what's given", async () => {
+  const received = await fakeHelper(200, { deviceUID: "spk", deviceName: "Speakers", volume: 0.3, muted: false });
+  const result = await putSystemVolume({ volume: 0.3 }, { socketPath });
+  assert.equal(result.volume, 0.3);
+  assert.equal(received.method, "PUT");
+  assert.equal(received.url, "/v1/system-volume");
+  assert.deepEqual(JSON.parse(received.body), { volume: 0.3 });
 });
 
 test("bundle IDs are percent-encoded in the path", async () => {

@@ -44,3 +44,24 @@ final class FakeRoute: ActiveRoute {
         stopCount += 1
     }
 }
+
+/// Test double for `SystemVolumeControl`: a pretend default output, so API tests never change the real volume.
+/// Set `current` to nil for "no default output", or its `volume`/`muted` to nil for a device without that control.
+@MainActor
+final class FakeSystemVolume: SystemVolumeControl {
+    var current: SystemVolume? = SystemVolume(deviceUID: "FakeSpeakers", deviceName: "Fake Speakers", volume: 0.5, muted: false)
+
+    func read() -> SystemVolume? { current }
+
+    func setVolume(_ volume: Double) throws(SystemVolumeError) {
+        guard current != nil else { throw .noDefaultOutput }
+        guard current?.volume != nil else { throw .unsupported("Fake Speakers has no volume control AudioRouter can set") }
+        current?.volume = volume
+    }
+
+    func setMuted(_ muted: Bool) throws(SystemVolumeError) {
+        guard current != nil else { throw .noDefaultOutput }
+        guard current?.muted != nil else { throw .unsupported("Fake Speakers has no mute AudioRouter can set") }
+        current?.muted = muted
+    }
+}

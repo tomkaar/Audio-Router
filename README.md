@@ -74,6 +74,7 @@ Open **Route App Audio** in Raycast:
 
 | Section | Shows |
 |---|---|
+| System | the default output's own volume (the macOS slider) as a bar, with the same volume keys as the apps |
 | Permission | only when System Audio Recording isn't granted; ↵ opens the settings |
 | Saved Rules | each routed app with its volume, device and status (Active, Waiting for App, Device Missing, No Permission, Error) |
 | Playing Now | apps making sound that have no rule |

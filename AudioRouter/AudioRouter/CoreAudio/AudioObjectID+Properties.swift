@@ -171,6 +171,28 @@ extension AudioObjectID {
     }
 }
 
+// MARK: - Writing
+
+extension AudioObjectID {
+    /// Can this property be changed? A device can have a volume property it doesn't let you set (a fixed-level output).
+    func isSettable(_ selector: AudioObjectPropertySelector, scope: AudioScope = .global) -> Bool {
+        var address = AudioObjectPropertyAddress(selector, scope: scope)
+        var settable: DarwinBoolean = false
+        return AudioObjectIsPropertySettable(self, &address, &settable) == noErr && settable.boolValue
+    }
+
+    /// Writes a fixed-size value. The type must be exactly what the property holds (`Float32` for a volume,
+    /// `UInt32` for a CoreAudio boolean): the HAL checks the size and refuses anything else.
+    func write<T: BitwiseCopyable>(_ selector: AudioObjectPropertySelector, scope: AudioScope = .global, value: T) throws {
+        var address = AudioObjectPropertyAddress(selector, scope: scope)
+        var value = value
+        try CoreAudioError.check(
+            AudioObjectSetPropertyData(self, &address, 0, nil, UInt32(MemoryLayout<T>.size), &value),
+            "write", selector: selector, objectID: self
+        )
+    }
+}
+
 /// Lets `read<T>` detect "T is some Optional" at runtime (Swift has no public protocol for that).
 protocol OptionalMarker {}
 extension Optional: OptionalMarker {}

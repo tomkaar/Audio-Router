@@ -8,6 +8,7 @@ import Testing
 @MainActor
 struct APIRoutesTests {
     let backend = FakeBackend()
+    let systemVolume = FakeSystemVolume()
     let model: AppModel
     let speakers: AudioDevice
 
@@ -17,6 +18,7 @@ struct APIRoutesTests {
             permission: AudioCapturePermission(preflight: { 0 }),
             store: RulesStore(fileURL: folder.appending(path: "rules.json")),
             backend: backend,
+            systemVolume: systemVolume,
             socketURL: nil
         )
         model.start(requestPermission: false, permissionPollInterval: nil)
@@ -66,7 +68,9 @@ struct APIRoutesTests {
     @Test func jsonFieldNamesAreTheContract() throws {
         _ = try call("PUT", "/v1/rules/com.example.app", body: putBody(speakers.uid, appName: "Example"))
         let json = try #require(try JSONSerialization.jsonObject(with: call("GET", "/v1/state").body) as? [String: Any])
-        #expect(Set(json.keys) == ["version", "permission", "devices", "apps", "rules"])
+        #expect(Set(json.keys) == ["version", "permission", "devices", "apps", "rules", "systemVolume"])
+        let system = try #require(json["systemVolume"] as? [String: Any])
+        #expect(Set(system.keys) == ["deviceUID", "deviceName", "volume", "muted"])
 
         let device = try #require((json["devices"] as? [[String: Any]])?.first)
         #expect(Set(device.keys) == ["uid", "name", "transport", "isDefault"])
@@ -204,6 +208,40 @@ struct APIRoutesTests {
         #expect(errorCode(try call("PUT", "/v1/rules/com.example.app", body: #"{"deviceUID":"\#(ok)","volume":"loud"}"#)) == "invalid_body")
         #expect(model.store.rules.isEmpty)
         #expect(backend.started.isEmpty)
+    }
+
+    // MARK: System volume
+
+    @Test func stateIncludesTheSystemVolume() throws {
+        let state = try decode(API.State.self, try call("GET", "/v1/state"))
+        #expect(state.systemVolume == API.SystemVolume(deviceUID: "FakeSpeakers", deviceName: "Fake Speakers",
+                                                       volume: 0.5, muted: false))
+        systemVolume.current = nil
+        #expect(try decode(API.State.self, try call("GET", "/v1/state")).systemVolume == nil)
+    }
+
+    @Test func putSystemVolumeSetsOnlyWhatItIsGiven() throws {
+        let quieter = try decode(API.SystemVolume.self, try call("PUT", "/v1/system-volume", body: #"{"volume":0.3}"#))
+        #expect(quieter.volume == 0.3)
+        #expect(quieter.muted == false)
+
+        let muted = try decode(API.SystemVolume.self, try call("PUT", "/v1/system-volume", body: #"{"muted":true}"#))
+        #expect(muted.muted == true)
+        #expect(muted.volume == 0.3)                    // independent, as on rules
+        #expect(systemVolume.current?.volume == 0.3)
+        #expect(backend.started.isEmpty)                // nothing to do with routing
+    }
+
+    @Test func putSystemVolumeErrors() throws {
+        #expect(errorCode(try call("PUT", "/v1/system-volume", body: #"{"volume":1.5}"#)) == "invalid_volume")
+        #expect(errorCode(try call("PUT", "/v1/system-volume", body: #"{"volume":"loud"}"#)) == "invalid_body")
+        #expect(errorCode(try call("PUT", "/v1/system-volume", body: "nope")) == "invalid_body")
+        #expect(try call("GET", "/v1/system-volume").status == .methodNotAllowed)
+
+        systemVolume.current?.volume = nil              // e.g. an HDMI display
+        #expect(errorCode(try call("PUT", "/v1/system-volume", body: #"{"volume":0.5}"#)) == "volume_unsupported")
+        systemVolume.current = nil
+        #expect(errorCode(try call("PUT", "/v1/system-volume", body: #"{"muted":true}"#)) == "no_default_output")
     }
 
     // MARK: DELETE

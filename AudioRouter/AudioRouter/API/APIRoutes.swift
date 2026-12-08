@@ -7,6 +7,7 @@ import Foundation
 ///   PUT    /v1/rules/{bundleId}    route an app or change its rule:
 ///                                  body {"deviceUID"? | "followsSystemDefault"?, "appName"?, "volume"?, "muted"?}
 ///   DELETE /v1/rules/{bundleId}    stop routing it (the app follows the system default again)
+///   PUT    /v1/system-volume       the default output's own volume/mute: body {"volume"?, "muted"?}
 extension AppModel {
     func handleAPI(_ request: HTTPRequest) -> HTTPResponse {
         let segments = request.pathSegments
@@ -14,6 +15,10 @@ extension AppModel {
         case ["v1", "state"]:
             guard request.method == "GET" else { return .methodNotAllowed(allow: ["GET"]) }
             return Self.respond(json: stateForAPI())
+
+        case ["v1", "system-volume"]:
+            guard request.method == "PUT" else { return .methodNotAllowed(allow: ["PUT"]) }
+            return putSystemVolume(body: request.body)
 
         case _ where segments.count == 3 && segments[0] == "v1" && segments[1] == "rules":
             let bundleID = segments[2]
@@ -45,8 +50,44 @@ extension AppModel {
             apps: processes.apps.map { API.App(bundleId: $0.bundleID, name: $0.name, isPlaying: $0.isPlaying) },
             rules: store.rules.values
                 .map(ruleForAPI)
-                .sorted { ($0.appName ?? $0.bundleId).lowercased() < ($1.appName ?? $1.bundleId).lowercased() }
+                .sorted { ($0.appName ?? $0.bundleId).lowercased() < ($1.appName ?? $1.bundleId).lowercased() },
+            systemVolume: systemVolumeForAPI()
         )
+    }
+
+    private func systemVolumeForAPI() -> API.SystemVolume? {
+        systemVolume.read().map {
+            API.SystemVolume(deviceUID: $0.deviceUID, deviceName: $0.deviceName, volume: $0.volume, muted: $0.muted)
+        }
+    }
+
+    // MARK: - PUT /v1/system-volume
+
+    /// Sets what's given. Volume and mute stay independent, like on the rules: the client decides whether changing the
+    /// volume should also unmute. Volume first, then mute: if the mute fails, the volume has still changed, and the
+    /// error says what didn't happen.
+    private func putSystemVolume(body: Data) -> HTTPResponse {
+        guard let put = try? JSONDecoder().decode(API.PutSystemVolume.self, from: body) else {
+            return .error(.badRequest, code: "invalid_body", message: #"Expected a JSON body like {"volume": 0.5, "muted": false}"#)
+        }
+        if let volume = put.volume, !(0...1).contains(volume) {
+            return .error(.badRequest, code: "invalid_volume", message: "volume must be between 0 and 1, got \(volume)")
+        }
+        do throws(SystemVolumeError) {
+            if let volume = put.volume { try systemVolume.setVolume(volume) }
+            if let muted = put.muted { try systemVolume.setMuted(muted) }
+        } catch {
+            let (status, code): (HTTPStatus, String) = switch error {
+            case .noDefaultOutput: (.badRequest, "no_default_output")
+            case .unsupported: (.badRequest, "volume_unsupported")
+            case .failed: (.internalServerError, "coreaudio_error")
+            }
+            return .error(status, code: code, message: error.description)
+        }
+        guard let current = systemVolumeForAPI() else {
+            return .error(.badRequest, code: "no_default_output", message: SystemVolumeError.noDefaultOutput.description)
+        }
+        return Self.respond(json: current)
     }
 
     private func ruleForAPI(_ rule: Rule) -> API.Rule {

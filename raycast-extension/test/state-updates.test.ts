@@ -4,7 +4,10 @@ import { test } from "node:test";
 import type { Device, State } from "../src/api.ts";
 import {
   findRule,
+  volumeBar,
+  volumeChange,
   withChanges,
+  withSystemVolume,
   formatVolume,
   stepVolume,
   withoutRule,
@@ -122,4 +125,31 @@ test("formatVolume rounds to whole percents", () => {
   assert.equal(formatVolume(0.4), "40%");
   assert.equal(formatVolume(1), "100%");
   assert.equal(formatVolume(0.125), "13%");
+});
+
+test("withSystemVolume changes only what it's given, and is a no-op without a default output", () => {
+  const withSystem = { ...state, systemVolume: { deviceUID: "spk", deviceName: "Speakers", volume: 0.5, muted: true } };
+  assert.deepEqual(withSystemVolume(withSystem, { volume: 0.3 }).systemVolume, { ...withSystem.systemVolume, volume: 0.3 });
+  assert.equal(withSystemVolume(state, { muted: true }), state);
+});
+
+test("volumeBar fills the nearest number of segments", () => {
+  assert.equal(volumeBar(0.6), "▰▰▰▰▰▰▱▱▱▱");
+  assert.equal(volumeBar(0), "▱▱▱▱▱▱▱▱▱▱");
+  assert.equal(volumeBar(1), "▰▰▰▰▰▰▰▰▰▰");
+  assert.equal(volumeBar(0.04), "▱▱▱▱▱▱▱▱▱▱");
+  assert.equal(volumeBar(0.06), "▰▱▱▱▱▱▱▱▱▱");
+});
+
+test("volumeChange: already there, a plain change, or a change that also unmutes", () => {
+  assert.deepEqual(volumeChange("Music", { volume: 1, muted: false }, 1), { already: "Music is already at 100%" });
+  assert.deepEqual(volumeChange("Music", { volume: 0.4, muted: false }, 0.3), {
+    changes: { volume: 0.3 },
+    message: "Music: 30%",
+  });
+  // Muted: even the same volume is a change (it unmutes).
+  assert.deepEqual(volumeChange("Music", { volume: 0.4, muted: true }, 0.4), {
+    changes: { volume: 0.4, muted: false },
+    message: "Music: 40%, unmuted",
+  });
 });

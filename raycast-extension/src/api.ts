@@ -55,12 +55,24 @@ export interface Rule {
   error?: string;
 }
 
+/** The default output's own volume and mute: what the macOS slider and volume keys change. */
+export interface SystemVolume {
+  deviceUID: string;
+  deviceName: string;
+  /** 0…1; absent if the device has no volume control (often HDMI/DisplayPort). */
+  volume?: number;
+  /** Absent if the device can't mute. */
+  muted?: boolean;
+}
+
 export interface State {
   version: string;
   permission: Permission;
   devices: Device[];
   apps: App[];
   rules: Rule[];
+  /** Absent if there's no default output. */
+  systemVolume?: SystemVolume;
 }
 
 /**
@@ -74,6 +86,12 @@ export interface PutRuleBody {
   /** 0…1; out of range is refused (`invalid_volume`). */
   volume?: number;
   /** Independent of `volume`: setting one never changes the other. */
+  muted?: boolean;
+}
+
+/** Both optional and independent. */
+export interface PutSystemVolumeBody {
+  volume?: number;
   muted?: boolean;
 }
 
@@ -122,6 +140,10 @@ export function putRule(bundleId: string, body: PutRuleBody, options: ClientOpti
 
 export async function deleteRule(bundleId: string, options: ClientOptions = {}): Promise<void> {
   await request<undefined>("DELETE", `/v1/rules/${encodeURIComponent(bundleId)}`, undefined, options);
+}
+
+export function putSystemVolume(body: PutSystemVolumeBody, options: ClientOptions = {}): Promise<SystemVolume> {
+  return request<SystemVolume>("PUT", "/v1/system-volume", body, options);
 }
 
 /** Where scripts/install.sh puts the helper. */

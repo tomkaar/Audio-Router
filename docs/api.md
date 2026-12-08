@@ -55,6 +55,9 @@ Every non-2xx response has this body:
 |---|---|---|
 | 400 | `invalid_body` | `PUT` body isn't JSON or has a field of the wrong type; `deviceUID` is empty; both `deviceUID` and `followsSystemDefault: true`; `followsSystemDefault: false` without `deviceUID`; a new rule without either |
 | 400 | `invalid_volume` | `volume` is outside 0…1 |
+| 400 | `no_default_output` | `PUT /v1/system-volume` while there's no default output device |
+| 400 | `volume_unsupported` | `PUT /v1/system-volume`: the default output has no (settable) volume or mute control |
+| 500 | `coreaudio_error` | the system volume couldn't be set (the message has the CoreAudio error) |
 | 400 | `invalid_bundle_id` | the `{bundleId}` path segment isn't a bundle ID |
 | 400 | `device_not_found` | `deviceUID` isn't a connected output device right now |
 | 400 | `bad_request` | malformed HTTP (request line, header, `Content-Length`, percent-encoding) |
@@ -106,7 +109,8 @@ Everything a client shows, in one response.
       "muted": true,
       "status": "waiting-for-app"
     }
-  ]
+  ],
+  "systemVolume": { "deviceUID": "BuiltInSpeakerDevice", "deviceName": "MacBook Pro Speakers", "volume": 0.6, "muted": false }
 }
 ```
 
@@ -129,6 +133,9 @@ Everything a client shows, in one response.
 | `rules[].muted` | `true`: silenced. Independent of `volume`, so unmuting brings the same level back |
 | `rules[].status` | see [Rule status](#rule-status) |
 | `rules[].error` | optional: only with `status: "error"`, the reason |
+| `systemVolume` | optional: the default output device's own volume and mute (what the macOS slider and volume keys change), read live. Absent if there's no default output |
+| `systemVolume.volume` | optional: 0…1, as the system slider shows it. Absent if the device has no volume control (often HDMI/DisplayPort) |
+| `systemVolume.muted` | optional: absent if the device can't mute |
 
 ### `PUT /v1/rules/{bundleId}`
 
@@ -165,6 +172,20 @@ has been applied (the helper reconciles before answering):
 - Learned helper bundle IDs of an existing rule are always kept.
 
 Errors: `invalid_bundle_id`, `invalid_body`, `invalid_volume`, `device_not_found`, `save_failed`.
+
+### `PUT /v1/system-volume`
+
+Set the default output device's own volume and/or mute, as the macOS volume slider would. This is the device's level
+for **everything** it plays; rule volumes scale individual apps before that, and both apply.
+
+```json
+{ "volume": 0.5, "muted": false }
+```
+
+Both fields optional and independent (setting the volume doesn't unmute; a client may couple them, as Raycast does).
+Response `200`: the new `systemVolume` object, as in `/v1/state`.
+
+Errors: `invalid_body`, `invalid_volume`, `no_default_output`, `volume_unsupported`, `coreaudio_error`.
 
 ### `DELETE /v1/rules/{bundleId}`
 
@@ -246,7 +267,16 @@ export interface Rule {
   status: RuleStatus;
   error?: string;
 }
-export interface State { version: string; permission: Permission; devices: Device[]; apps: App[]; rules: Rule[] }
+export interface SystemVolume { deviceUID: string; deviceName: string; volume?: number; muted?: boolean }
+export interface State {
+  version: string;
+  permission: Permission;
+  devices: Device[];
+  apps: App[];
+  rules: Rule[];
+  systemVolume?: SystemVolume;
+}
+export interface PutSystemVolumeBody { volume?: number; muted?: boolean }
 export interface PutRuleBody {
   deviceUID?: string;
   followsSystemDefault?: boolean;
@@ -273,6 +303,8 @@ curl -s --unix-socket "$S" -X PUT -H 'Content-Type: application/json' \
   -d '{"muted":true}' http://localhost/v1/rules/com.apple.Music             # silent; {"muted":false} brings back 30%
 curl -s --unix-socket "$S" -X PUT -H 'Content-Type: application/json' \
   -d '{"followsSystemDefault":true}' http://localhost/v1/rules/com.apple.Music   # follow the default, keep 30%
+curl -s --unix-socket "$S" -X PUT -H 'Content-Type: application/json' \
+  -d '{"volume":0.5}' http://localhost/v1/system-volume                    # the macOS volume to 50%
 curl -si --unix-socket "$S" -X DELETE http://localhost/v1/rules/com.apple.Music   # back to default (204)
 ```
 

@@ -17,6 +17,24 @@ enum API {
         let apps: [App]
         /// Sorted by app name.
         let rules: [Rule]
+        /// The default output's own volume and mute. Absent if there's no default output.
+        let systemVolume: SystemVolume?
+    }
+
+    struct SystemVolume: Codable, Equatable, Sendable {
+        /// The default output device it belongs to.
+        let deviceUID: String
+        let deviceName: String
+        /// 0…1 as the system slider shows it. Absent if the device has no volume control.
+        let volume: Double?
+        /// Absent if the device can't mute.
+        let muted: Bool?
+    }
+
+    /// Body of `PUT /v1/system-volume`. Both optional and independent.
+    struct PutSystemVolume: Codable, Equatable, Sendable {
+        let volume: Double?
+        let muted: Bool?
     }
 
     struct Device: Codable, Equatable, Sendable {
