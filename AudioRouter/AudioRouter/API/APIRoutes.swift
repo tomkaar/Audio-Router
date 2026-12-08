@@ -4,7 +4,8 @@ import Foundation
 /// routes touch AppModel directly, no locking.
 ///
 ///   GET    /v1/state               everything Raycast shows
-///   PUT    /v1/rules/{bundleId}    route an app or change its rule: body {"deviceUID"?, "appName"?, "volume"?}
+///   PUT    /v1/rules/{bundleId}    route an app or change its rule:
+///                                  body {"deviceUID"? | "followsSystemDefault"?, "appName"?, "volume"?}
 ///   DELETE /v1/rules/{bundleId}    stop routing it (the app follows the system default again)
 extension AppModel {
     func handleAPI(_ request: HTTPRequest) -> HTTPResponse {
@@ -52,11 +53,13 @@ extension AppModel {
         let status = router.statuses[rule.bundleID]
         var errorMessage: String?
         if case .error(let message) = status { errorMessage = message }
+        let currentUID = rule.output.resolvedUID(defaultOutputUID: devices.defaultOutputUID)
         return API.Rule(
             bundleId: rule.bundleID,
             appName: rule.appName ?? processes.app(withBundleID: rule.bundleID)?.name,
             deviceUID: rule.deviceUID,
-            deviceName: devices.device(withUID: rule.deviceUID)?.name,
+            followsSystemDefault: rule.output == .systemDefault,
+            deviceName: currentUID.flatMap { devices.device(withUID: $0)?.name },
             volume: rule.volume,
             status: status?.code ?? "pending",   // "pending": saved, not reconciled yet (only before start)
             error: errorMessage
@@ -76,6 +79,13 @@ extension AppModel {
             return .error(.badRequest, code: "invalid_body",
                           message: #"Expected a JSON body like {"deviceUID": "…", "appName": "…", "volume": 0.5}"#)
         }
+        if put.deviceUID != nil && put.followsSystemDefault == true {
+            return .error(.badRequest, code: "invalid_body", message: "Give deviceUID or followsSystemDefault, not both")
+        }
+        if put.deviceUID == nil && put.followsSystemDefault == false {
+            return .error(.badRequest, code: "invalid_body",
+                          message: "followsSystemDefault: false needs a deviceUID (the device to use instead)")
+        }
         if let uid = put.deviceUID {
             guard !uid.isEmpty else {
                 return .error(.badRequest, code: "invalid_body", message: "deviceUID must not be empty")
@@ -93,12 +103,16 @@ extension AppModel {
         // kept; so is the volume unless given (moving Music to other headphones shouldn't reset how loud it is).
         let key = existingKey(for: bundleID) ?? bundleID
         let existing = store.rules[key]
-        guard let deviceUID = put.deviceUID ?? existing?.deviceUID else {
-            return .error(.badRequest, code: "invalid_body", message: "deviceUID is required to create a rule")
+        let requested: Rule.Output? = if let uid = put.deviceUID { .device(uid: uid) }
+                                      else if put.followsSystemDefault == true { .systemDefault }
+                                      else { nil }
+        guard let output = requested ?? existing?.output else {
+            return .error(.badRequest, code: "invalid_body",
+                          message: "A new rule needs deviceUID or followsSystemDefault: true")
         }
         let rule = Rule(
             bundleID: key,
-            deviceUID: deviceUID,
+            output: output,
             appName: put.appName ?? existing?.appName ?? processes.app(withBundleID: key)?.name,
             helperBundleIDs: existing?.helperBundleIDs ?? [],
             volume: put.volume ?? existing?.volume ?? 1

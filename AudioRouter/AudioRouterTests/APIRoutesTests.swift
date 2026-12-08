@@ -71,7 +71,8 @@ struct APIRoutesTests {
         let device = try #require((json["devices"] as? [[String: Any]])?.first)
         #expect(Set(device.keys) == ["uid", "name", "transport", "isDefault"])
         let rule = try #require((json["rules"] as? [[String: Any]])?.first)
-        #expect(Set(rule.keys) == ["bundleId", "appName", "deviceUID", "deviceName", "volume", "status"])  // no "error" unless failed
+        #expect(Set(rule.keys) == ["bundleId", "appName", "deviceUID", "followsSystemDefault", "deviceName", "volume",
+                                   "status"])  // no "error" unless failed
     }
 
     // MARK: PUT
@@ -81,7 +82,8 @@ struct APIRoutesTests {
         #expect(response.status == .ok)
         let rule = try decode(API.Rule.self, response)
         #expect(rule == API.Rule(bundleId: "com.example.app", appName: "Example", deviceUID: speakers.uid,
-                                 deviceName: speakers.name, volume: 1, status: "waiting-for-app", error: nil))
+                                 followsSystemDefault: false, deviceName: speakers.name, volume: 1,
+                                 status: "waiting-for-app", error: nil))
         #expect(backend.running.map(\.target) == [.bundleIDs(["com.example.app"])])
         #expect(model.store.rules["com.example.app"]?.appName == "Example")
     }
@@ -130,6 +132,36 @@ struct APIRoutesTests {
         #expect(rule.deviceName == nil)
     }
 
+    /// `speakers` is the default output in these tests, so a default-following rule routes there.
+    @Test func putCanFollowTheSystemDefault() throws {
+        let response = try call("PUT", "/v1/rules/com.example.app", body: #"{"followsSystemDefault":true,"volume":0.4}"#)
+        #expect(response.status == .ok)
+        let rule = try decode(API.Rule.self, response)
+        #expect(rule.followsSystemDefault)
+        #expect(rule.deviceUID == nil)
+        #expect(rule.deviceName == speakers.name)      // where it plays right now
+        #expect(rule.volume == 0.4)
+        #expect(model.store.rules["com.example.app"]?.output == .systemDefault)
+        #expect(backend.running.map(\.outputUID) == [speakers.uid])
+
+        let json = try #require(try JSONSerialization.jsonObject(with: response.body) as? [String: Any])
+        #expect(!json.keys.contains("deviceUID"))               // left out, not null
+    }
+
+    @Test func putSwitchesBetweenADeviceAndTheDefault() throws {
+        _ = try call("PUT", "/v1/rules/com.example.app", body: #"{"followsSystemDefault":true,"volume":0.4}"#)
+        _ = try call("PUT", "/v1/rules/com.example.app", body: #"{"volume":0.5}"#)
+        #expect(model.store.rules["com.example.app"]?.output == .systemDefault)    // volume alone keeps following
+
+        let fixed = try decode(API.Rule.self, try call("PUT", "/v1/rules/com.example.app", body: putBody(speakers.uid)))
+        #expect(!fixed.followsSystemDefault)
+        #expect(fixed.deviceUID == speakers.uid)
+        #expect(fixed.volume == 0.5)
+
+        let back = try decode(API.Rule.self, try call("PUT", "/v1/rules/com.example.app", body: #"{"followsSystemDefault":true}"#))
+        #expect(back.followsSystemDefault)
+    }
+
     @Test func putErrors() throws {
         #expect(errorCode(try call("PUT", "/v1/rules/com.example.app", body: putBody("NoSuchDevice"))) == "device_not_found")
         #expect(errorCode(try call("PUT", "/v1/rules/com.example.app", body: "not json")) == "invalid_body")
@@ -137,7 +169,11 @@ struct APIRoutesTests {
         #expect(errorCode(try call("PUT", "/v1/rules/com.example.app")) == "invalid_body")              // no body
         #expect(errorCode(try call("PUT", "/v1/rules/com.example.app", body: putBody(""))) == "invalid_body")
         #expect(errorCode(try call("PUT", "/v1/rules/bad%20id", body: putBody(speakers.uid))) == "invalid_bundle_id")
-        // A new rule needs a device; volume alone isn't enough.
+        // An output is either a device or the default, never both or neither.
+        let both = #"{"deviceUID":"\#(speakers.uid)","followsSystemDefault":true}"#
+        #expect(errorCode(try call("PUT", "/v1/rules/com.example.app", body: both)) == "invalid_body")
+        #expect(errorCode(try call("PUT", "/v1/rules/com.example.app", body: #"{"followsSystemDefault":false}"#)) == "invalid_body")
+        // A new rule needs an output; volume alone isn't enough.
         #expect(errorCode(try call("PUT", "/v1/rules/com.example.app", body: #"{"volume":0.5}"#)) == "invalid_body")
         // Volume: out of range is refused, not clamped; a wrong type is a bad body.
         let ok = speakers.uid

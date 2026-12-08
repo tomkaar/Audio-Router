@@ -42,7 +42,10 @@ export interface App {
 export interface Rule {
   bundleId: string;
   appName?: string;
-  deviceUID: string;
+  /** The rule's fixed device; absent for a rule that follows the system default. */
+  deviceUID?: string;
+  followsSystemDefault: boolean;
+  /** Where it routes right now (for a default-following rule: the current default); absent if not connected. */
   deviceName?: string;
   /** 0…1 (1 = unchanged). Perceptual: 0.5 sounds about half as loud. */
   volume: number;
@@ -58,9 +61,13 @@ export interface State {
   rules: Rule[];
 }
 
-/** Every field is optional: what's left out keeps its current value. Only a new rule needs `deviceUID`. */
+/**
+ * Every field is optional: what's left out keeps its current value. A new rule needs an output: `deviceUID` or
+ * `followsSystemDefault: true`, not both.
+ */
 export interface PutRuleBody {
   deviceUID?: string;
+  followsSystemDefault?: boolean;
   appName?: string;
   /** 0…1; out of range is refused (`invalid_volume`). */
   volume?: number;

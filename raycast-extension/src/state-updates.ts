@@ -6,20 +6,26 @@
 
 import type { Device, Rule, State } from "./api";
 
+/** Where a rule sends its app: a fixed device, or whatever the system default is. */
+export type Output = Device | "system-default";
+
 /**
- * The state with `bundleId` routed to `device`: the rule is added, or its device replaced, marked "pending".
+ * The state with `bundleId` routed to `output`: the rule is added, or its output replaced, marked "pending".
  * An existing rule keeps its volume (as on the helper); a new one starts at 100%.
  */
-export function withRule(state: State, bundleId: string, appName: string, device: Device): State {
+export function withRule(state: State, bundleId: string, appName: string, output: Output): State {
   const existing = findRule(state, bundleId);
+  const device = output === "system-default" ? state.devices.find((d) => d.isDefault) : output;
   const rule: Rule = {
     bundleId: existing?.bundleId ?? bundleId, // keep the saved spelling, as the helper does
     appName: appName || existing?.appName,
-    deviceUID: device.uid,
-    deviceName: device.name,
+    deviceUID: output === "system-default" ? undefined : output.uid,
+    followsSystemDefault: output === "system-default",
+    deviceName: device?.name,
     volume: existing?.volume ?? 1,
     status: "pending",
   };
+  if (rule.deviceUID === undefined) delete rule.deviceUID; // like the helper: absent, not undefined
   return { ...state, rules: sortRules([...state.rules.filter((r) => r !== existing), rule]) };
 }
 

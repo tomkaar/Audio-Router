@@ -107,7 +107,10 @@ struct StatusMenu: View {
             ForEach(rules) { rule in
                 Menu(title(for: rule)) {
                     Text(verbatim: rule.bundleID)
-                    Text(verbatim: "Device: \(rule.deviceUID)")
+                    switch rule.output {
+                    case .device(let uid): Text(verbatim: "Device: \(uid)")
+                    case .systemDefault: Text(verbatim: "Device: system default (follows changes)")
+                    }
                     Text(verbatim: "Volume: \(Int((rule.volume * 100).rounded()))%")
                     Text(verbatim: "Status: \(model.router.statuses[rule.bundleID]?.description ?? "not reconciled yet")")
                     Text(verbatim: "Learned helpers: \(list(rule.helperBundleIDs))")
@@ -126,7 +129,12 @@ struct StatusMenu: View {
 
     private func title(for rule: Rule) -> String {
         let app = rule.appName ?? rule.bundleID
-        let device = deviceMonitor.device(withUID: rule.deviceUID)?.name ?? "missing device"
+        let current = rule.output.resolvedUID(defaultOutputUID: deviceMonitor.defaultOutputUID)
+            .flatMap { deviceMonitor.device(withUID: $0)?.name }
+        let device = switch rule.output {
+        case .device: current ?? "missing device"
+        case .systemDefault: "default (\(current ?? "none"))"
+        }
         let status = switch model.router.statuses[rule.bundleID] {
         case .active: "✓ active"
         case .waitingForApp: "waiting for app"

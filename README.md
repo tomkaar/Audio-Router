@@ -75,12 +75,20 @@ Open **Route App Audio** in Raycast:
 | Section | Shows |
 |---|---|
 | Permission | only when System Audio Recording isn't granted; ↵ opens the settings |
-| Saved Rules | each routed app with its device and status (Active, Waiting for App, Device Missing, No Permission, Error) |
+| Saved Rules | each routed app with its volume, device and status (Active, Waiting for App, Device Missing, No Permission, Error) |
 | Playing Now | apps making sound that have no rule |
 | Applications | every installed app, while you type |
 
-Actions on every app: **↵ Route to ▸ device**, **⌃X Follow System Default** (remove the rule), **⌘⇧C Copy Bundle
-ID**, **⌘R Refresh**. If AudioRouter isn't running, ↵ starts it.
+Actions on every app:
+
+- **↵ Route to ▸** *System Default (Follows Changes)* or a device. A device pins the app there; the default follows
+  whatever you select in System Settings ▸ Sound.
+- **Volume ▸** 100/75/50/25/10/0 %, **⌘⇧↑ Louder** and **⌘⇧↓ Quieter** (10 % steps). Changing the volume of an app
+  without a rule gives it a rule that follows the system default, so it keeps playing where it was.
+- **⌃X Remove Rule**: the app plays normally again (default output, full volume).
+- **⌘⇧C Copy Bundle ID**, **⌘R Refresh**. If AudioRouter isn't running, ↵ starts it.
+
+Volume only ever turns an app down (100 % = as the app plays it) and comes on top of the device's own volume.
 
 AudioRouter's menu shows the same rules with their taps, the output devices (with UIDs), what's playing, the API
 status and Launch at Login.
@@ -94,11 +102,13 @@ AudioRouter afterwards; it reads the file at startup):
 {
   "version" : 1,
   "rules" : [
-    { "bundleID" : "com.apple.Music", "appName" : "Music", "deviceUID" : "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1" }
+    { "bundleID" : "com.apple.Music", "appName" : "Music", "deviceUID" : "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1", "volume" : 0.5 },
+    { "bundleID" : "com.apple.Safari", "appName" : "Safari", "followsSystemDefault" : true, "volume" : 0.4 }
   ]
 }
 ```
 
+Each rule has either a `deviceUID` or `"followsSystemDefault": true`. `volume` is 0…1 and optional (default 1).
 Device UIDs are in AudioRouter's menu (Output Devices ▸ device ▸ Copy UID) or in `GET /v1/state`.
 `helperBundleIDs` is filled in automatically. A file that can't be read is moved to `rules.corrupt.json` and
 AudioRouter starts with no rules.
@@ -111,6 +121,7 @@ Anything that can speak HTTP over a Unix socket can control AudioRouter:
 S=~/Library/Application\ Support/AudioRouter/ctl.sock
 curl -s --unix-socket "$S" http://localhost/v1/state
 curl -s --unix-socket "$S" -X PUT -d '{"deviceUID":"BuiltInSpeakerDevice"}' http://localhost/v1/rules/com.apple.Music
+curl -s --unix-socket "$S" -X PUT -d '{"volume":0.3}' http://localhost/v1/rules/com.apple.Music
 curl -s --unix-socket "$S" -X DELETE http://localhost/v1/rules/com.apple.Music
 ```
 
@@ -171,4 +182,6 @@ can't open the API socket.
   them, permission shows as `unknown` and Safari's helper can't be attributed.
 - Bluetooth output is untested (drift compensation is set for it, but there was no Bluetooth device to try).
 - A rule in **Error** is retried on the next change, not on a timer.
-- No per-app volume yet (planned next).
+- Switching a rule's device, or changing the default under a default-following rule, rebuilds its tap: a gap of a
+  few milliseconds, no crossfade. Volume changes never rebuild.
+- While a rule is inactive (device missing, no permission) its app plays untapped, so at full volume.

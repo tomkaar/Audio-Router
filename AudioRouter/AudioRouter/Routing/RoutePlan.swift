@@ -4,6 +4,8 @@ struct RouterInputs: Equatable, Sendable {
     var rules: [Rule]
     /// UIDs of the output devices connected right now.
     var deviceUIDs: Set<String>
+    /// The system default output right now: where `.systemDefault` rules go.
+    var defaultOutputUID: String?
     /// Apps with audio processes right now (ProcessMonitor).
     var apps: [AudioApp]
 }
@@ -39,7 +41,8 @@ enum RuleStatus: Hashable, Sendable, CustomStringConvertible {
     case active
     /// The tap is in place and catches the app as soon as it launches.
     case waitingForApp
-    /// The rule's device isn't connected; the app plays on the default output until it's back.
+    /// The rule's device isn't connected (or, for a rule following the default, there's no usable default output);
+    /// the app plays untapped until it's back.
     case deviceMissing
     /// System audio recording isn't granted, so nothing is tapped (a tap without it silences the app, spike 1.5g).
     case noPermission
@@ -101,19 +104,22 @@ struct RoutePlan: Equatable, Sendable {
                 blocked[rule.bundleID] = .noPermission
                 continue
             }
-            guard inputs.deviceUIDs.contains(rule.deviceUID) else {
+            // Resolving the default here is all "follow the default" takes: when the default changes, the planned
+            // route's outputUID changes, and the Router handles that like any device change (stop, start).
+            guard let outputUID = rule.output.resolvedUID(defaultOutputUID: inputs.defaultOutputUID),
+                  inputs.deviceUIDs.contains(outputUID) else {
                 blocked[rule.bundleID] = .deviceMissing
                 continue
             }
 
             let bundleKey = RouteKey(bundleID: rule.bundleID, kind: .bundle)
-            routes[bundleKey] = PlannedRoute(target: .bundleIDs(merged.tapBundleIDs), outputUID: rule.deviceUID)
+            routes[bundleKey] = PlannedRoute(target: .bundleIDs(merged.tapBundleIDs), outputUID: outputUID)
             volumes[bundleKey] = rule.volume
 
             if let objects = app?.sharedHelperObjectIDs, !objects.isEmpty {
                 // Same volume as the bundle tap: to the user it's one app.
                 let helpersKey = RouteKey(bundleID: rule.bundleID, kind: .sharedHelpers)
-                routes[helpersKey] = PlannedRoute(target: .processObjects(objects), outputUID: rule.deviceUID)
+                routes[helpersKey] = PlannedRoute(target: .processObjects(objects), outputUID: outputUID)
                 volumes[helpersKey] = rule.volume
             }
         }

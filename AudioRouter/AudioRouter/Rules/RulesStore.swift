@@ -7,7 +7,8 @@ import Observation
 /// ```json
 /// {
 ///   "rules" : [
-///     { "appName" : "Music", "bundleID" : "com.apple.Music", "deviceUID" : "AppleUSBAudioEngine:…", "helperBundleIDs" : [ ] }
+///     { "appName" : "Music", "bundleID" : "com.apple.Music", "deviceUID" : "AppleUSBAudioEngine:…", "helperBundleIDs" : [ ], "volume" : 1 },
+///     { "appName" : "Safari", "bundleID" : "com.apple.Safari", "followsSystemDefault" : true, "helperBundleIDs" : [ ], "volume" : 0.4 }
 ///   ],
 ///   "version" : 1
 /// }
@@ -54,7 +55,7 @@ final class RulesStore {
         var updated = rules
         updated[rule.bundleID] = rule
         try commit(updated)
-        Log.rules.info("Rule saved: \(rule.bundleID, privacy: .public) → \(rule.deviceUID, privacy: .public), volume \(Int((rule.volume * 100).rounded()))%")
+        Log.rules.info("Rule saved: \(rule.bundleID, privacy: .public) → \(rule.output.description, privacy: .public), volume \(Int((rule.volume * 100).rounded()))%")
     }
 
     /// Removes the rule for `bundleID`. Removing a rule that doesn't exist is not an error.

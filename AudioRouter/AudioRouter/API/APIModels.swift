@@ -37,8 +37,12 @@ enum API {
     struct Rule: Codable, Equatable, Sendable {
         let bundleId: String
         let appName: String?
-        let deviceUID: String
-        /// Absent while the device isn't connected.
+        /// The rule's fixed device. Absent for a rule that follows the system default.
+        let deviceUID: String?
+        /// True: the rule follows the system default output, whichever device that is.
+        let followsSystemDefault: Bool
+        /// Name of the device the rule routes to right now (for a default-following rule: the current default).
+        /// Absent while that device isn't connected.
         let deviceName: String?
         /// 0…1, the rule's volume (1 = unchanged). Perceptual: 0.5 sounds about half as loud.
         let volume: Double
@@ -48,10 +52,11 @@ enum API {
         let error: String?
     }
 
-    /// Body of `PUT /v1/rules/{bundleId}`. Every field is optional: what's left out keeps its current value. Only a
-    /// new rule needs `deviceUID`.
+    /// Body of `PUT /v1/rules/{bundleId}`. Every field is optional: what's left out keeps its current value. A new
+    /// rule needs an output: `deviceUID` or `followsSystemDefault: true` (not both).
     struct PutRule: Codable, Equatable, Sendable {
         let deviceUID: String?
+        let followsSystemDefault: Bool?
         /// Display name, remembered for when the app isn't running. Falls back to the running app's name.
         let appName: String?
         /// 0…1. Out of range is an error (not clamped): it's a client bug, better reported than guessed.

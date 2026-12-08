@@ -15,18 +15,17 @@ import {
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useMemo, useState } from "react";
 
+import { deleteRule, getState, HelperNotRunningError, Permission, putRule, Rule, RuleStatus, startHelper } from "./api";
 import {
-  deleteRule,
-  Device,
-  getState,
-  HelperNotRunningError,
-  Permission,
-  putRule,
-  Rule,
-  RuleStatus,
-  startHelper,
-} from "./api";
-import { findRule, formatVolume, stepVolume, VOLUME_PRESETS, withoutRule, withRule, withVolume } from "./state-updates";
+  findRule,
+  formatVolume,
+  Output,
+  stepVolume,
+  VOLUME_PRESETS,
+  withoutRule,
+  withRule,
+  withVolume,
+} from "./state-updates";
 
 /** Whatever a row stands for: an app, and its rule if it has one. */
 interface Target {
@@ -42,8 +41,10 @@ interface Target {
  *   Playing Now    apps making sound that have no rule yet
  *   Applications   every installed app, only while searching (otherwise it would be hundreds of rows)
  *
- * Every row has the same actions: Route to ▸ <device>, Copy Bundle ID, Refresh. Rows with a rule also get
- * Volume ▸ <preset>, Louder (⌘⇧↑), Quieter (⌘⇧↓) and Follow System Default.
+ * Every row has: Route to ▸ System Default (Follows Changes) / <device>, Volume ▸ <preset>, Louder (⌘⇧↑),
+ * Quieter (⌘⇧↓), Copy Bundle ID, Refresh; rows with a rule also Remove Rule (⌃X). Changing the volume of an app
+ * without a rule gives it a rule that follows the system default: a volume needs a tap, the default keeps the app
+ * where it was playing.
  *
  * Two states replace or extend the list:
  *   - helper not running → an empty view with "Start AudioRouter" (the cached list is hidden: it would show routes
@@ -89,14 +90,19 @@ export default function Command() {
   const shown = new Set([...ruled, ...playing.map((app) => app.bundleId.toLowerCase())]);
   const others = searchText ? (installed ?? []).filter((app) => !shown.has(app.bundleId!.toLowerCase())) : [];
 
-  async function route(target: Target, device: Device) {
-    const toast = await showToast({ style: Toast.Style.Animated, title: `Routing ${target.name} to ${device.name}…` });
+  async function route(target: Target, output: Output) {
+    const where = output === "system-default" ? "the system default" : output.name;
+    const toast = await showToast({ style: Toast.Style.Animated, title: `Routing ${target.name} to ${where}…` });
+    const body =
+      output === "system-default"
+        ? { followsSystemDefault: true, appName: target.name }
+        : { deviceUID: output.uid, appName: target.name };
     try {
-      const rule: Rule = await mutate(putRule(target.bundleId, { deviceUID: device.uid, appName: target.name }), {
-        optimisticUpdate: (current) => current && withRule(current, target.bundleId, target.name, device),
+      const rule: Rule = await mutate(putRule(target.bundleId, body), {
+        optimisticUpdate: (current) => current && withRule(current, target.bundleId, target.name, output),
       });
       toast.style = Toast.Style.Success;
-      toast.title = `${target.name} → ${device.name}`;
+      toast.title = `${target.name} → ${where}`;
       toast.message = statusTag(rule.status).label;
     } catch (error) {
       toast.style = Toast.Style.Failure;
@@ -106,15 +112,24 @@ export default function Command() {
   }
 
   async function changeVolume(target: Target, volume: number) {
-    // At the end of the range (or picking the current preset): say so, rather than doing nothing visible.
-    if (target.rule && Math.abs(target.rule.volume - volume) < 0.005) {
+    // At the end of the range (or picking the current preset): say so, rather than doing nothing visible. An app
+    // without a rule plays at 100%.
+    if (Math.abs((target.rule?.volume ?? 1) - volume) < 0.005) {
       await showToast({ style: Toast.Style.Success, title: `${target.name} is already at ${formatVolume(volume)}` });
       return;
     }
+    // With a rule: only the volume; the helper keeps the device (even an unplugged one) and fades the running route.
+    // Without one: a rule that follows the system default, so the app stays where it was playing, now on a tap.
+    const body = target.rule ? { volume } : { followsSystemDefault: true, volume, appName: target.name };
     try {
-      // Only the volume: the helper keeps the device (even an unplugged one) and fades the running route.
-      await mutate(putRule(target.bundleId, { volume }), {
-        optimisticUpdate: (current) => current && withVolume(current, target.bundleId, volume),
+      await mutate(putRule(target.bundleId, body), {
+        optimisticUpdate: (current) =>
+          current &&
+          withVolume(
+            target.rule ? current : withRule(current, target.bundleId, target.name, "system-default"),
+            target.bundleId,
+            volume,
+          ),
       });
       await showToast({ style: Toast.Style.Success, title: `${target.name}: ${formatVolume(volume)}` });
     } catch (error) {
@@ -143,14 +158,15 @@ export default function Command() {
     }
   }
 
-  async function followSystemDefault(target: Target) {
+  async function removeRule(target: Target) {
     const toast = await showToast({ style: Toast.Style.Animated, title: `Removing rule for ${target.name}…` });
     try {
       await mutate(deleteRule(target.bundleId), {
         optimisticUpdate: (current) => current && withoutRule(current, target.bundleId),
       });
       toast.style = Toast.Style.Success;
-      toast.title = `${target.name} follows the system default`;
+      toast.title = `${target.name} plays normally again`;
+      toast.message = "System default output, full volume";
     } catch (error) {
       toast.style = Toast.Style.Failure;
       toast.title = `Couldn't remove the rule for ${target.name}`;
@@ -158,16 +174,16 @@ export default function Command() {
     }
   }
 
-  // A fragment, not a section: these sit between Route to and Follow System Default. Louder/Quieter are always there,
-  // also at 100%/0%, so a key press always gives feedback (changeVolume says "already at 100%").
-  const volumeActions = (target: Target, rule: Rule) => (
+  // A fragment, not a section: these sit between Route to and Remove Rule. Louder/Quieter are always there, also at
+  // 100%/0%, so a key press always gives feedback (changeVolume says "already at 100%").
+  const volumeActions = (target: Target, volume: number) => (
     <>
-      <ActionPanel.Submenu title="Volume" icon={volumeIcon(rule.volume)}>
+      <ActionPanel.Submenu title="Volume" icon={volumeIcon(volume)}>
         {VOLUME_PRESETS.map((preset) => (
           <Action
             key={preset}
             title={formatVolume(preset)}
-            icon={Math.abs(preset - rule.volume) < 0.005 ? Icon.CheckCircle : Icon.Circle}
+            icon={Math.abs(preset - volume) < 0.005 ? Icon.CheckCircle : Icon.Circle}
             onAction={() => changeVolume(target, preset)}
           />
         ))}
@@ -177,13 +193,13 @@ export default function Command() {
         icon={Icon.SpeakerUp}
         // ⌘⇧↑. Not ⌘↑/⌘↓: Raycast keeps those for jumping to the top/bottom of the list, they never reach an action.
         shortcut={Keyboard.Shortcut.Common.MoveUp}
-        onAction={() => changeVolume(target, stepVolume(rule.volume, "up"))}
+        onAction={() => changeVolume(target, stepVolume(volume, "up"))}
       />
       <Action
         title="Quieter"
         icon={Icon.SpeakerDown}
         shortcut={Keyboard.Shortcut.Common.MoveDown} // ⌘⇧↓
-        onAction={() => changeVolume(target, stepVolume(rule.volume, "down"))}
+        onAction={() => changeVolume(target, stepVolume(volume, "down"))}
       />
     </>
   );
@@ -192,22 +208,28 @@ export default function Command() {
     <ActionPanel>
       <ActionPanel.Section>
         <ActionPanel.Submenu title="Route to" icon={Icon.Speaker}>
+          <Action
+            title="System Default (Follows Changes)"
+            icon={target.rule?.followsSystemDefault ? Icon.CheckCircle : Icon.Circle}
+            onAction={() => route(target, "system-default")}
+          />
           {devices.map((device) => (
             <Action
               key={device.uid}
-              title={device.isDefault ? `${device.name} (System Default)` : device.name}
+              // "Current": routing here pins the device, it won't follow a later change of the default.
+              title={device.isDefault ? `${device.name} (Current Default)` : device.name}
               icon={device.uid === target.rule?.deviceUID ? Icon.CheckCircle : Icon.Circle}
               onAction={() => route(target, device)}
             />
           ))}
         </ActionPanel.Submenu>
-        {target.rule && volumeActions(target, target.rule)}
+        {volumeActions(target, target.rule?.volume ?? 1)}
         {target.rule && (
           <Action
-            title="Follow System Default"
-            icon={Icon.ArrowCounterClockwise}
+            title="Remove Rule"
+            icon={Icon.XMarkCircle}
             shortcut={Keyboard.Shortcut.Common.Remove}
-            onAction={() => followSystemDefault(target)}
+            onAction={() => removeRule(target)}
           />
         )}
       </ActionPanel.Section>
@@ -310,7 +332,13 @@ export default function Command() {
               keywords={[rule.bundleId]}
               accessories={[
                 { icon: volumeIcon(rule.volume), text: formatVolume(rule.volume), tooltip: "Volume" },
-                { icon: Icon.Speaker, text: rule.deviceName ?? "Disconnected device" },
+                rule.followsSystemDefault
+                  ? {
+                      icon: Icon.Speaker,
+                      text: `Default · ${rule.deviceName ?? "none"}`,
+                      tooltip: "Follows the system default output",
+                    }
+                  : { icon: Icon.Speaker, text: rule.deviceName ?? "Disconnected device" },
                 { tag: { value: status.label, color: status.color }, tooltip: rule.error ?? status.tooltip },
               ]}
               actions={actions(target)}

@@ -53,7 +53,7 @@ Every non-2xx response has this body:
 
 | Status | `code` | When |
 |---|---|---|
-| 400 | `invalid_body` | `PUT` body isn't JSON or has a field of the wrong type, `deviceUID` is empty, or missing for a new rule |
+| 400 | `invalid_body` | `PUT` body isn't JSON or has a field of the wrong type; `deviceUID` is empty; both `deviceUID` and `followsSystemDefault: true`; `followsSystemDefault: false` without `deviceUID`; a new rule without either |
 | 400 | `invalid_volume` | `volume` is outside 0…1 |
 | 400 | `invalid_bundle_id` | the `{bundleId}` path segment isn't a bundle ID |
 | 400 | `device_not_found` | `deviceUID` isn't a connected output device right now |
@@ -91,9 +91,18 @@ Everything a client shows, in one response.
       "bundleId": "com.apple.Music",
       "appName": "Music",
       "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1",
+      "followsSystemDefault": false,
       "deviceName": "EarPods",
-      "volume": 0.4,
+      "volume": 1,
       "status": "active"
+    },
+    {
+      "bundleId": "com.apple.Safari",
+      "appName": "Safari",
+      "followsSystemDefault": true,
+      "deviceName": "MacBook Pro Speakers",
+      "volume": 0.4,
+      "status": "waiting-for-app"
     }
   ]
 }
@@ -111,7 +120,9 @@ Everything a client shows, in one response.
 | `apps[].isPlaying` | the app, or one of its helpers, is sending audio to an output |
 | `rules` | every saved rule, sorted by app name |
 | `rules[].appName` | optional: the saved name, else the running app's name; absent if neither is known |
-| `rules[].deviceName` | optional: absent while the device isn't connected |
+| `rules[].deviceUID` | optional: the rule's fixed device. Absent when `followsSystemDefault` is true |
+| `rules[].followsSystemDefault` | `true`: the rule routes to whatever the default output is, following every change (see [Following the default](#following-the-default)) |
+| `rules[].deviceName` | optional: the device the rule routes to **right now** (for a default-following rule, the current default). Absent while it isn't connected |
 | `rules[].volume` | 0…1, see [Volume](#volume). Always present; `1` for rules saved before volume existed |
 | `rules[].status` | see [Rule status](#rule-status) |
 | `rules[].error` | optional: only with `status: "error"`, the reason |
@@ -125,11 +136,14 @@ Request body:
 
 ```json
 { "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1", "appName": "Music", "volume": 0.4 }
+{ "followsSystemDefault": true, "volume": 0.4 }
 ```
 
 | Field | Notes |
 |---|---|
-| `deviceUID` | required for a new rule; otherwise optional (left out = keep the device). When given, it must be a connected output device (`devices[].uid`) |
+| `deviceUID` | route to this device. Must be a connected output device (`devices[].uid`) |
+| `followsSystemDefault` | `true`: route to the system default, following changes. Not together with `deviceUID`. (`false` only makes sense with a `deviceUID`, which already implies it) |
+| | A new rule needs one of the two. For an existing rule, leaving both out keeps its output |
 | `appName` | optional display name, remembered for when the app isn't running. Defaults to the existing rule's name, then the running app's name |
 | `volume` | optional, 0…1. Defaults to the existing rule's volume, then `1` |
 
@@ -137,10 +151,10 @@ Response `200`: the rule, in the same shape as `rules[]` in `/v1/state`, with it
 has been applied (the helper reconciles before answering):
 
 ```json
-{ "appName": "Music", "bundleId": "com.apple.Music", "deviceName": "EarPods", "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1", "status": "active", "volume": 0.4 }
+{ "appName": "Music", "bundleId": "com.apple.Music", "deviceName": "EarPods", "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1", "followsSystemDefault": false, "status": "active", "volume": 0.4 }
 ```
 
-- A device change moves the app's audio within a few milliseconds (the route is rebuilt).
+- A change of output moves the app's audio within a few milliseconds (the route is rebuilt).
 - A volume change never rebuilds the route: the audio fades to the new level within one buffer (~10 ms), without a
   gap or click. `{"volume": 0.4}` alone does exactly that, and works while the rule's device is unplugged too (no
   device check, since no device was given).
@@ -165,7 +179,7 @@ Errors: `invalid_bundle_id`, `save_failed`.
 |---|---|---|
 | `active` | routed, and the app has audio processes | on the rule's device |
 | `waiting-for-app` | routed, app not running. Takes effect the moment it starts | (app silent) |
-| `device-missing` | the rule's device isn't connected. Restored automatically when it reconnects | on the system default |
+| `device-missing` | the rule's device isn't connected (default-following rule: there's no default output AudioRouter can use). Restored automatically when it reconnects | on the system default |
 | `no-permission` | System Audio Recording isn't granted; nothing is routed | on the system default |
 | `error` | starting the route failed; `error` has the reason. Retried on the next change of rules, devices, apps or permission | on the system default |
 | `pending` | saved but not yet evaluated (only seen in the instant before the helper finishes starting) | on the system default |
@@ -180,6 +194,12 @@ Errors: `invalid_bundle_id`, `save_failed`.
 | `unknown` | the helper can't read the status (private macOS API unavailable) | as `denied` |
 
 Changes made in System Settings are noticed within about 5 seconds.
+
+### Following the default
+
+A rule with `followsSystemDefault: true` routes to whatever is selected in System Settings ▸ Sound (or the menu
+bar's Sound menu), and moves when that changes, keeping its volume. Without a rule an app plays there anyway; the rule
+is what gives it a volume. The move rebuilds the tap, so there's a gap of a few milliseconds.
 
 ### Volume
 
@@ -212,14 +232,15 @@ export interface App { bundleId: string; name: string; isPlaying: boolean }
 export interface Rule {
   bundleId: string;
   appName?: string;
-  deviceUID: string;
+  deviceUID?: string;
+  followsSystemDefault: boolean;
   deviceName?: string;
   volume: number;
   status: RuleStatus;
   error?: string;
 }
 export interface State { version: string; permission: Permission; devices: Device[]; apps: App[]; rules: Rule[] }
-export interface PutRuleBody { deviceUID?: string; appName?: string; volume?: number }
+export interface PutRuleBody { deviceUID?: string; followsSystemDefault?: boolean; appName?: string; volume?: number }
 export interface ApiError { error: { code: string; message: string } }
 ```
 
@@ -235,6 +256,8 @@ curl -s --unix-socket "$S" -X PUT -H 'Content-Type: application/json' \
   http://localhost/v1/rules/com.apple.Music                                # Music → EarPods
 curl -s --unix-socket "$S" -X PUT -H 'Content-Type: application/json' \
   -d '{"volume":0.3}' http://localhost/v1/rules/com.apple.Music             # quieter, same device
+curl -s --unix-socket "$S" -X PUT -H 'Content-Type: application/json' \
+  -d '{"followsSystemDefault":true}' http://localhost/v1/rules/com.apple.Music   # follow the default, keep 30%
 curl -si --unix-socket "$S" -X DELETE http://localhost/v1/rules/com.apple.Music   # back to default (204)
 ```
 
@@ -242,3 +265,6 @@ curl -si --unix-socket "$S" -X DELETE http://localhost/v1/rules/com.apple.Music 
 
 Paths start with `/v1`. Within v1, fields may be **added** (clients must ignore unknown fields) but not renamed,
 removed or changed in meaning. Anything else gets `/v2`.
+
+One exception so far: `rules[].deviceUID` became optional when `followsSystemDefault` was added. The Raycast
+extension, the only client, changed in the same commit.

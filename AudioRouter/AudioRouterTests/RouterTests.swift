@@ -27,10 +27,10 @@ private func app(
 }
 
 private func inputs(
-    _ rules: [Rule], devices: Set<String> = [speakers, earpods], apps: [AudioApp] = [],
-    permission: AudioCapturePermissionStatus = .granted
+    _ rules: [Rule], devices: Set<String> = [speakers, earpods], defaultOutput: String? = speakers,
+    apps: [AudioApp] = [], permission: AudioCapturePermissionStatus = .granted
 ) -> RouterInputs {
-    RouterInputs(permission: permission, rules: rules, deviceUIDs: devices, apps: apps)
+    RouterInputs(permission: permission, rules: rules, deviceUIDs: devices, defaultOutputUID: defaultOutput, apps: apps)
 }
 
 private let music = Rule(bundleID: "com.apple.Music", deviceUID: earpods)
@@ -103,7 +103,7 @@ struct RouterTests {
     @Test func changingTheDeviceStopsThenStarts() {
         router.reconcile(inputs([music]))
         var moved = music
-        moved.deviceUID = speakers
+        moved.output = .device(uid: speakers)
         router.reconcile(inputs([moved]))
 
         #expect(backend.started.map(\.outputUID) == [earpods, speakers])
@@ -279,5 +279,53 @@ struct RouterVolumeTests {
         router.reconcile(inputs([musicAt(0.6)]))
         router.reconcile(inputs([musicAt(0.6, device: speakers)]))
         #expect(backend.started.map(\.volumeHistory) == [[0.6], [0.6]])
+    }
+}
+
+// MARK: - Following the system default (phase 6.4)
+
+@MainActor
+struct RouterDefaultOutputTests {
+    let backend = FakeBackend()
+    let router: Router
+
+    init() {
+        router = Router(backend: backend)
+    }
+
+    private let safari = Rule(bundleID: "com.apple.Safari", output: .systemDefault, volume: 0.4)
+
+    @Test func aDefaultFollowingRuleRoutesToTheCurrentDefault() throws {
+        router.reconcile(inputs([safari], defaultOutput: speakers))
+        let route = try #require(backend.running.first)
+        #expect(route.outputUID == speakers)
+        #expect(route.volume == 0.4)
+        #expect(router.statuses["com.apple.Safari"] == .waitingForApp)
+    }
+
+    @Test func changingTheDefaultMovesTheRouteAtTheSameVolume() {
+        router.reconcile(inputs([safari], defaultOutput: speakers))
+        router.reconcile(inputs([safari], defaultOutput: earpods))
+
+        #expect(backend.started.map(\.outputUID) == [speakers, earpods])
+        #expect(backend.started[0].isStopped)
+        #expect(backend.started.map(\.volumeHistory) == [[0.4], [0.4]])
+    }
+
+    @Test func noUsableDefaultIsDeviceMissing() {
+        router.reconcile(inputs([safari], defaultOutput: nil))
+        #expect(router.statuses["com.apple.Safari"] == .deviceMissing)
+
+        // A default we don't list (none of our output devices) can't be routed to either.
+        router.reconcile(inputs([safari], defaultOutput: "SomethingElse"))
+        #expect(router.statuses["com.apple.Safari"] == .deviceMissing)
+        #expect(backend.started.isEmpty)
+    }
+
+    @Test func fixedDeviceRulesIgnoreDefaultChanges() {
+        router.reconcile(inputs([music], defaultOutput: speakers))
+        router.reconcile(inputs([music], defaultOutput: earpods))
+        #expect(backend.started.count == 1)
+        #expect(backend.running.map(\.outputUID) == [earpods])
     }
 }

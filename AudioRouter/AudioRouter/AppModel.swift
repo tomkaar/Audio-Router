@@ -105,6 +105,7 @@ final class AppModel {
             permission: permission.status,
             rules: store.rules.values.sorted { $0.bundleID < $1.bundleID },
             deviceUIDs: Set(devices.devices.map(\.uid)),
+            defaultOutputUID: devices.defaultOutputUID,
             apps: processes.apps
         )
     }

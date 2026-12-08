@@ -21,6 +21,25 @@ struct RuleTests {
         #expect(try JSONDecoder().decode(Rule.self, from: old).volume == 1)
     }
 
+    /// In the file, "follow the default" is a flag instead of a deviceUID, so fixed-device rules keep their old shape.
+    @Test func followingTheDefaultIsStoredAsAFlag() throws {
+        let rule = Rule(bundleID: "com.apple.Safari", output: .systemDefault, volume: 0.4)
+        let data = try JSONEncoder().encode(rule)
+        let json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(json["followsSystemDefault"] as? Bool == true)
+        #expect(!json.keys.contains("deviceUID"))
+        #expect(try JSONDecoder().decode(Rule.self, from: data) == rule)
+
+        let fixed = try JSONSerialization.jsonObject(with: JSONEncoder().encode(Rule(bundleID: "a", deviceUID: "d"))) as? [String: Any]
+        #expect(fixed?["deviceUID"] as? String == "d")
+        #expect(fixed?.keys.contains("followsSystemDefault") == false)
+    }
+
+    @Test func aRuleWithNoOutputDoesNotLoad() {
+        let noOutput = Data(#"{"bundleID":"com.apple.Music","followsSystemDefault":false}"#.utf8)
+        #expect(throws: DecodingError.self) { try JSONDecoder().decode(Rule.self, from: noOutput) }
+    }
+
     @Test func helperIDsAreSortedUniqueAndNeverTheAppItself() {
         let rule = Rule(bundleID: "com.google.Chrome", deviceUID: "dev",
                         helperBundleIDs: ["z.helper", "com.google.Chrome", "a.helper", "z.helper"])

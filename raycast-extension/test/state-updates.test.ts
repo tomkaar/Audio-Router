@@ -24,6 +24,7 @@ const state: State = {
       bundleId: "com.apple.Safari",
       appName: "Safari",
       deviceUID: "earpods-uid",
+      followsSystemDefault: false,
       deviceName: "EarPods",
       volume: 0.4,
       status: "active",
@@ -52,10 +53,24 @@ test("withRule replaces the device of an existing rule, whatever the spelling", 
     bundleId: "com.apple.Safari", // saved spelling kept
     appName: "Safari", // empty name falls back to the saved one
     deviceUID: "BuiltInSpeakerDevice",
+    followsSystemDefault: false,
     deviceName: "MacBook Pro Speakers",
     volume: 0.4, // volume kept, as the helper does
     status: "pending",
   });
+});
+
+test("withRule to the system default follows it: no deviceUID, the current default's name", () => {
+  const next = withRule(state, "com.apple.Safari", "Safari", "system-default");
+  assert.deepEqual(next.rules[0], {
+    bundleId: "com.apple.Safari",
+    appName: "Safari",
+    followsSystemDefault: true,
+    deviceName: "MacBook Pro Speakers", // the default in this state
+    volume: 0.4,
+    status: "pending",
+  });
+  assert.ok(!("deviceUID" in next.rules[0]), "left out, as the helper does");
 });
 
 test("withoutRule removes the rule, and is a no-op without one", () => {
