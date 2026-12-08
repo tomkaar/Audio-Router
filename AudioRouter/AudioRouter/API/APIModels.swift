@@ -40,17 +40,22 @@ enum API {
         let deviceUID: String
         /// Absent while the device isn't connected.
         let deviceName: String?
+        /// 0…1, the rule's volume (1 = unchanged). Perceptual: 0.5 sounds about half as loud.
+        let volume: Double
         /// "active" | "waiting-for-app" | "device-missing" | "no-permission" | "error" | "pending"
         let status: String
         /// Only with status "error".
         let error: String?
     }
 
-    /// Body of `PUT /v1/rules/{bundleId}`.
+    /// Body of `PUT /v1/rules/{bundleId}`. Every field is optional: what's left out keeps its current value. Only a
+    /// new rule needs `deviceUID`.
     struct PutRule: Codable, Equatable, Sendable {
-        let deviceUID: String
-        /// Display name, remembered for when the app isn't running. Optional: falls back to the running app's name.
+        let deviceUID: String?
+        /// Display name, remembered for when the app isn't running. Falls back to the running app's name.
         let appName: String?
+        /// 0…1. Out of range is an error (not clamped): it's a client bug, better reported than guessed.
+        let volume: Double?
     }
 }
 

@@ -26,7 +26,7 @@ import {
   RuleStatus,
   startHelper,
 } from "./api";
-import { findRule, withoutRule, withRule } from "./state-updates";
+import { findRule, formatVolume, stepVolume, VOLUME_PRESETS, withoutRule, withRule, withVolume } from "./state-updates";
 
 /** Whatever a row stands for: an app, and its rule if it has one. */
 interface Target {
@@ -38,11 +38,12 @@ interface Target {
 /**
  * Route App Audio: one list with three sections.
  *
- *   Saved Rules    every rule, with its device and status
+ *   Saved Rules    every rule, with its volume, device and status
  *   Playing Now    apps making sound that have no rule yet
  *   Applications   every installed app, only while searching (otherwise it would be hundreds of rows)
  *
- * Every row has the same actions: Route to ▸ <device>, Follow System Default (rules only), Copy Bundle ID, Refresh.
+ * Every row has the same actions: Route to ▸ <device>, Copy Bundle ID, Refresh. Rows with a rule also get
+ * Volume ▸ <preset>, Louder (⌘↑), Quieter (⌘↓) and Follow System Default.
  *
  * Two states replace or extend the list:
  *   - helper not running → an empty view with "Start AudioRouter" (the cached list is hidden: it would show routes
@@ -104,6 +105,22 @@ export default function Command() {
     }
   }
 
+  async function changeVolume(target: Target, volume: number) {
+    try {
+      // Only the volume: the helper keeps the device (even an unplugged one) and fades the running route.
+      await mutate(putRule(target.bundleId, { volume }), {
+        optimisticUpdate: (current) => current && withVolume(current, target.bundleId, volume),
+      });
+      await showToast({ style: Toast.Style.Success, title: `${target.name}: ${formatVolume(volume)}` });
+    } catch (error) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: `Couldn't change the volume of ${target.name}`,
+        message: messageOf(error),
+      });
+    }
+  }
+
   async function start() {
     setStarting(true);
     const toast = await showToast({ style: Toast.Style.Animated, title: "Starting AudioRouter…" });
@@ -136,6 +153,39 @@ export default function Command() {
     }
   }
 
+  // A fragment, not a section: these sit between Route to and Follow System Default. Louder/Quieter are left out at
+  // the ends of the range, so their shortcut simply does nothing there.
+  const volumeActions = (target: Target, rule: Rule) => (
+    <>
+      <ActionPanel.Submenu title="Volume" icon={volumeIcon(rule.volume)}>
+        {VOLUME_PRESETS.map((preset) => (
+          <Action
+            key={preset}
+            title={formatVolume(preset)}
+            icon={Math.abs(preset - rule.volume) < 0.005 ? Icon.CheckCircle : Icon.Circle}
+            onAction={() => changeVolume(target, preset)}
+          />
+        ))}
+      </ActionPanel.Submenu>
+      {rule.volume < 1 && (
+        <Action
+          title="Louder"
+          icon={Icon.SpeakerUp}
+          shortcut={{ modifiers: ["cmd"], key: "arrowUp" }}
+          onAction={() => changeVolume(target, stepVolume(rule.volume, "up"))}
+        />
+      )}
+      {rule.volume > 0 && (
+        <Action
+          title="Quieter"
+          icon={Icon.SpeakerDown}
+          shortcut={{ modifiers: ["cmd"], key: "arrowDown" }}
+          onAction={() => changeVolume(target, stepVolume(rule.volume, "down"))}
+        />
+      )}
+    </>
+  );
+
   const actions = (target: Target) => (
     <ActionPanel>
       <ActionPanel.Section>
@@ -149,6 +199,7 @@ export default function Command() {
             />
           ))}
         </ActionPanel.Submenu>
+        {target.rule && volumeActions(target, target.rule)}
         {target.rule && (
           <Action
             title="Follow System Default"
@@ -256,6 +307,7 @@ export default function Command() {
               title={target.name}
               keywords={[rule.bundleId]}
               accessories={[
+                { icon: volumeIcon(rule.volume), text: formatVolume(rule.volume), tooltip: "Volume" },
                 { icon: Icon.Speaker, text: rule.deviceName ?? "Disconnected device" },
                 { tag: { value: status.label, color: status.color }, tooltip: rule.error ?? status.tooltip },
               ]}
@@ -312,6 +364,11 @@ function statusTag(status: RuleStatus): { label: string; color: Color; tooltip: 
     case "pending":
       return { label: "Pending", color: Color.SecondaryText, tooltip: "Being applied…" };
   }
+}
+
+function volumeIcon(volume: number): Image.ImageLike {
+  if (volume <= 0) return Icon.SpeakerOff;
+  return volume < 0.5 ? Icon.SpeakerLow : Icon.SpeakerHigh;
 }
 
 /** System Settings ▸ Privacy & Security ▸ Screen & System Audio Recording (docs/api.md ▸ Permission). */

@@ -71,7 +71,7 @@ struct APIRoutesTests {
         let device = try #require((json["devices"] as? [[String: Any]])?.first)
         #expect(Set(device.keys) == ["uid", "name", "transport", "isDefault"])
         let rule = try #require((json["rules"] as? [[String: Any]])?.first)
-        #expect(Set(rule.keys) == ["bundleId", "appName", "deviceUID", "deviceName", "status"])  // no "error" unless failed
+        #expect(Set(rule.keys) == ["bundleId", "appName", "deviceUID", "deviceName", "volume", "status"])  // no "error" unless failed
     }
 
     // MARK: PUT
@@ -81,7 +81,7 @@ struct APIRoutesTests {
         #expect(response.status == .ok)
         let rule = try decode(API.Rule.self, response)
         #expect(rule == API.Rule(bundleId: "com.example.app", appName: "Example", deviceUID: speakers.uid,
-                                 deviceName: speakers.name, status: "waiting-for-app", error: nil))
+                                 deviceName: speakers.name, volume: 1, status: "waiting-for-app", error: nil))
         #expect(backend.running.map(\.target) == [.bundleIDs(["com.example.app"])])
         #expect(model.store.rules["com.example.app"]?.appName == "Example")
     }
@@ -98,6 +98,38 @@ struct APIRoutesTests {
         #expect(rule.appName == "Google Chrome")
     }
 
+    @Test func putWithoutVolumeKeepsIt() throws {
+        try model.store.upsert(Rule(bundleID: "com.example.app", deviceUID: "Elsewhere", volume: 0.3))
+        let rule = try decode(API.Rule.self, try call("PUT", "/v1/rules/com.example.app", body: putBody(speakers.uid)))
+        #expect(rule.volume == 0.3)
+        #expect(rule.deviceUID == speakers.uid)
+        #expect(backend.running.map(\.volume) == [0.3])
+    }
+
+    /// The Raycast volume actions send only `volume`: the route keeps running and fades, nothing restarts.
+    @Test func putVolumeOnlyChangesTheVolumeWithoutRestarting() throws {
+        _ = try call("PUT", "/v1/rules/com.example.app", body: putBody(speakers.uid, appName: "Example"))
+        let response = try call("PUT", "/v1/rules/COM.EXAMPLE.APP", body: #"{"volume":0.4}"#)
+        #expect(response.status == .ok)
+        let rule = try decode(API.Rule.self, response)
+        #expect(rule.volume == 0.4)
+        #expect(rule.deviceUID == speakers.uid)
+        #expect(rule.appName == "Example")
+        #expect(model.store.rules["com.example.app"]?.volume == 0.4)
+        #expect(backend.started.count == 1)
+        #expect(backend.started.first?.volumeHistory == [1, 0.4])
+    }
+
+    @Test func putVolumeOnlyWorksWhileTheDeviceIsUnplugged() throws {
+        try model.store.upsert(Rule(bundleID: "com.example.app", deviceUID: "Unplugged"))
+        let response = try call("PUT", "/v1/rules/com.example.app", body: #"{"volume":0}"#)
+        #expect(response.status == .ok)
+        let rule = try decode(API.Rule.self, response)
+        #expect(rule.volume == 0)
+        #expect(rule.status == "device-missing")
+        #expect(rule.deviceName == nil)
+    }
+
     @Test func putErrors() throws {
         #expect(errorCode(try call("PUT", "/v1/rules/com.example.app", body: putBody("NoSuchDevice"))) == "device_not_found")
         #expect(errorCode(try call("PUT", "/v1/rules/com.example.app", body: "not json")) == "invalid_body")
@@ -105,6 +137,13 @@ struct APIRoutesTests {
         #expect(errorCode(try call("PUT", "/v1/rules/com.example.app")) == "invalid_body")              // no body
         #expect(errorCode(try call("PUT", "/v1/rules/com.example.app", body: putBody(""))) == "invalid_body")
         #expect(errorCode(try call("PUT", "/v1/rules/bad%20id", body: putBody(speakers.uid))) == "invalid_bundle_id")
+        // A new rule needs a device; volume alone isn't enough.
+        #expect(errorCode(try call("PUT", "/v1/rules/com.example.app", body: #"{"volume":0.5}"#)) == "invalid_body")
+        // Volume: out of range is refused, not clamped; a wrong type is a bad body.
+        let ok = speakers.uid
+        #expect(errorCode(try call("PUT", "/v1/rules/com.example.app", body: #"{"deviceUID":"\#(ok)","volume":1.5}"#)) == "invalid_volume")
+        #expect(errorCode(try call("PUT", "/v1/rules/com.example.app", body: #"{"deviceUID":"\#(ok)","volume":-0.1}"#)) == "invalid_volume")
+        #expect(errorCode(try call("PUT", "/v1/rules/com.example.app", body: #"{"deviceUID":"\#(ok)","volume":"loud"}"#)) == "invalid_body")
         #expect(model.store.rules.isEmpty)
         #expect(backend.started.isEmpty)
     }

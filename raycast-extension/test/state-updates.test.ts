@@ -2,7 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { Device, State } from "../src/api.ts";
-import { findRule, withoutRule, withRule } from "../src/state-updates.ts";
+import {
+  findRule,
+  formatVolume,
+  stepVolume,
+  withoutRule,
+  withRule,
+  withVolume,
+} from "../src/state-updates.ts";
 
 const earpods: Device = { uid: "earpods-uid", name: "EarPods", transport: "usb", isDefault: false };
 const speakers: Device = { uid: "BuiltInSpeakerDevice", name: "MacBook Pro Speakers", transport: "built-in", isDefault: true };
@@ -13,7 +20,14 @@ const state: State = {
   devices: [earpods, speakers],
   apps: [],
   rules: [
-    { bundleId: "com.apple.Safari", appName: "Safari", deviceUID: "earpods-uid", deviceName: "EarPods", status: "active" },
+    {
+      bundleId: "com.apple.Safari",
+      appName: "Safari",
+      deviceUID: "earpods-uid",
+      deviceName: "EarPods",
+      volume: 0.4,
+      status: "active",
+    },
   ],
 };
 
@@ -27,6 +41,7 @@ test("withRule adds a pending rule in the helper's order", () => {
     ],
   );
   assert.equal(next.rules[0].deviceName, "EarPods");
+  assert.equal(next.rules[0].volume, 1, "a new rule starts at 100%");
   assert.equal(state.rules.length, 1, "the input state is not modified");
 });
 
@@ -38,6 +53,7 @@ test("withRule replaces the device of an existing rule, whatever the spelling", 
     appName: "Safari", // empty name falls back to the saved one
     deviceUID: "BuiltInSpeakerDevice",
     deviceName: "MacBook Pro Speakers",
+    volume: 0.4, // volume kept, as the helper does
     status: "pending",
   });
 });
@@ -50,4 +66,34 @@ test("withoutRule removes the rule, and is a no-op without one", () => {
 test("findRule matches case-insensitively", () => {
   assert.equal(findRule(state, "COM.APPLE.SAFARI")?.appName, "Safari");
   assert.equal(findRule(state, "com.apple.Music"), undefined);
+});
+
+test("withVolume changes only the volume, and is a no-op without a rule", () => {
+  const next = withVolume(state, "COM.APPLE.SAFARI", 0.75);
+  assert.deepEqual(next.rules[0], { ...state.rules[0], volume: 0.75 });
+  assert.equal(state.rules[0].volume, 0.4, "the input state is not modified");
+  assert.equal(withVolume(state, "com.apple.Music", 0.5), state);
+});
+
+test("stepVolume moves to the next multiple of 10%, within 0…100%", () => {
+  const cases: [number, "up" | "down", number][] = [
+    [0.4, "up", 0.5],
+    [0.4, "down", 0.3],
+    [0.25, "up", 0.3],
+    [0.25, "down", 0.2],
+    [0.07, "up", 0.1],
+    [0.07, "down", 0],
+    [1, "up", 1],
+    [0, "down", 0],
+    [0.1 + 0.2, "up", 0.4], // 0.30000000000000004 is 30%
+  ];
+  for (const [volume, direction, expected] of cases) {
+    assert.equal(stepVolume(volume, direction), expected, `${volume} ${direction}`);
+  }
+});
+
+test("formatVolume rounds to whole percents", () => {
+  assert.equal(formatVolume(0.4), "40%");
+  assert.equal(formatVolume(1), "100%");
+  assert.equal(formatVolume(0.125), "13%");
 });

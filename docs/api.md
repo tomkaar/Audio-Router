@@ -53,7 +53,8 @@ Every non-2xx response has this body:
 
 | Status | `code` | When |
 |---|---|---|
-| 400 | `invalid_body` | `PUT` body isn't JSON, or `deviceUID` is missing or empty |
+| 400 | `invalid_body` | `PUT` body isn't JSON or has a field of the wrong type, `deviceUID` is empty, or missing for a new rule |
+| 400 | `invalid_volume` | `volume` is outside 0…1 |
 | 400 | `invalid_bundle_id` | the `{bundleId}` path segment isn't a bundle ID |
 | 400 | `device_not_found` | `deviceUID` isn't a connected output device right now |
 | 400 | `bad_request` | malformed HTTP (request line, header, `Content-Length`, percent-encoding) |
@@ -91,6 +92,7 @@ Everything a client shows, in one response.
       "appName": "Music",
       "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1",
       "deviceName": "EarPods",
+      "volume": 0.4,
       "status": "active"
     }
   ]
@@ -110,34 +112,41 @@ Everything a client shows, in one response.
 | `rules` | every saved rule, sorted by app name |
 | `rules[].appName` | optional: the saved name, else the running app's name; absent if neither is known |
 | `rules[].deviceName` | optional: absent while the device isn't connected |
+| `rules[].volume` | 0…1, see [Volume](#volume). Always present; `1` for rules saved before volume existed |
 | `rules[].status` | see [Rule status](#rule-status) |
 | `rules[].error` | optional: only with `status: "error"`, the reason |
 
 ### `PUT /v1/rules/{bundleId}`
 
-Route an app to an output device. Creates the rule, or replaces the device of an existing one.
+Create a rule, or change an existing one. Every field is optional: a field left out keeps its current value, so
+`PUT` works as a partial update.
 
 Request body:
 
 ```json
-{ "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1", "appName": "Music" }
+{ "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1", "appName": "Music", "volume": 0.4 }
 ```
 
 | Field | Notes |
 |---|---|
-| `deviceUID` | required; must be a connected output device (`devices[].uid`) |
+| `deviceUID` | required for a new rule; otherwise optional (left out = keep the device). When given, it must be a connected output device (`devices[].uid`) |
 | `appName` | optional display name, remembered for when the app isn't running. Defaults to the existing rule's name, then the running app's name |
+| `volume` | optional, 0…1. Defaults to the existing rule's volume, then `1` |
 
 Response `200`: the rule, in the same shape as `rules[]` in `/v1/state`, with its status **after** the change
 has been applied (the helper reconciles before answering):
 
 ```json
-{ "appName": "Music", "bundleId": "com.apple.Music", "deviceName": "EarPods", "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1", "status": "active" }
+{ "appName": "Music", "bundleId": "com.apple.Music", "deviceName": "EarPods", "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1", "status": "active", "volume": 0.4 }
 ```
 
-The app's audio moves within a few milliseconds. Learned helper bundle IDs of an existing rule are kept.
+- A device change moves the app's audio within a few milliseconds (the route is rebuilt).
+- A volume change never rebuilds the route: the audio fades to the new level within one buffer (~10 ms), without a
+  gap or click. `{"volume": 0.4}` alone does exactly that, and works while the rule's device is unplugged too (no
+  device check, since no device was given).
+- Learned helper bundle IDs of an existing rule are always kept.
 
-Errors: `invalid_bundle_id`, `invalid_body`, `device_not_found`, `save_failed`.
+Errors: `invalid_bundle_id`, `invalid_body`, `invalid_volume`, `device_not_found`, `save_failed`.
 
 ### `DELETE /v1/rules/{bundleId}`
 
@@ -172,6 +181,16 @@ Errors: `invalid_bundle_id`, `save_failed`.
 
 Changes made in System Settings are noticed within about 5 seconds.
 
+### Volume
+
+A rule's `volume` scales the app's audio on its routed device: `1` leaves it as the app plays it, `0` is silent.
+The scale is perceptual: the helper applies gain = volume², so `0.5` sounds about half as loud (−12 dB) rather than
+barely quieter. It only ever attenuates (no boost above the app's own level), and it's independent of the device's
+own volume in System Settings, which still applies on top.
+
+While a rule isn't active (device missing, no permission), its app plays on the system default **at full volume**:
+volume is part of the route, not of the app.
+
 ### Transport
 
 `built-in`, `usb`, `bluetooth`, `bluetooth-le`, `hdmi`, `displayport`, `airplay`, `thunderbolt`, `virtual`,
@@ -195,11 +214,12 @@ export interface Rule {
   appName?: string;
   deviceUID: string;
   deviceName?: string;
+  volume: number;
   status: RuleStatus;
   error?: string;
 }
 export interface State { version: string; permission: Permission; devices: Device[]; apps: App[]; rules: Rule[] }
-export interface PutRuleBody { deviceUID: string; appName?: string }
+export interface PutRuleBody { deviceUID?: string; appName?: string; volume?: number }
 export interface ApiError { error: { code: string; message: string } }
 ```
 
@@ -213,6 +233,8 @@ curl -s --unix-socket "$S" http://localhost/v1/state                       # wha
 curl -s --unix-socket "$S" -X PUT -H 'Content-Type: application/json' \
   -d "{\"deviceUID\":\"$DEVICE\",\"appName\":\"Music\"}" \
   http://localhost/v1/rules/com.apple.Music                                # Music → EarPods
+curl -s --unix-socket "$S" -X PUT -H 'Content-Type: application/json' \
+  -d '{"volume":0.3}' http://localhost/v1/rules/com.apple.Music             # quieter, same device
 curl -si --unix-socket "$S" -X DELETE http://localhost/v1/rules/com.apple.Music   # back to default (204)
 ```
 

@@ -6,7 +6,10 @@
 
 import type { Device, Rule, State } from "./api";
 
-/** The state with `bundleId` routed to `device`: the rule is added, or its device replaced, marked "pending". */
+/**
+ * The state with `bundleId` routed to `device`: the rule is added, or its device replaced, marked "pending".
+ * An existing rule keeps its volume (as on the helper); a new one starts at 100%.
+ */
 export function withRule(state: State, bundleId: string, appName: string, device: Device): State {
   const existing = findRule(state, bundleId);
   const rule: Rule = {
@@ -14,9 +17,17 @@ export function withRule(state: State, bundleId: string, appName: string, device
     appName: appName || existing?.appName,
     deviceUID: device.uid,
     deviceName: device.name,
+    volume: existing?.volume ?? 1,
     status: "pending",
   };
   return { ...state, rules: sortRules([...state.rules.filter((r) => r !== existing), rule]) };
+}
+
+/** The state with the rule's volume changed. Status untouched: a volume change never interrupts a route. */
+export function withVolume(state: State, bundleId: string, volume: number): State {
+  const existing = findRule(state, bundleId);
+  if (!existing) return state;
+  return { ...state, rules: state.rules.map((r) => (r === existing ? { ...r, volume } : r)) };
 }
 
 /** The state without a rule for `bundleId` (the app follows the system default again). */
@@ -35,4 +46,24 @@ export function findRule(state: State, bundleId: string): Rule | undefined {
 export function sortRules(rules: Rule[]): Rule[] {
   const key = (rule: Rule) => (rule.appName ?? rule.bundleId).toLowerCase();
   return [...rules].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
+}
+
+// MARK: - Volume
+
+/** The Volume ▸ submenu, loudest first. */
+export const VOLUME_PRESETS = [1, 0.75, 0.5, 0.25, 0.1, 0];
+
+/**
+ * One Louder/Quieter step: to the next multiple of 10% in that direction, so 25% goes up to 30% (not 35%) and down
+ * to 20%. Whole percents internally, so 0.1 + 0.2 floating-point noise can't creep in.
+ */
+export function stepVolume(volume: number, direction: "up" | "down"): number {
+  const percent = Math.round(volume * 100);
+  const next = direction === "up" ? Math.floor(percent / 10) * 10 + 10 : Math.ceil(percent / 10) * 10 - 10;
+  return Math.min(100, Math.max(0, next)) / 100;
+}
+
+/** "40%". */
+export function formatVolume(volume: number): string {
+  return `${Math.round(volume * 100)}%`;
 }

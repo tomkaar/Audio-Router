@@ -44,6 +44,8 @@ export interface Rule {
   appName?: string;
   deviceUID: string;
   deviceName?: string;
+  /** 0…1 (1 = unchanged). Perceptual: 0.5 sounds about half as loud. */
+  volume: number;
   status: RuleStatus;
   error?: string;
 }
@@ -56,9 +58,12 @@ export interface State {
   rules: Rule[];
 }
 
+/** Every field is optional: what's left out keeps its current value. Only a new rule needs `deviceUID`. */
 export interface PutRuleBody {
-  deviceUID: string;
+  deviceUID?: string;
   appName?: string;
+  /** 0…1; out of range is refused (`invalid_volume`). */
+  volume?: number;
 }
 
 // MARK: - Errors

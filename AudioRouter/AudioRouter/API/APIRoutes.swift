@@ -4,7 +4,7 @@ import Foundation
 /// routes touch AppModel directly, no locking.
 ///
 ///   GET    /v1/state               everything Raycast shows
-///   PUT    /v1/rules/{bundleId}    route an app: body {"deviceUID": "…", "appName": "…"?}
+///   PUT    /v1/rules/{bundleId}    route an app or change its rule: body {"deviceUID"?, "appName"?, "volume"?}
 ///   DELETE /v1/rules/{bundleId}    stop routing it (the app follows the system default again)
 extension AppModel {
     func handleAPI(_ request: HTTPRequest) -> HTTPResponse {
@@ -57,6 +57,7 @@ extension AppModel {
             appName: rule.appName ?? processes.app(withBundleID: rule.bundleID)?.name,
             deviceUID: rule.deviceUID,
             deviceName: devices.device(withUID: rule.deviceUID)?.name,
+            volume: rule.volume,
             status: status?.code ?? "pending",   // "pending": saved, not reconciled yet (only before start)
             error: errorMessage
         )
@@ -64,33 +65,43 @@ extension AppModel {
 
     // MARK: - PUT / DELETE /v1/rules/{bundleId}
 
+    /// Creates a rule or changes an existing one. Fields left out of the body keep their current value, so
+    /// `{"volume": 0.4}` changes only the volume: no device check, which also works while the rule's device is
+    /// unplugged. Volume never restarts the route (see Router), so a running app just fades to the new level.
     private func putRule(bundleID: String, body: Data) -> HTTPResponse {
         let put: API.PutRule
         do {
             put = try JSONDecoder().decode(API.PutRule.self, from: body)
         } catch {
             return .error(.badRequest, code: "invalid_body",
-                          message: #"Expected a JSON body like {"deviceUID": "…", "appName": "…"}"#)
+                          message: #"Expected a JSON body like {"deviceUID": "…", "appName": "…", "volume": 0.5}"#)
         }
-        guard !put.deviceUID.isEmpty else {
-            return .error(.badRequest, code: "invalid_body", message: "deviceUID must not be empty")
+        if let uid = put.deviceUID {
+            guard !uid.isEmpty else {
+                return .error(.badRequest, code: "invalid_body", message: "deviceUID must not be empty")
+            }
+            // Route only to what's connected: a typo'd UID would otherwise sit at "device-missing" forever.
+            guard devices.device(withUID: uid) != nil else {
+                return .error(.badRequest, code: "device_not_found", message: "No connected output device with UID \(uid)")
+            }
         }
-        // Route only to what's connected: a typo'd UID would otherwise sit at "device-missing" forever.
-        guard devices.device(withUID: put.deviceUID) != nil else {
-            return .error(.badRequest, code: "device_not_found",
-                          message: "No connected output device with UID \(put.deviceUID)")
+        if let volume = put.volume, !(0...1).contains(volume) {
+            return .error(.badRequest, code: "invalid_volume", message: "volume must be between 0 and 1, got \(volume)")
         }
 
-        // Bundle IDs are case-insensitive: update an existing rule whatever its spelling, keeping learned helpers
-        // and the volume (moving Music to other headphones shouldn't reset how loud it is).
+        // Bundle IDs are case-insensitive: update an existing rule whatever its spelling. Learned helpers are always
+        // kept; so is the volume unless given (moving Music to other headphones shouldn't reset how loud it is).
         let key = existingKey(for: bundleID) ?? bundleID
         let existing = store.rules[key]
+        guard let deviceUID = put.deviceUID ?? existing?.deviceUID else {
+            return .error(.badRequest, code: "invalid_body", message: "deviceUID is required to create a rule")
+        }
         let rule = Rule(
             bundleID: key,
-            deviceUID: put.deviceUID,
+            deviceUID: deviceUID,
             appName: put.appName ?? existing?.appName ?? processes.app(withBundleID: key)?.name,
             helperBundleIDs: existing?.helperBundleIDs ?? [],
-            volume: existing?.volume ?? 1
+            volume: put.volume ?? existing?.volume ?? 1
         )
         do {
             try store.upsert(rule)

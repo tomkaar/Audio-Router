@@ -72,6 +72,12 @@ test("putRule sends JSON with Content-Length (never chunked) to an encoded path"
   assert.equal(received.headers["transfer-encoding"], undefined);
 });
 
+test("putRule with only a volume sends only the volume", async () => {
+  const received = await fakeHelper(200, { bundleId: "com.apple.Music", deviceUID: "X", volume: 0.4, status: "active" });
+  await putRule("com.apple.Music", { volume: 0.4 }, { socketPath });
+  assert.deepEqual(JSON.parse(received.body), { volume: 0.4 });
+});
+
 test("bundle IDs are percent-encoded in the path", async () => {
   const received = await fakeHelper(204);
   await deleteRule("odd id/x", { socketPath });
