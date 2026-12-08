@@ -73,8 +73,9 @@ enum RuleStatus: Hashable, Sendable, CustomStringConvertible {
 struct RoutePlan: Equatable, Sendable {
     /// Every route that should be running.
     var routes: [RouteKey: PlannedRoute] = [:]
-    /// The volume of each planned route (its rule's). Kept out of `PlannedRoute` on purpose: a different volume must
-    /// not count as a different route, or every volume change would stop and restart the tap (an audible gap).
+    /// The volume of each planned route: its rule's effective volume (0 while muted). Kept out of `PlannedRoute` on
+    /// purpose: a different volume must not count as a different route, or every volume change (and every mute)
+    /// would stop and restart the tap, an audible gap.
     var volumes: [RouteKey: Double] = [:]
     /// Rules that get no routes at all, and why (`noPermission` or `deviceMissing`).
     var blocked: [String: RuleStatus] = [:]
@@ -114,13 +115,13 @@ struct RoutePlan: Equatable, Sendable {
 
             let bundleKey = RouteKey(bundleID: rule.bundleID, kind: .bundle)
             routes[bundleKey] = PlannedRoute(target: .bundleIDs(merged.tapBundleIDs), outputUID: outputUID)
-            volumes[bundleKey] = rule.volume
+            volumes[bundleKey] = rule.effectiveVolume
 
             if let objects = app?.sharedHelperObjectIDs, !objects.isEmpty {
                 // Same volume as the bundle tap: to the user it's one app.
                 let helpersKey = RouteKey(bundleID: rule.bundleID, kind: .sharedHelpers)
                 routes[helpersKey] = PlannedRoute(target: .processObjects(objects), outputUID: outputUID)
-                volumes[helpersKey] = rule.volume
+                volumes[helpersKey] = rule.effectiveVolume
             }
         }
     }

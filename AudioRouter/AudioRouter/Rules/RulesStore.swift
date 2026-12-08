@@ -55,7 +55,7 @@ final class RulesStore {
         var updated = rules
         updated[rule.bundleID] = rule
         try commit(updated)
-        Log.rules.info("Rule saved: \(rule.bundleID, privacy: .public) → \(rule.output.description, privacy: .public), volume \(Int((rule.volume * 100).rounded()))%")
+        Log.rules.info("Rule saved: \(rule.bundleID, privacy: .public) → \(rule.output.description, privacy: .public), volume \(Int((rule.volume * 100).rounded()))%\(rule.muted ? ", muted" : "")")
     }
 
     /// Removes the rule for `bundleID`. Removing a rule that doesn't exist is not an error.

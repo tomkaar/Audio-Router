@@ -47,8 +47,10 @@ export interface Rule {
   followsSystemDefault: boolean;
   /** Where it routes right now (for a default-following rule: the current default); absent if not connected. */
   deviceName?: string;
-  /** 0…1 (1 = unchanged). Perceptual: 0.5 sounds about half as loud. */
+  /** 0…1 (1 = unchanged). Perceptual: 0.5 sounds about half as loud. Kept while muted. */
   volume: number;
+  /** Silenced; independent of `volume`, so unmuting brings the same level back. */
+  muted: boolean;
   status: RuleStatus;
   error?: string;
 }
@@ -71,6 +73,8 @@ export interface PutRuleBody {
   appName?: string;
   /** 0…1; out of range is refused (`invalid_volume`). */
   volume?: number;
+  /** Independent of `volume`: setting one never changes the other. */
+  muted?: boolean;
 }
 
 // MARK: - Errors

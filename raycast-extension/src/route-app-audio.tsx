@@ -23,8 +23,8 @@ import {
   stepVolume,
   VOLUME_PRESETS,
   withoutRule,
+  withChanges,
   withRule,
-  withVolume,
 } from "./state-updates";
 
 /** Whatever a row stands for: an app, and its rule if it has one. */
@@ -42,9 +42,9 @@ interface Target {
  *   Applications   every installed app, only while searching (otherwise it would be hundreds of rows)
  *
  * Every row has: Route to ▸ System Default (Follows Changes) / <device>, Volume ▸ <preset>, Louder (⌘⇧↑),
- * Quieter (⌘⇧↓), Copy Bundle ID, Refresh; rows with a rule also Remove Rule (⌃X). Changing the volume of an app
- * without a rule gives it a rule that follows the system default: a volume needs a tap, the default keeps the app
- * where it was playing.
+ * Quieter (⌘⇧↓), Mute/Unmute (⌘⇧M), Copy Bundle ID, Refresh; rows with a rule also Remove Rule (⌃X). Changing the
+ * volume or mute of an app without a rule gives it a rule that follows the system default: a volume needs a tap, the
+ * default keeps the app where it was playing. Changing the volume of a muted app unmutes it, like the volume keys.
  *
  * Two states replace or extend the list:
  *   - helper not running → an empty view with "Start AudioRouter" (the cached list is hidden: it would show routes
@@ -111,27 +111,24 @@ export default function Command() {
     }
   }
 
-  async function changeVolume(target: Target, volume: number) {
-    // At the end of the range (or picking the current preset): say so, rather than doing nothing visible. An app
-    // without a rule plays at 100%.
-    if (Math.abs((target.rule?.volume ?? 1) - volume) < 0.005) {
-      await showToast({ style: Toast.Style.Success, title: `${target.name} is already at ${formatVolume(volume)}` });
-      return;
-    }
-    // With a rule: only the volume; the helper keeps the device (even an unplugged one) and fades the running route.
-    // Without one: a rule that follows the system default, so the app stays where it was playing, now on a tap.
-    const body = target.rule ? { volume } : { followsSystemDefault: true, volume, appName: target.name };
+  /**
+   * Sends volume/mute changes for a target. With a rule: only those fields; the helper keeps the device (even an
+   * unplugged one) and fades the running route. Without one: a rule that follows the system default, so the app stays
+   * where it was playing, now on a tap.
+   */
+  async function changeLevel(target: Target, changes: { volume?: number; muted?: boolean }, success: string) {
+    const body = target.rule ? changes : { followsSystemDefault: true, appName: target.name, ...changes };
     try {
       await mutate(putRule(target.bundleId, body), {
         optimisticUpdate: (current) =>
           current &&
-          withVolume(
+          withChanges(
             target.rule ? current : withRule(current, target.bundleId, target.name, "system-default"),
             target.bundleId,
-            volume,
+            changes,
           ),
       });
-      await showToast({ style: Toast.Style.Success, title: `${target.name}: ${formatVolume(volume)}` });
+      await showToast({ style: Toast.Style.Success, title: success });
     } catch (error) {
       await showToast({
         style: Toast.Style.Failure,
@@ -139,6 +136,24 @@ export default function Command() {
         message: messageOf(error),
       });
     }
+  }
+
+  async function changeVolume(target: Target, volume: number) {
+    const muted = target.rule?.muted ?? false;
+    // At the end of the range (or picking the current preset): say so, rather than doing nothing visible. An app
+    // without a rule plays at 100%. While muted there's always something to do: unmute.
+    if (!muted && Math.abs((target.rule?.volume ?? 1) - volume) < 0.005) {
+      await showToast({ style: Toast.Style.Success, title: `${target.name} is already at ${formatVolume(volume)}` });
+      return;
+    }
+    // The API keeps volume and mute independent; this command couples them like the macOS volume keys do.
+    const changes = muted ? { volume, muted: false } : { volume };
+    await changeLevel(target, changes, `${target.name}: ${formatVolume(volume)}${muted ? ", unmuted" : ""}`);
+  }
+
+  async function toggleMute(target: Target) {
+    const muted = !(target.rule?.muted ?? false);
+    await changeLevel(target, { muted }, `${target.name} ${muted ? "muted" : "unmuted"}`);
   }
 
   async function start() {
@@ -176,7 +191,7 @@ export default function Command() {
 
   // A fragment, not a section: these sit between Route to and Remove Rule. Louder/Quieter are always there, also at
   // 100%/0%, so a key press always gives feedback (changeVolume says "already at 100%").
-  const volumeActions = (target: Target, volume: number) => (
+  const volumeActions = (target: Target, volume: number, muted: boolean) => (
     <>
       <ActionPanel.Submenu title="Volume" icon={volumeIcon(volume)}>
         {VOLUME_PRESETS.map((preset) => (
@@ -201,6 +216,12 @@ export default function Command() {
         shortcut={Keyboard.Shortcut.Common.MoveDown} // ⌘⇧↓
         onAction={() => changeVolume(target, stepVolume(volume, "down"))}
       />
+      <Action
+        title={muted ? "Unmute" : "Mute"}
+        icon={muted ? Icon.SpeakerOn : Icon.SpeakerOff}
+        shortcut={{ modifiers: ["cmd", "shift"], key: "m" }}
+        onAction={() => toggleMute(target)}
+      />
     </>
   );
 
@@ -223,7 +244,7 @@ export default function Command() {
             />
           ))}
         </ActionPanel.Submenu>
-        {volumeActions(target, target.rule?.volume ?? 1)}
+        {volumeActions(target, target.rule?.volume ?? 1, target.rule?.muted ?? false)}
         {target.rule && (
           <Action
             title="Remove Rule"
@@ -331,7 +352,9 @@ export default function Command() {
               title={target.name}
               keywords={[rule.bundleId]}
               accessories={[
-                { icon: volumeIcon(rule.volume), text: formatVolume(rule.volume), tooltip: "Volume" },
+                rule.muted
+                  ? { icon: Icon.SpeakerOff, text: "Muted", tooltip: `Unmutes at ${formatVolume(rule.volume)}` }
+                  : { icon: volumeIcon(rule.volume), text: formatVolume(rule.volume), tooltip: "Volume" },
                 rule.followsSystemDefault
                   ? {
                       icon: Icon.Speaker,

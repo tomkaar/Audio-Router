@@ -21,6 +21,19 @@ struct RuleTests {
         #expect(try JSONDecoder().decode(Rule.self, from: old).volume == 1)
     }
 
+    @Test func mutingKeepsTheVolumeAndOlderFilesLoadUnmuted() throws {
+        let rule = Rule(bundleID: "com.apple.Music", deviceUID: "d", volume: 0.4, muted: true)
+        #expect(rule.effectiveVolume == 0)
+        #expect(rule.volume == 0.4)
+        var unmuted = rule
+        unmuted.muted = false
+        #expect(unmuted.effectiveVolume == 0.4)
+
+        #expect(try JSONDecoder().decode(Rule.self, from: JSONEncoder().encode(rule)) == rule)
+        let old = Data(#"{"bundleID":"com.apple.Music","deviceUID":"d","volume":0.4}"#.utf8)
+        #expect(try JSONDecoder().decode(Rule.self, from: old).muted == false)
+    }
+
     /// In the file, "follow the default" is a flag instead of a deviceUID, so fixed-device rules keep their old shape.
     @Test func followingTheDefaultIsStoredAsAFlag() throws {
         let rule = Rule(bundleID: "com.apple.Safari", output: .systemDefault, volume: 0.4)

@@ -111,7 +111,7 @@ struct StatusMenu: View {
                     case .device(let uid): Text(verbatim: "Device: \(uid)")
                     case .systemDefault: Text(verbatim: "Device: system default (follows changes)")
                     }
-                    Text(verbatim: "Volume: \(Int((rule.volume * 100).rounded()))%")
+                    Text(verbatim: "Volume: \(Int((rule.volume * 100).rounded()))%\(rule.muted ? " (muted)" : "")")
                     Text(verbatim: "Status: \(model.router.statuses[rule.bundleID]?.description ?? "not reconciled yet")")
                     Text(verbatim: "Learned helpers: \(list(rule.helperBundleIDs))")
                     let taps = model.router.running.filter { $0.key.bundleID == rule.bundleID }.sorted { $0.key < $1.key }
@@ -143,7 +143,7 @@ struct StatusMenu: View {
         case .error: "⚠ error"
         case nil: "…"
         }
-        return "\(app) → \(device)  ·  \(status)"
+        return "\(app) → \(device)  ·  \(status)\(rule.muted ? "  ·  muted" : "")"
     }
 
     /// Selects rules.json in Finder, or opens its folder if there's no file yet (created so there's somewhere to put it).

@@ -17,6 +17,12 @@ struct Rule: Codable, Hashable, Sendable, Identifiable {
     var volume: Double {
         didSet { volume = Self.clampedVolume(volume) }
     }
+    /// Silenced, without forgetting `volume`: unmuting brings back the same level.
+    var muted: Bool
+
+    /// What the engine plays: the volume, or silence while muted. Muting is just another level to the Router, so it
+    /// fades through the same ramp and never rebuilds the tap.
+    var effectiveVolume: Double { muted ? 0 : volume }
 
     var id: String { bundleID }
 
@@ -28,18 +34,21 @@ struct Rule: Codable, Hashable, Sendable, Identifiable {
     /// Everything the bundle tap should match. One tap can hold several bundle IDs (verified in step 2.2).
     var tapBundleIDs: [String] { [bundleID] + helperBundleIDs }
 
-    init(bundleID: String, output: Output, appName: String? = nil, helperBundleIDs: [String] = [], volume: Double = 1) {
+    init(bundleID: String, output: Output, appName: String? = nil, helperBundleIDs: [String] = [], volume: Double = 1,
+         muted: Bool = false) {
         self.bundleID = bundleID
         self.output = output
+        self.muted = muted
         self.appName = appName
         self.helperBundleIDs = Self.normalized(helperBundleIDs, excluding: bundleID)
         self.volume = Self.clampedVolume(volume)  // `didSet` doesn't run during init
     }
 
     /// A rule for a fixed device: the common case, so it keeps its own short form.
-    init(bundleID: String, deviceUID: String, appName: String? = nil, helperBundleIDs: [String] = [], volume: Double = 1) {
+    init(bundleID: String, deviceUID: String, appName: String? = nil, helperBundleIDs: [String] = [], volume: Double = 1,
+         muted: Bool = false) {
         self.init(bundleID: bundleID, output: .device(uid: deviceUID), appName: appName,
-                  helperBundleIDs: helperBundleIDs, volume: volume)
+                  helperBundleIDs: helperBundleIDs, volume: volume, muted: muted)
     }
 
     /// 0…1; anything else (including NaN from a hand-edited file) becomes the nearest valid value, NaN → 1.
@@ -65,10 +74,11 @@ struct Rule: Codable, Hashable, Sendable, Identifiable {
     //   { "deviceUID": "BuiltInSpeakerDevice", … }     a fixed device
     //   { "followsSystemDefault": true, … }            the system default (no deviceUID)
     private enum CodingKeys: String, CodingKey {
-        case bundleID, deviceUID, followsSystemDefault, appName, helperBundleIDs, volume
+        case bundleID, deviceUID, followsSystemDefault, appName, helperBundleIDs, volume, muted
     }
 
-    /// Hand-written so older or hand-edited files load: `appName`, `helperBundleIDs` and `volume` may be missing.
+    /// Hand-written so older or hand-edited files load: `appName`, `helperBundleIDs`, `volume` and `muted` may be
+    /// missing.
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let output: Output
@@ -82,7 +92,8 @@ struct Rule: Codable, Hashable, Sendable, Identifiable {
             output: output,
             appName: try container.decodeIfPresent(String.self, forKey: .appName),
             helperBundleIDs: try container.decodeIfPresent([String].self, forKey: .helperBundleIDs) ?? [],
-            volume: try container.decodeIfPresent(Double.self, forKey: .volume) ?? 1
+            volume: try container.decodeIfPresent(Double.self, forKey: .volume) ?? 1,
+            muted: try container.decodeIfPresent(Bool.self, forKey: .muted) ?? false
         )
     }
 
@@ -96,6 +107,7 @@ struct Rule: Codable, Hashable, Sendable, Identifiable {
         try container.encodeIfPresent(appName, forKey: .appName)
         try container.encode(helperBundleIDs, forKey: .helperBundleIDs)
         try container.encode(volume, forKey: .volume)
+        try container.encode(muted, forKey: .muted)
     }
 }
 

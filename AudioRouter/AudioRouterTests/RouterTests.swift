@@ -275,6 +275,27 @@ struct RouterVolumeTests {
         #expect(backend.running.allSatisfy { $0.volume == 0.2 })
     }
 
+    /// To the Router a mute is just level 0: the same ramp, the same tap.
+    @Test func mutingFadesToSilenceAndBackWithoutRestarting() throws {
+        let music = musicAt(0.4)
+        var muted = music
+        muted.muted = true
+        router.reconcile(inputs([music]))
+        router.reconcile(inputs([muted]))
+        router.reconcile(inputs([music]))
+
+        #expect(backend.started.count == 1)
+        let route = try #require(backend.running.first)
+        #expect(route.volumeHistory == [0.4, 0, 0.4])
+    }
+
+    @Test func aMutedRuleStartsSilent() throws {
+        var muted = musicAt(0.4)
+        muted.muted = true
+        router.reconcile(inputs([muted]))
+        #expect(try #require(backend.running.first).volumeHistory == [0])
+    }
+
     @Test func aDeviceChangeRestartsAtTheCurrentVolume() {
         router.reconcile(inputs([musicAt(0.6)]))
         router.reconcile(inputs([musicAt(0.6, device: speakers)]))

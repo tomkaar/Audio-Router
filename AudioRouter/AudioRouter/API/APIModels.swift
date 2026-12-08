@@ -44,8 +44,10 @@ enum API {
         /// Name of the device the rule routes to right now (for a default-following rule: the current default).
         /// Absent while that device isn't connected.
         let deviceName: String?
-        /// 0…1, the rule's volume (1 = unchanged). Perceptual: 0.5 sounds about half as loud.
+        /// 0…1, the rule's volume (1 = unchanged). Perceptual: 0.5 sounds about half as loud. Kept while muted.
         let volume: Double
+        /// Silenced. Independent of `volume`: unmuting brings the same level back.
+        let muted: Bool
         /// "active" | "waiting-for-app" | "device-missing" | "no-permission" | "error" | "pending"
         let status: String
         /// Only with status "error".
@@ -61,6 +63,8 @@ enum API {
         let appName: String?
         /// 0…1. Out of range is an error (not clamped): it's a client bug, better reported than guessed.
         let volume: Double?
+        /// Independent of `volume`: setting one never changes the other.
+        let muted: Bool?
     }
 }
 

@@ -4,11 +4,11 @@ import { test } from "node:test";
 import type { Device, State } from "../src/api.ts";
 import {
   findRule,
+  withChanges,
   formatVolume,
   stepVolume,
   withoutRule,
   withRule,
-  withVolume,
 } from "../src/state-updates.ts";
 
 const earpods: Device = { uid: "earpods-uid", name: "EarPods", transport: "usb", isDefault: false };
@@ -27,6 +27,7 @@ const state: State = {
       followsSystemDefault: false,
       deviceName: "EarPods",
       volume: 0.4,
+      muted: true,
       status: "active",
     },
   ],
@@ -55,7 +56,8 @@ test("withRule replaces the device of an existing rule, whatever the spelling", 
     deviceUID: "BuiltInSpeakerDevice",
     followsSystemDefault: false,
     deviceName: "MacBook Pro Speakers",
-    volume: 0.4, // volume kept, as the helper does
+    volume: 0.4, // volume and mute kept, as the helper does
+    muted: true,
     status: "pending",
   });
 });
@@ -68,6 +70,7 @@ test("withRule to the system default follows it: no deviceUID, the current defau
     followsSystemDefault: true,
     deviceName: "MacBook Pro Speakers", // the default in this state
     volume: 0.4,
+    muted: true,
     status: "pending",
   });
   assert.ok(!("deviceUID" in next.rules[0]), "left out, as the helper does");
@@ -83,11 +86,19 @@ test("findRule matches case-insensitively", () => {
   assert.equal(findRule(state, "com.apple.Music"), undefined);
 });
 
-test("withVolume changes only the volume, and is a no-op without a rule", () => {
-  const next = withVolume(state, "COM.APPLE.SAFARI", 0.75);
+test("withChanges changes only what it's given, and is a no-op without a rule", () => {
+  const next = withChanges(state, "COM.APPLE.SAFARI", { volume: 0.75 });
   assert.deepEqual(next.rules[0], { ...state.rules[0], volume: 0.75 });
   assert.equal(state.rules[0].volume, 0.4, "the input state is not modified");
-  assert.equal(withVolume(state, "com.apple.Music", 0.5), state);
+  assert.deepEqual(withChanges(state, "com.apple.Safari", { muted: false }).rules[0], { ...state.rules[0], muted: false });
+  assert.equal(withChanges(state, "com.apple.Music", { volume: 0.5 }), state);
+});
+
+test("withRule gives a new rule full volume, unmuted", () => {
+  const next = withRule(state, "com.apple.Music", "Music", "system-default");
+  const music = next.rules.find((r) => r.bundleId === "com.apple.Music");
+  assert.equal(music?.volume, 1);
+  assert.equal(music?.muted, false);
 });
 
 test("stepVolume moves to the next multiple of 10%, within 0…100%", () => {

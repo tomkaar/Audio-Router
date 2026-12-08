@@ -94,6 +94,7 @@ Everything a client shows, in one response.
       "followsSystemDefault": false,
       "deviceName": "EarPods",
       "volume": 1,
+      "muted": false,
       "status": "active"
     },
     {
@@ -102,6 +103,7 @@ Everything a client shows, in one response.
       "followsSystemDefault": true,
       "deviceName": "MacBook Pro Speakers",
       "volume": 0.4,
+      "muted": true,
       "status": "waiting-for-app"
     }
   ]
@@ -123,7 +125,8 @@ Everything a client shows, in one response.
 | `rules[].deviceUID` | optional: the rule's fixed device. Absent when `followsSystemDefault` is true |
 | `rules[].followsSystemDefault` | `true`: the rule routes to whatever the default output is, following every change (see [Following the default](#following-the-default)) |
 | `rules[].deviceName` | optional: the device the rule routes to **right now** (for a default-following rule, the current default). Absent while it isn't connected |
-| `rules[].volume` | 0…1, see [Volume](#volume). Always present; `1` for rules saved before volume existed |
+| `rules[].volume` | 0…1, see [Volume](#volume). Always present; `1` for rules saved before volume existed. Kept while muted |
+| `rules[].muted` | `true`: silenced. Independent of `volume`, so unmuting brings the same level back |
 | `rules[].status` | see [Rule status](#rule-status) |
 | `rules[].error` | optional: only with `status: "error"`, the reason |
 
@@ -146,16 +149,17 @@ Request body:
 | | A new rule needs one of the two. For an existing rule, leaving both out keeps its output |
 | `appName` | optional display name, remembered for when the app isn't running. Defaults to the existing rule's name, then the running app's name |
 | `volume` | optional, 0…1. Defaults to the existing rule's volume, then `1` |
+| `muted` | optional. Defaults to the existing rule's, then `false`. Independent of `volume`: setting one never changes the other (a client may couple them, as Raycast does when you change the volume of a muted app) |
 
 Response `200`: the rule, in the same shape as `rules[]` in `/v1/state`, with its status **after** the change
 has been applied (the helper reconciles before answering):
 
 ```json
-{ "appName": "Music", "bundleId": "com.apple.Music", "deviceName": "EarPods", "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1", "followsSystemDefault": false, "status": "active", "volume": 0.4 }
+{ "appName": "Music", "bundleId": "com.apple.Music", "deviceName": "EarPods", "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1", "followsSystemDefault": false, "muted": false, "status": "active", "volume": 0.4 }
 ```
 
 - A change of output moves the app's audio within a few milliseconds (the route is rebuilt).
-- A volume change never rebuilds the route: the audio fades to the new level within one buffer (~10 ms), without a
+- A volume or mute change never rebuilds the route: the audio fades to the new level within one buffer (~10 ms), without a
   gap or click. `{"volume": 0.4}` alone does exactly that, and works while the rule's device is unplugged too (no
   device check, since no device was given).
 - Learned helper bundle IDs of an existing rule are always kept.
@@ -208,6 +212,8 @@ The scale is perceptual: the helper applies gain = volume², so `0.5` sounds abo
 barely quieter. It only ever attenuates (no boost above the app's own level), and it's independent of the device's
 own volume in System Settings, which still applies on top.
 
+`muted: true` silences the rule's app the same way (level 0, the same fade) without forgetting `volume`.
+
 While a rule isn't active (device missing, no permission), its app plays on the system default **at full volume**:
 volume is part of the route, not of the app.
 
@@ -236,11 +242,18 @@ export interface Rule {
   followsSystemDefault: boolean;
   deviceName?: string;
   volume: number;
+  muted: boolean;
   status: RuleStatus;
   error?: string;
 }
 export interface State { version: string; permission: Permission; devices: Device[]; apps: App[]; rules: Rule[] }
-export interface PutRuleBody { deviceUID?: string; followsSystemDefault?: boolean; appName?: string; volume?: number }
+export interface PutRuleBody {
+  deviceUID?: string;
+  followsSystemDefault?: boolean;
+  appName?: string;
+  volume?: number;
+  muted?: boolean;
+}
 export interface ApiError { error: { code: string; message: string } }
 ```
 
@@ -256,6 +269,8 @@ curl -s --unix-socket "$S" -X PUT -H 'Content-Type: application/json' \
   http://localhost/v1/rules/com.apple.Music                                # Music → EarPods
 curl -s --unix-socket "$S" -X PUT -H 'Content-Type: application/json' \
   -d '{"volume":0.3}' http://localhost/v1/rules/com.apple.Music             # quieter, same device
+curl -s --unix-socket "$S" -X PUT -H 'Content-Type: application/json' \
+  -d '{"muted":true}' http://localhost/v1/rules/com.apple.Music             # silent; {"muted":false} brings back 30%
 curl -s --unix-socket "$S" -X PUT -H 'Content-Type: application/json' \
   -d '{"followsSystemDefault":true}' http://localhost/v1/rules/com.apple.Music   # follow the default, keep 30%
 curl -si --unix-socket "$S" -X DELETE http://localhost/v1/rules/com.apple.Music   # back to default (204)

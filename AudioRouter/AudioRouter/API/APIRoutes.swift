@@ -5,7 +5,7 @@ import Foundation
 ///
 ///   GET    /v1/state               everything Raycast shows
 ///   PUT    /v1/rules/{bundleId}    route an app or change its rule:
-///                                  body {"deviceUID"? | "followsSystemDefault"?, "appName"?, "volume"?}
+///                                  body {"deviceUID"? | "followsSystemDefault"?, "appName"?, "volume"?, "muted"?}
 ///   DELETE /v1/rules/{bundleId}    stop routing it (the app follows the system default again)
 extension AppModel {
     func handleAPI(_ request: HTTPRequest) -> HTTPResponse {
@@ -61,6 +61,7 @@ extension AppModel {
             followsSystemDefault: rule.output == .systemDefault,
             deviceName: currentUID.flatMap { devices.device(withUID: $0)?.name },
             volume: rule.volume,
+            muted: rule.muted,
             status: status?.code ?? "pending",   // "pending": saved, not reconciled yet (only before start)
             error: errorMessage
         )
@@ -115,7 +116,8 @@ extension AppModel {
             output: output,
             appName: put.appName ?? existing?.appName ?? processes.app(withBundleID: key)?.name,
             helperBundleIDs: existing?.helperBundleIDs ?? [],
-            volume: put.volume ?? existing?.volume ?? 1
+            volume: put.volume ?? existing?.volume ?? 1,
+            muted: put.muted ?? existing?.muted ?? false
         )
         do {
             try store.upsert(rule)

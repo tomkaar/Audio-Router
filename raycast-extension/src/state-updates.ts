@@ -23,17 +23,18 @@ export function withRule(state: State, bundleId: string, appName: string, output
     followsSystemDefault: output === "system-default",
     deviceName: device?.name,
     volume: existing?.volume ?? 1,
+    muted: existing?.muted ?? false,
     status: "pending",
   };
   if (rule.deviceUID === undefined) delete rule.deviceUID; // like the helper: absent, not undefined
   return { ...state, rules: sortRules([...state.rules.filter((r) => r !== existing), rule]) };
 }
 
-/** The state with the rule's volume changed. Status untouched: a volume change never interrupts a route. */
-export function withVolume(state: State, bundleId: string, volume: number): State {
+/** The state with the rule's volume and/or mute changed. Status untouched: neither ever interrupts a route. */
+export function withChanges(state: State, bundleId: string, changes: { volume?: number; muted?: boolean }): State {
   const existing = findRule(state, bundleId);
   if (!existing) return state;
-  return { ...state, rules: state.rules.map((r) => (r === existing ? { ...r, volume } : r)) };
+  return { ...state, rules: state.rules.map((r) => (r === existing ? { ...r, ...changes } : r)) };
 }
 
 /** The state without a rule for `bundleId` (the app follows the system default again). */

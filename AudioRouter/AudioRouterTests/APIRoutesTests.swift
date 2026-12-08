@@ -72,7 +72,7 @@ struct APIRoutesTests {
         #expect(Set(device.keys) == ["uid", "name", "transport", "isDefault"])
         let rule = try #require((json["rules"] as? [[String: Any]])?.first)
         #expect(Set(rule.keys) == ["bundleId", "appName", "deviceUID", "followsSystemDefault", "deviceName", "volume",
-                                   "status"])  // no "error" unless failed
+                                   "muted", "status"])  // no "error" unless failed
     }
 
     // MARK: PUT
@@ -82,7 +82,7 @@ struct APIRoutesTests {
         #expect(response.status == .ok)
         let rule = try decode(API.Rule.self, response)
         #expect(rule == API.Rule(bundleId: "com.example.app", appName: "Example", deviceUID: speakers.uid,
-                                 followsSystemDefault: false, deviceName: speakers.name, volume: 1,
+                                 followsSystemDefault: false, deviceName: speakers.name, volume: 1, muted: false,
                                  status: "waiting-for-app", error: nil))
         #expect(backend.running.map(\.target) == [.bundleIDs(["com.example.app"])])
         #expect(model.store.rules["com.example.app"]?.appName == "Example")
@@ -132,6 +132,26 @@ struct APIRoutesTests {
         #expect(rule.deviceName == nil)
     }
 
+    /// Mute and volume are independent: each PUT changes only what it names, and the route never restarts.
+    @Test func muteKeepsTheVolumeAndTheyChangeIndependently() throws {
+        _ = try call("PUT", "/v1/rules/com.example.app", body: #"{"deviceUID":"\#(speakers.uid)","volume":0.4}"#)
+
+        let muted = try decode(API.Rule.self, try call("PUT", "/v1/rules/com.example.app", body: #"{"muted":true}"#))
+        #expect(muted.muted)
+        #expect(muted.volume == 0.4)
+
+        let louder = try decode(API.Rule.self, try call("PUT", "/v1/rules/com.example.app", body: #"{"volume":0.6}"#))
+        #expect(louder.muted)                           // still muted: the API doesn't couple them
+        #expect(louder.volume == 0.6)
+
+        let unmuted = try decode(API.Rule.self, try call("PUT", "/v1/rules/com.example.app", body: #"{"muted":false}"#))
+        #expect(!unmuted.muted)
+
+        #expect(backend.started.count == 1)
+        #expect(backend.started.first?.volumeHistory == [0.4, 0, 0.6])   // silent while muted, then the new level
+        #expect(model.store.rules["com.example.app"]?.muted == false)
+    }
+
     /// `speakers` is the default output in these tests, so a default-following rule routes there.
     @Test func putCanFollowTheSystemDefault() throws {
         let response = try call("PUT", "/v1/rules/com.example.app", body: #"{"followsSystemDefault":true,"volume":0.4}"#)
@@ -173,6 +193,8 @@ struct APIRoutesTests {
         let both = #"{"deviceUID":"\#(speakers.uid)","followsSystemDefault":true}"#
         #expect(errorCode(try call("PUT", "/v1/rules/com.example.app", body: both)) == "invalid_body")
         #expect(errorCode(try call("PUT", "/v1/rules/com.example.app", body: #"{"followsSystemDefault":false}"#)) == "invalid_body")
+        #expect(errorCode(try call("PUT", "/v1/rules/com.example.app", body: #"{"muted":true}"#)) == "invalid_body")
+        #expect(errorCode(try call("PUT", "/v1/rules/com.example.app", body: #"{"deviceUID":"\#(speakers.uid)","muted":"yes"}"#)) == "invalid_body")
         // A new rule needs an output; volume alone isn't enough.
         #expect(errorCode(try call("PUT", "/v1/rules/com.example.app", body: #"{"volume":0.5}"#)) == "invalid_body")
         // Volume: out of range is refused, not clamped; a wrong type is a bad body.

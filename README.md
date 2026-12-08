@@ -83,7 +83,8 @@ Actions on every app:
 
 - **↵ Route to ▸** *System Default (Follows Changes)* or a device. A device pins the app there; the default follows
   whatever you select in System Settings ▸ Sound.
-- **Volume ▸** 100/75/50/25/10/0 %, **⌘⇧↑ Louder** and **⌘⇧↓ Quieter** (10 % steps). Changing the volume of an app
+- **Volume ▸** 100/75/50/25/10/0 %, **⌘⇧↑ Louder** and **⌘⇧↓ Quieter** (10 % steps), **⌘⇧M Mute/Unmute**.
+  Unmuting brings back the volume it had; changing the volume of a muted app unmutes it. Doing either to an app
   without a rule gives it a rule that follows the system default, so it keeps playing where it was.
 - **⌃X Remove Rule**: the app plays normally again (default output, full volume).
 - **⌘⇧C Copy Bundle ID**, **⌘R Refresh**. If AudioRouter isn't running, ↵ starts it.
@@ -103,12 +104,13 @@ AudioRouter afterwards; it reads the file at startup):
   "version" : 1,
   "rules" : [
     { "bundleID" : "com.apple.Music", "appName" : "Music", "deviceUID" : "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1", "volume" : 0.5 },
-    { "bundleID" : "com.apple.Safari", "appName" : "Safari", "followsSystemDefault" : true, "volume" : 0.4 }
+    { "bundleID" : "com.apple.Safari", "appName" : "Safari", "followsSystemDefault" : true, "volume" : 0.4, "muted" : true }
   ]
 }
 ```
 
-Each rule has either a `deviceUID` or `"followsSystemDefault": true`. `volume` is 0…1 and optional (default 1).
+Each rule has either a `deviceUID` or `"followsSystemDefault": true`. `volume` is 0…1 and optional (default 1);
+`muted` is optional (default false).
 Device UIDs are in AudioRouter's menu (Output Devices ▸ device ▸ Copy UID) or in `GET /v1/state`.
 `helperBundleIDs` is filled in automatically. A file that can't be read is moved to `rules.corrupt.json` and
 AudioRouter starts with no rules.
