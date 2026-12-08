@@ -16,6 +16,7 @@ import {
   putRule,
   putSystemVolume,
   type State,
+  subscribeToState,
 } from "../src/api.ts";
 
 interface Received {
@@ -137,4 +138,75 @@ test("a helper that never answers times out", async () => {
   await new Promise<void>((resolve) => server!.listen(socketPath, resolve));
   await assert.rejects(getState({ socketPath, timeoutMs: 100 }), /didn't answer in time/);
   server.closeAllConnections();
+});
+
+// MARK: - subscribeToState
+
+/** Polls until `condition` holds (or fails the test after `ms`). */
+async function waitFor(condition: () => boolean, ms = 2000): Promise<void> {
+  const deadline = Date.now() + ms;
+  while (!condition()) {
+    if (Date.now() > deadline) throw new Error("timed out waiting");
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
+/** A fake helper whose /v1/events sends one state per connection (version = connection number), then waits. */
+async function streamingHelper(at?: string): Promise<{ open: http.ServerResponse[] }> {
+  socketPath = at ?? path.join(os.tmpdir(), `ar-sse-${process.pid}-${Math.random().toString(36).slice(2, 8)}.sock`);
+  let count = 0;
+  const open: http.ServerResponse[] = [];
+  server = http.createServer((req, res) => {
+    assert.equal(req.url, "/v1/events");
+    count += 1;
+    res.writeHead(200, { "Content-Type": "text/event-stream", Connection: "close" });
+    res.write(`event: state\ndata: ${JSON.stringify({ ...state, version: String(count) })}\n\n`);
+    res.write(": keep-alive\n\n");
+    open.push(res);
+  });
+  await new Promise<void>((resolve) => server!.listen(socketPath, resolve));
+  return { open };
+}
+
+test("subscribeToState delivers each state, and reconnects when the stream ends", async () => {
+  const helper = await streamingHelper();
+  const versions: string[] = [];
+  const subscription = subscribeToState((s) => versions.push(s.version), { socketPath, retryMs: 20 });
+  try {
+    await waitFor(() => versions.length === 1);
+    helper.open[0].end(); // the helper closes the stream (e.g. it quit and came back)
+    await waitFor(() => versions.length === 2);
+    assert.deepEqual(versions, ["1", "2"]); // the keep-alive comment produced nothing
+  } finally {
+    subscription.close();
+    server!.closeAllConnections();
+  }
+});
+
+test("subscribeToState waits for a helper that isn't running yet", async () => {
+  const late = path.join(os.tmpdir(), `ar-sse-late-${process.pid}.sock`);
+  fs.rmSync(late, { force: true });
+  const versions: string[] = [];
+  const subscription = subscribeToState((s) => versions.push(s.version), { socketPath: late, retryMs: 20, maxRetryMs: 40 });
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 80)); // a few attempts fail with ENOENT
+    assert.equal(versions.length, 0);
+    await streamingHelper(late); // AudioRouter starts
+    await waitFor(() => versions.length === 1);
+  } finally {
+    subscription.close();
+    server?.closeAllConnections();
+  }
+});
+
+test("close() hangs up and stops reconnecting", async () => {
+  const helper = await streamingHelper();
+  let received = 0;
+  const subscription = subscribeToState(() => (received += 1), { socketPath, retryMs: 10 });
+  await waitFor(() => received === 1);
+  const closed = new Promise<void>((resolve) => helper.open[0].on("close", () => resolve()));
+  subscription.close();
+  await closed; // the helper sees the client go
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.equal(helper.open.length, 1); // no reconnect after close
 });

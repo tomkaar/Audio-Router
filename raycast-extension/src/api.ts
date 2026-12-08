@@ -177,6 +177,144 @@ export async function startHelper(options: ClientOptions & { waitMs?: number } =
   }
 }
 
+// MARK: - Live state (Server-Sent Events)
+
+export interface StateSubscription {
+  /** Stops listening and hangs up. */
+  close(): void;
+}
+
+export interface SubscribeOptions extends ClientOptions {
+  /** Delay before the first reconnect; doubles up to `maxRetryMs`, back to this after a good connection. */
+  retryMs?: number;
+  maxRetryMs?: number;
+  /** No bytes for this long (the helper sends a keep-alive every 15 s) → the connection is dead: reconnect. */
+  idleTimeoutMs?: number;
+}
+
+/**
+ * Listens to `GET /v1/events` and calls `onState` with every state the helper sends: at once on connect, then after
+ * each change. Reconnects by itself when the connection drops or the helper isn't running (yet), backing off up to
+ * a few seconds, so starting AudioRouter while the list is open brings it to life.
+ */
+export function subscribeToState(onState: (state: State) => void, options: SubscribeOptions = {}): StateSubscription {
+  const firstRetry = options.retryMs ?? 500;
+  const maxRetry = options.maxRetryMs ?? 5000;
+  let retry = firstRetry;
+  let closed = false;
+  let current: http.ClientRequest | undefined;
+  let timer: NodeJS.Timeout | undefined;
+
+  const reconnectLater = () => {
+    if (closed || timer) return;
+    timer = setTimeout(() => {
+      timer = undefined;
+      connect();
+    }, retry);
+    retry = Math.min(retry * 2, maxRetry);
+  };
+
+  const connect = () => {
+    if (closed) return;
+    const parser = new SSEParser();
+    const req = http.request(
+      {
+        socketPath: options.socketPath ?? DEFAULT_SOCKET_PATH,
+        path: "/v1/events",
+        method: "GET",
+        headers: { Accept: "text/event-stream" },
+      },
+      (res) => {
+        if (res.statusCode !== 200) {
+          res.resume();
+          res.on("end", reconnectLater);
+          return;
+        }
+        res.setEncoding("utf8");
+        res.on("data", (chunk: string) => {
+          for (const event of parser.push(chunk)) {
+            if (event.event !== "state") continue; // future event types: ignore, as docs/api.md asks
+            try {
+              onState(JSON.parse(event.data) as State);
+              retry = firstRetry; // a good connection: next drop retries quickly again
+            } catch {
+              // a malformed event: skip it, the next one is a complete state anyway
+            }
+          }
+        });
+        res.on("end", reconnectLater); // the helper quit (or closed the stream)
+        res.on("error", reconnectLater);
+      },
+    );
+    // Socket idle (no event, no keep-alive) → treat as dead. Not a request timeout: a stream is meant to stay open.
+    req.setTimeout(options.idleTimeoutMs ?? 45_000, () => req.destroy(new Error("event stream idle")));
+    req.on("error", reconnectLater); // ENOENT/ECONNREFUSED while the helper isn't running, or the idle timeout
+    req.end();
+    current = req;
+  };
+
+  connect();
+  return {
+    close() {
+      closed = true;
+      if (timer) clearTimeout(timer);
+      current?.destroy();
+    },
+  };
+}
+
+export interface ServerSentEvent {
+  /** "message" when the event has no `event:` line, as the spec says. */
+  event: string;
+  data: string;
+}
+
+/**
+ * Parses Server-Sent Events from text arriving in any chunks. The format
+ * (https://html.spec.whatwg.org/multipage/server-sent-events.html): a blank line ends an event; "field: value" lines,
+ * of which only `event` and `data` matter here; several data lines join with "\n"; lines starting with ':' are
+ * comments (AudioRouter's keep-alives). Lines may end with \n or \r\n.
+ */
+export class SSEParser {
+  private buffer = "";
+
+  /** Feeds a chunk; returns the events it completed. A partial event waits for the next chunk. */
+  push(chunk: string): ServerSentEvent[] {
+    this.buffer += chunk;
+    const events: ServerSentEvent[] = [];
+    let end: number;
+    // An event ends at a blank line: two line breaks in a row.
+    while ((end = this.findEventEnd()) >= 0) {
+      const block = this.buffer.slice(0, end);
+      this.buffer = this.buffer.slice(end).replace(/^(\r?\n){2}/, "");
+      const event = parseBlock(block);
+      if (event) events.push(event);
+    }
+    return events;
+  }
+
+  private findEventEnd(): number {
+    const match = /\r?\n\r?\n/.exec(this.buffer);
+    return match ? match.index : -1;
+  }
+}
+
+/** One event's lines → the event, or undefined if it had no data (a comment-only block, like a keep-alive). */
+function parseBlock(block: string): ServerSentEvent | undefined {
+  let event = "message";
+  const data: string[] = [];
+  for (const line of block.split(/\r?\n/)) {
+    if (line === "" || line.startsWith(":")) continue;
+    const colon = line.indexOf(":");
+    const field = colon < 0 ? line : line.slice(0, colon);
+    let value = colon < 0 ? "" : line.slice(colon + 1);
+    if (value.startsWith(" ")) value = value.slice(1);
+    if (field === "event") event = value;
+    else if (field === "data") data.push(value);
+  }
+  return data.length > 0 ? { event, data: data.join("\n") } : undefined;
+}
+
 /**
  * One HTTP request over the Unix socket. Resolves with the parsed JSON body (undefined for 204), rejects with
  * `HelperNotRunningError`, `ApiError`, or a plain `Error` for anything unexpected.

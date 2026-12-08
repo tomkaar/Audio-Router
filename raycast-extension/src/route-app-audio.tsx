@@ -13,7 +13,7 @@ import {
   Toast,
 } from "@raycast/api";
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
   deleteRule,
@@ -25,6 +25,7 @@ import {
   Rule,
   RuleStatus,
   startHelper,
+  subscribeToState,
 } from "./api";
 import {
   findRule,
@@ -79,6 +80,10 @@ interface Target {
  * The helper is the source of truth: this command keeps no state of its own. `useCachedPromise` shows the last known
  * state the moment the command opens (Raycast caches it between runs), then refreshes in the background. Changes go
  * through `mutate`: the list updates optimistically at once, the request runs, then the state is fetched again.
+ *
+ * While the list is open it also listens to the helper's event stream (`GET /v1/events`): every state the helper
+ * sends replaces the data, so changes made elsewhere (volume keys, a device plugged in, Music starting to play) show
+ * up by themselves. Closing the list closes the stream.
  */
 export default function Command() {
   const [searchText, setSearchText] = useState("");
@@ -97,6 +102,29 @@ export default function Command() {
     },
   });
   const { data: installed, isLoading: appsLoading } = useCachedPromise(installedApplications);
+
+  // Live updates. The effect runs once (subscribe on open, close on unmount), so it reads the latest mutate/error
+  // through a ref instead of capturing the first render's.
+  const latest = useRef({ mutate, revalidate, error });
+  latest.current = { mutate, revalidate, error };
+  useEffect(() => {
+    const subscription = subscribeToState((next) => {
+      const { mutate, revalidate, error } = latest.current;
+      if (error) {
+        // An error view is showing (e.g. "AudioRouter isn't running") and the helper is back. mutate only replaces
+        // data, so fetch properly once: that clears the error.
+        revalidate();
+        return;
+      }
+      // Replace the data with the helper's state. Not followed by a fetch (we have the state), no rollback.
+      mutate(Promise.resolve(next), {
+        optimisticUpdate: () => next,
+        shouldRevalidateAfter: false,
+        rollbackOnError: false,
+      }).catch(() => {});
+    });
+    return () => subscription.close();
+  }, []);
 
   // Icons come from the installed apps, looked up by bundle ID (case-insensitive, like macOS).
   const appsByBundleId = useMemo(

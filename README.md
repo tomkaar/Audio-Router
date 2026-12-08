@@ -90,6 +90,9 @@ Actions on every app:
 - **⌃X Remove Rule**: the app plays normally again (default output, full volume).
 - **⌘⇧C Copy Bundle ID**, **⌘R Refresh**. If AudioRouter isn't running, ↵ starts it.
 
+The list updates by itself while it's open (it listens to AudioRouter's event stream, `GET /v1/events`): volume
+keys, devices plugged in, apps starting to play and changes from elsewhere show up without ⌘R.
+
 Volume only ever turns an app down (100 % = as the app plays it) and comes on top of the device's own volume.
 
 AudioRouter's menu shows the same rules with their taps, the output devices (with UIDs), what's playing, the API
