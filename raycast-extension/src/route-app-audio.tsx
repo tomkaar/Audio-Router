@@ -43,7 +43,7 @@ interface Target {
  *   Applications   every installed app, only while searching (otherwise it would be hundreds of rows)
  *
  * Every row has the same actions: Route to ▸ <device>, Copy Bundle ID, Refresh. Rows with a rule also get
- * Volume ▸ <preset>, Louder (⌘↑), Quieter (⌘↓) and Follow System Default.
+ * Volume ▸ <preset>, Louder (⌘⇧↑), Quieter (⌘⇧↓) and Follow System Default.
  *
  * Two states replace or extend the list:
  *   - helper not running → an empty view with "Start AudioRouter" (the cached list is hidden: it would show routes
@@ -171,7 +171,8 @@ export default function Command() {
         <Action
           title="Louder"
           icon={Icon.SpeakerUp}
-          shortcut={{ modifiers: ["cmd"], key: "arrowUp" }}
+          // ⌘↑/⌘↓ never reach an extension: Raycast keeps them for jumping to the top/bottom of the list.
+          shortcut={Keyboard.Shortcut.Common.MoveUp}
           onAction={() => changeVolume(target, stepVolume(rule.volume, "up"))}
         />
       )}
@@ -179,7 +180,7 @@ export default function Command() {
         <Action
           title="Quieter"
           icon={Icon.SpeakerDown}
-          shortcut={{ modifiers: ["cmd"], key: "arrowDown" }}
+          shortcut={Keyboard.Shortcut.Common.MoveDown}
           onAction={() => changeVolume(target, stepVolume(rule.volume, "down"))}
         />
       )}
