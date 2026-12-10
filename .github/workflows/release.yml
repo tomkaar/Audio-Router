@@ -94,6 +94,18 @@ jobs:
 
           # The certificate and its private key, from the secret.
           echo "$P12_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+
+          # Pasting into the secret form easily adds a line break. A password never contains one, so drop them.
+          # Spaces at the ends could be real, so only warn about those.
+          P12_PASSWORD="${P12_PASSWORD//$'\r'/}"
+          P12_PASSWORD="${P12_PASSWORD//$'\n'/}"
+          if [[ "$P12_PASSWORD" == " "* || "$P12_PASSWORD" == *" " ]]; then
+            echo "::warning::SIGNING_CERT_PASSWORD starts or ends with a space. Pasted by accident?"
+          fi
+          # "passphrase not correct" also appears when the file itself is wrong. Compare this with
+          # `shasum -a 256 AudioRouter.p12` on your Mac: same hash → the password secret is off, else the file secret.
+          echo "Decoded .p12: $(wc -c < "$RUNNER_TEMP/cert.p12" | tr -d ' ') bytes, sha256 $(shasum -a 256 < "$RUNNER_TEMP/cert.p12" | cut -d' ' -f1)"
+
           security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" -P "$P12_PASSWORD" -f pkcs12 -T /usr/bin/codesign
           rm "$RUNNER_TEMP/cert.p12"
 
