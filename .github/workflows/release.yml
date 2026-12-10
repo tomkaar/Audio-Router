@@ -1,0 +1,232 @@
+# Builds AudioRouter.app and the Raycast extension, tags the commit and publishes a GitHub release.
+#
+# Run it from the Actions tab: "Release" → "Run workflow" → pick the branch → enter a version like v0.1.0.
+# Tick "dry run" to only build: the zips then stay on the run page as artifacts, and no tag or release is made.
+#
+# Signing: with the two SIGNING_CERT_* secrets set, the app is signed with the same Apple Development certificate
+# as local builds (stable signature, so the audio permission survives updates). Without them it is signed ad hoc.
+
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version tag, e.g. v0.1.0"
+        required: true
+        type: string
+      dry_run:
+        description: "Dry run: build only, no tag and no release"
+        type: boolean
+        default: false
+
+# contents: write lets the built-in GITHUB_TOKEN push the tag and create the release. Nothing else is granted.
+permissions:
+  contents: write
+
+# Two releases started at once would race for the same tag; queue them instead.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  # Checks the version before spending minutes on builds: right format, and not released already.
+  prepare:
+    runs-on: macos-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      number: ${{ steps.version.outputs.number }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Validate version
+        id: version
+        env:
+          TAG: ${{ inputs.version }} # via env, never ${{ }} inside the script: no shell injection from the input
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Version must look like v1.2.3, got '$TAG'"
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            echo "::error::Tag $TAG already exists"
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "number=${TAG#v}" >> "$GITHUB_OUTPUT"   # v0.1.0 → 0.1.0, for the app's version number
+
+  app:
+    needs: prepare
+    runs-on: macos-latest
+    env:
+      VERSION: ${{ needs.prepare.outputs.number }}
+      KEYCHAIN: ${{ runner.temp }}/signing.keychain-db
+    steps:
+      - uses: actions/checkout@v5
+
+      # The app targets macOS 26, so it needs the Xcode 26 SDK. Pinning the major version keeps a future default
+      # Xcode on the image from changing the build under us.
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: "26"
+
+      - name: Import signing certificate
+        id: signing
+        env:
+          P12_BASE64: ${{ secrets.SIGNING_CERT_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.SIGNING_CERT_PASSWORD }}
+        run: |
+          if [ -z "$P12_BASE64" ]; then
+            echo "::warning::No SIGNING_CERT_P12_BASE64 secret: signing ad hoc. Works, but macOS asks for the audio permission again after each update."
+            echo "identity=-" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # A throwaway keychain just for this job, with a random password nobody needs to know.
+          KEYCHAIN_PASSWORD="$(uuidgen)"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"      # stays unlocked for the job's length
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+
+          # The certificate and its private key, from the secret.
+          echo "$P12_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" -P "$P12_PASSWORD" -f pkcs12 -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/cert.p12"
+
+          # The intermediate that issued the certificate (WWDR G3). A .p12 export holds only the leaf, and codesign
+          # needs the whole chain up to Apple's root.
+          curl -fsSL -o "$RUNNER_TEMP/AppleWWDRCAG3.cer" https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer
+          security import "$RUNNER_TEMP/AppleWWDRCAG3.cer" -k "$KEYCHAIN"
+
+          # Let codesign use the private key without a "codesign wants to access key" dialog (no one to click it).
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
+
+          # Put the keychain on the search list so codesign finds the identity.
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          security find-identity -v -p codesigning "$KEYCHAIN"
+
+          echo "identity=Apple Development" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        env:
+          IDENTITY: ${{ steps.signing.outputs.identity }}
+        run: |
+          xcodebuild -version
+          # Command-line build settings beat the project's, so the version comes from the tag without editing
+          # project.pbxproj. The build number is the run number: it only ever goes up.
+          xcodebuild -project AudioRouter/AudioRouter.xcodeproj -scheme AudioRouter -configuration Release \
+            -destination 'generic/platform=macOS' -derivedDataPath build \
+            MARKETING_VERSION="$VERSION" \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            CODE_SIGN_IDENTITY="$IDENTITY" \
+            build
+
+      - name: Verify signature
+        run: |
+          APP=build/Build/Products/Release/AudioRouter.app
+          codesign --verify --strict --verbose=2 "$APP"
+          codesign -dvv "$APP" 2>&1 | grep -E '^(Identifier|Authority|TeamIdentifier|Signature)'
+          lipo -archs "$APP/Contents/MacOS/AudioRouter"
+
+      - name: Package
+        run: |
+          mkdir -p out
+          # ditto, not zip: it keeps the bundle's symlinks and code signature intact.
+          ditto -c -k --keepParent build/Build/Products/Release/AudioRouter.app "out/AudioRouter-$VERSION.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app
+          path: out/*.zip
+          if-no-files-found: error
+
+      - name: Delete keychain
+        if: always()
+        run: security delete-keychain "$KEYCHAIN" 2>/dev/null || true
+
+  extension:
+    needs: prepare
+    runs-on: macos-latest
+    env:
+      VERSION: ${{ needs.prepare.outputs.number }}
+    defaults:
+      run:
+        working-directory: raycast-extension
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "26" # same major as the Mac it is developed on; the tests rely on Node's built-in TypeScript
+          cache: npm
+          cache-dependency-path: raycast-extension/package-lock.json
+
+      - run: npm ci
+      - run: npm test
+
+      # `npm run build` is `ray build`, whose default environment is dev. A release wants dist.
+      - name: Build
+        run: npx ray build -e dist -o "$RUNNER_TEMP/audio-router" -I
+
+      - name: Package
+        run: |
+          OUT="$GITHUB_WORKSPACE/out"
+          mkdir -p "$OUT"
+          # The source as committed (no node_modules): unzip it, then `npm ci && npm run dev` once.
+          # -C to the repo root: run from a subfolder, git archive limits itself to that folder and the zip comes out empty.
+          git -C "$GITHUB_WORKSPACE" archive --format=zip --prefix=audio-router-extension/ \
+            -o "$OUT/audio-router-extension-$VERSION-source.zip" HEAD:raycast-extension
+          # The ray build output: compiled JS, package.json and assets.
+          ditto -c -k --keepParent "$RUNNER_TEMP/audio-router" "$OUT/audio-router-extension-$VERSION-dist.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: extension
+          path: out/*.zip
+          if-no-files-found: error
+
+  # Runs only after both builds pass, so a failed build never leaves a tag behind.
+  release:
+    needs: [prepare, app, extension]
+    if: ${{ !inputs.dry_run }}
+    runs-on: macos-latest
+    env:
+      TAG: ${{ needs.prepare.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true # both artifacts' zips land side by side in out/
+
+      - name: Tag and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Annotated tag on exactly the commit that was built, not whatever the branch points at by now.
+          git tag -a "$TAG" -m "AudioRouter $TAG" "$GITHUB_SHA"
+          git push origin "refs/tags/$TAG"
+
+      - name: Create release
+        run: |
+          cd out
+          shasum -a 256 *.zip > SHA256SUMS.txt
+          cat > "$RUNNER_TEMP/notes.md" <<'EOF'
+          ## Install
+
+          **App:** download with `curl` (no quarantine flag, so Gatekeeper doesn't block a development-signed app):
+
+          ```sh
+          pkill -TERM -x AudioRouter; curl -fL -o /tmp/AudioRouter.zip @APP_URL@
+          rm -rf /Applications/AudioRouter.app && ditto -x -k /tmp/AudioRouter.zip /Applications && open /Applications/AudioRouter.app
+          ```
+
+          Downloaded in a browser instead? Run `xattr -dr com.apple.quarantine /Applications/AudioRouter.app` once.
+
+          **Raycast extension:** unzip the source zip, then run `npm ci && npm run dev` inside it once.
+          EOF
+          # Quoted heredoc (no $ or ` expansion in the Markdown), so the real URL goes in afterwards.
+          sed -i '' "s|@APP_URL@|https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/AudioRouter-${TAG#v}.zip|" "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" ./* --verify-tag --title "AudioRouter $TAG" --notes-file "$RUNNER_TEMP/notes.md" --generate-notes
