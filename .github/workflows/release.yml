@@ -109,10 +109,18 @@ jobs:
           security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" -P "$P12_PASSWORD" -f pkcs12 -T /usr/bin/codesign
           rm "$RUNNER_TEMP/cert.p12"
 
-          # The intermediate that issued the certificate (WWDR G3). A .p12 export holds only the leaf, and codesign
-          # needs the whole chain up to Apple's root.
+          # The intermediate that issued the certificate (WWDR G3): codesign needs the whole chain up to Apple's root.
+          # Keychain Access may already have put it in the .p12 along with the leaf; then this import reports
+          # "already exists", which is fine. Any other error still fails the step.
           curl -fsSL -o "$RUNNER_TEMP/AppleWWDRCAG3.cer" https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer
-          security import "$RUNNER_TEMP/AppleWWDRCAG3.cer" -k "$KEYCHAIN"
+          if ! out=$(security import "$RUNNER_TEMP/AppleWWDRCAG3.cer" -k "$KEYCHAIN" 2>&1); then
+            if [[ "$out" == *"already exists"* ]]; then
+              echo "WWDR G3 intermediate already in the keychain (came with the .p12)"
+            else
+              echo "$out"
+              exit 1
+            fi
+          fi
 
           # Let codesign use the private key without a "codesign wants to access key" dialog (no one to click it).
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
