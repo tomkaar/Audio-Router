@@ -8,6 +8,8 @@ import Foundation
 ///                                  body {"deviceUID"? | "followsSystemDefault"?, "appName"?, "volume"?, "muted"?}
 ///   DELETE /v1/rules/{bundleId}    stop routing it (the app follows the system default again)
 ///   PUT    /v1/system-volume       the default output's own volume/mute: body {"volume"?, "muted"?}
+///   PUT    /v1/active-device       the device the volume keys control: body {"deviceUID"}
+///   DELETE /v1/active-device       back to normal: the keys control the default output
 ///   GET    /v1/events              Server-Sent Events: `state` (the /v1/state JSON) on connect and on every change
 extension AppModel {
     func handleAPI(_ request: HTTPRequest) -> HTTPResponse {
@@ -24,6 +26,13 @@ extension AppModel {
         case ["v1", "system-volume"]:
             guard request.method == "PUT" else { return .methodNotAllowed(allow: ["PUT"]) }
             return putSystemVolume(body: request.body)
+
+        case ["v1", "active-device"]:
+            switch request.method {
+            case "PUT": return putActiveAudioDevice(body: request.body)
+            case "DELETE": return deleteActiveAudioDevice()
+            default: return .methodNotAllowed(allow: ["PUT", "DELETE"])
+            }
 
         case _ where segments.count == 3 && segments[0] == "v1" && segments[1] == "rules":
             let bundleID = segments[2]
@@ -61,8 +70,19 @@ extension AppModel {
             rules: store.rules.values
                 .map(ruleForAPI)
                 .sorted { ($0.appName ?? $0.bundleId).lowercased() < ($1.appName ?? $1.bundleId).lowercased() },
-            systemVolume: systemVolumeForAPI()
+            systemVolume: systemVolumeForAPI(),
+            activeAudioDevice: activeAudioDeviceForAPI()
         )
+    }
+
+    private func activeAudioDeviceForAPI() -> API.ActiveAudioDevice? {
+        guard let active = store.activeAudioDevice else { return nil }
+        let connected = devices.device(withUID: active.deviceUID)
+        // Only if it's about this device: right after a change, the volume control may still follow the previous one.
+        let level = activeDeviceVolume.current.flatMap { $0.deviceUID == active.deviceUID ? $0 : nil }
+        return API.ActiveAudioDevice(deviceUID: active.deviceUID, deviceName: connected?.name ?? active.deviceName,
+                                     isConnected: connected != nil, volume: level?.volume, muted: level?.muted,
+                                     volumeKeys: volumeKeys.rawValue)
     }
 
     private func systemVolumeForAPI() -> API.SystemVolume? {
@@ -83,21 +103,60 @@ extension AppModel {
         if let volume = put.volume, !(0...1).contains(volume) {
             return .error(.badRequest, code: "invalid_volume", message: "volume must be between 0 and 1, got \(volume)")
         }
-        do throws(SystemVolumeError) {
+        do throws(DeviceVolumeError) {
             if let volume = put.volume { try systemVolume.setVolume(volume) }
             if let muted = put.muted { try systemVolume.setMuted(muted) }
         } catch {
             let (status, code): (HTTPStatus, String) = switch error {
-            case .noDefaultOutput: (.badRequest, "no_default_output")
+            case .noDevice: (.badRequest, "no_default_output")
             case .unsupported: (.badRequest, "volume_unsupported")
             case .failed: (.internalServerError, "coreaudio_error")
             }
             return .error(status, code: code, message: error.description)
         }
         guard let current = systemVolumeForAPI() else {
-            return .error(.badRequest, code: "no_default_output", message: SystemVolumeError.noDefaultOutput.description)
+            return .error(.badRequest, code: "no_default_output", message: "There's no default output device")
         }
         return Self.respond(json: current)
+    }
+
+    // MARK: - PUT / DELETE /v1/active-device
+
+    /// Only a connected device can be picked, like a rule's device: a typo'd UID would otherwise sit there doing
+    /// nothing. Once set, it stays set through unplugging (the keys just go back to macOS until it returns).
+    private func putActiveAudioDevice(body: Data) -> HTTPResponse {
+        guard let put = try? JSONDecoder().decode(API.PutActiveAudioDevice.self, from: body), !put.deviceUID.isEmpty else {
+            return .error(.badRequest, code: "invalid_body", message: #"Expected a JSON body like {"deviceUID": "…"}"#)
+        }
+        guard let device = devices.device(withUID: put.deviceUID) else {
+            return .error(.badRequest, code: "device_not_found",
+                          message: "No connected output device with UID \(put.deviceUID)")
+        }
+        do {
+            try store.setActiveAudioDevice(ActiveAudioDevice(deviceUID: device.uid, deviceName: device.name))
+        } catch {
+            return .error(.internalServerError, code: "save_failed", message: "Couldn't save rules.json: \(error.localizedDescription)")
+        }
+        applyActiveAudioDeviceNow()  // so the response has this device's volume
+        // The moment the user asked for the keys: if they can't be taken yet, show the system dialog now.
+        accessibility.requestIfNeeded()
+        applyVolumeKeysNow()
+        guard let active = activeAudioDeviceForAPI() else {
+            return .error(.internalServerError, code: "save_failed", message: "The active audio device didn't stick")
+        }
+        return Self.respond(json: active)
+    }
+
+    /// 204 whether or not one was set, like deleting a rule: Reset never has to check first.
+    private func deleteActiveAudioDevice() -> HTTPResponse {
+        do {
+            try store.setActiveAudioDevice(nil)
+        } catch {
+            return .error(.internalServerError, code: "save_failed", message: "Couldn't save rules.json: \(error.localizedDescription)")
+        }
+        applyActiveAudioDeviceNow()
+        applyVolumeKeysNow()  // the keys are macOS's again before the 204 goes out
+        return HTTPResponse(status: .noContent)
     }
 
     private func ruleForAPI(_ rule: Rule) -> API.Rule {

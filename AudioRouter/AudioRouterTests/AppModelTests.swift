@@ -24,6 +24,8 @@ struct AppModelTests {
             permission: AudioCapturePermission(preflight: { preflight.value }),
             store: RulesStore(fileURL: folder.appending(path: "rules.json")),
             backend: backend,
+            accessibility: FakeAccessibility().permission(),
+            keyTap: FakeVolumeKeyTap(),  // never the real keyboard
             socketURL: nil   // no API socket in these tests (SocketServerTests cover it)
         )
         // A device that's certainly connected, so rules on it are routable.

@@ -35,6 +35,8 @@ struct StatusMenu: View {
 
             Divider()
 
+            volumeKeysSection
+
             rulesSection
 
             Divider()
@@ -72,6 +74,7 @@ struct StatusMenu: View {
         }
         .onAppear {
             permission.refresh()
+            model.accessibility.refresh()
             model.launchAtLogin.refresh()  // the user may have changed it in System Settings
         }
     }
@@ -95,6 +98,29 @@ struct StatusMenu: View {
     }
 
     /// One submenu per rule: "Music → EarPods · active", with the taps behind it.
+    /// Only while an active audio device is set: which one, and whether the keys are ours.
+    @ViewBuilder private var volumeKeysSection: some View {
+        if let active = model.store.activeAudioDevice {
+            Section("Volume Keys") {
+                Text(verbatim: "Control: \(active.deviceName ?? active.deviceUID)\(model.devices.device(withUID: active.deviceUID) == nil ? " (not connected)" : "")")
+                switch model.volumeKeys {
+                case .active:
+                    Text("Taken from macOS")
+                case .needsAccessibility:
+                    Text("⚠ Needs Accessibility: the keys still change the default output")
+                    Button("Grant Accessibility…") { model.accessibility.requestIfNeeded() }
+                    Button("Open Accessibility Settings…") { AccessibilityPermission.openSettings() }
+                case .tapFailed:
+                    Text("⚠ macOS refused the key tap: remove AudioRouter from Accessibility and add it again")
+                    Button("Open Accessibility Settings…") { AccessibilityPermission.openSettings() }
+                case .off:
+                    EmptyView()
+                }
+            }
+            Divider()
+        }
+    }
+
     @ViewBuilder private var rulesSection: some View {
         Section("Rules") {
             if let error = model.store.loadError {

@@ -1,0 +1,159 @@
+import CoreGraphics
+import Foundation
+import Testing
+@testable import AudioRouter
+
+/// `data1` as the keyboard sends it: key type in bits 16–31, state (0x0A down, 0x0B up) in 8–15, repeat in bit 0.
+private func data1(keyType: Int, down: Bool, repeating: Bool = false) -> Int {
+    (keyType << 16) | ((down ? 0x0A : 0x0B) << 8) | (repeating ? 1 : 0)
+}
+
+struct VolumeKeyPressTests {
+    @Test func decodesTheThreeVolumeKeys() {
+        #expect(VolumeKeyPress(data1: data1(keyType: 0, down: true), flags: []) == .init(key: .up, isDown: true))
+        #expect(VolumeKeyPress(data1: data1(keyType: 1, down: false), flags: []) == .init(key: .down, isDown: false))
+        #expect(VolumeKeyPress(data1: data1(keyType: 7, down: true, repeating: true), flags: [])
+                == .init(key: .mute, isDown: true, isRepeat: true))
+    }
+
+    /// Brightness (2), play/pause (16)…: not ours.
+    @Test func otherMediaKeysAreNotVolumeKeys() {
+        #expect(VolumeKeyPress(data1: data1(keyType: 2, down: true), flags: []) == nil)
+        #expect(VolumeKeyPress(data1: data1(keyType: 16, down: true), flags: []) == nil)
+        #expect(VolumeKeyPress(data1: (0 << 16) | (0x0C << 8), flags: []) == nil)  // an unknown state
+    }
+
+    @Test func modifiers() {
+        let up = data1(keyType: 0, down: true)
+        #expect(VolumeKeyPress(data1: up, flags: [.maskAlternate, .maskShift])?.fine == true)
+        #expect(VolumeKeyPress(data1: up, flags: [.maskShift])?.fine == false)   // ⇧ alone: a plain press
+        #expect(VolumeKeyPress(data1: up, flags: [.maskAlternate]) == nil)       // ⌥ alone: macOS opens Sound settings
+        #expect(VolumeKeyPress(data1: up, flags: [.maskCommand]) == nil)
+        #expect(VolumeKeyPress(data1: up, flags: [.maskControl]) == nil)
+        #expect(VolumeKeyPress(data1: up, flags: [.maskSecondaryFn])?.fine == false)  // fn: irrelevant
+    }
+}
+
+/// AppModel's side: when the tap runs, and what a key press does. Fakes for the tap, Accessibility and both volume
+/// controls, so nothing real is touched.
+@MainActor
+struct VolumeKeysModelTests {
+    let accessibility = FakeAccessibility()
+    let keyTap = FakeVolumeKeyTap()
+    let activeVolume = FakeDeviceVolume(target: nil, current: nil)
+    let model: AppModel
+    let earpods = DeviceVolume(deviceUID: "earpods", deviceName: "EarPods", volume: 0.5, muted: false)
+
+    init() {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "VolumeKeysTests-\(UUID().uuidString)")
+        model = AppModel(
+            permission: AudioCapturePermission(preflight: { 0 }),
+            store: RulesStore(fileURL: folder.appending(path: "rules.json")),
+            backend: FakeBackend(),
+            systemVolume: FakeDeviceVolume(),
+            activeDeviceVolume: activeVolume,
+            accessibility: accessibility.permission(),
+            keyTap: keyTap,
+            socketURL: nil
+        )
+        model.start(requestPermission: false, permissionPollInterval: nil)
+    }
+
+    private func setActive(_ uid: String = "earpods") throws {
+        try model.store.setActiveAudioDevice(ActiveAudioDevice(deviceUID: uid, deviceName: "EarPods"))
+    }
+
+    // MARK: When the tap runs
+
+    @Test func theTapRunsOnlyWithAnActiveDeviceAndAccessibility() async throws {
+        #expect(!keyTap.isRunning)
+        #expect(model.volumeKeys == .off)
+
+        try setActive()
+        #expect(await waitUntil { model.volumeKeys == .needsAccessibility })
+        #expect(!keyTap.isRunning)
+
+        accessibility.trusted = true
+        model.accessibility.refresh()  // what the 5 s poll does
+        #expect(await waitUntil { model.volumeKeys == .active })
+        #expect(keyTap.isRunning)
+
+        try model.store.setActiveAudioDevice(nil)
+        #expect(await waitUntil { model.volumeKeys == .off })
+        #expect(!keyTap.isRunning)
+    }
+
+    /// Revoked in System Settings while running: the tap goes at the next poll.
+    @Test func losingAccessibilityStopsTheTap() async throws {
+        accessibility.trusted = true
+        model.accessibility.refresh()
+        try setActive()
+        #expect(await waitUntil { keyTap.isRunning })
+
+        accessibility.trusted = false
+        model.accessibility.refresh()
+        #expect(await waitUntil { !keyTap.isRunning })
+        #expect(model.volumeKeys == .needsAccessibility)
+    }
+
+    @Test func quittingStopsTheTap() async throws {
+        accessibility.trusted = true
+        model.accessibility.refresh()
+        try setActive()
+        #expect(await waitUntil { keyTap.isRunning })
+        model.stop()
+        #expect(!keyTap.isRunning)
+    }
+
+    // MARK: What a press does
+
+    @Test func aPressChangesTheActiveDeviceAndIsTaken() throws {
+        try setActive()
+        activeVolume.current = earpods
+        #expect(model.handleVolumeKey(.init(key: .up, isDown: true)))
+        #expect(activeVolume.current?.volume == 9.0 / 16)
+        #expect(model.handleVolumeKey(.init(key: .up, isDown: true, isRepeat: true)))  // held: keeps going
+        #expect(activeVolume.current?.volume == 10.0 / 16)
+        #expect(model.handleVolumeKey(.init(key: .down, isDown: true, fine: true)))
+        #expect(activeVolume.current?.volume == 39.0 / 64)
+        #expect(model.handleVolumeKey(.init(key: .mute, isDown: true)))
+        #expect(activeVolume.current?.muted == true)
+    }
+
+    /// Key up: taken with its key down (macOS shouldn't see half a press), but changes nothing.
+    @Test func keyUpIsTakenButDoesNothing() throws {
+        try setActive()
+        activeVolume.current = earpods
+        #expect(model.handleVolumeKey(.init(key: .up, isDown: false)))
+        #expect(activeVolume.log.isEmpty)
+    }
+
+    /// Whenever we can't do what the key asks, macOS gets it: the keys never just stop working.
+    @Test func keysWeCantHandleGoToMacOS() throws {
+        let up = VolumeKeyPress(key: .up, isDown: true)
+        activeVolume.current = earpods
+        #expect(!model.handleVolumeKey(up))                       // no active device
+
+        try setActive()
+        activeVolume.current = nil
+        #expect(!model.handleVolumeKey(up))                       // unplugged
+
+        activeVolume.current = DeviceVolume(deviceUID: "other", deviceName: "Other", volume: 0.5, muted: false)
+        #expect(!model.handleVolumeKey(up))                       // still describing another device
+
+        activeVolume.current = DeviceVolume(deviceUID: "earpods", deviceName: "EarPods", volume: nil, muted: false)
+        #expect(!model.handleVolumeKey(up))                       // no volume control (HDMI)…
+        #expect(model.handleVolumeKey(.init(key: .mute, isDown: true)))  // …but it can mute
+        #expect(activeVolume.log == ["mute"])
+    }
+
+    @Test func eventsReachTheModelThroughTheTap() async throws {
+        accessibility.trusted = true
+        model.accessibility.refresh()
+        try setActive()
+        activeVolume.current = earpods
+        #expect(await waitUntil { keyTap.isRunning })
+        #expect(keyTap.send(.init(key: .down, isDown: true)))
+        #expect(activeVolume.current?.volume == 7.0 / 16)
+    }
+}

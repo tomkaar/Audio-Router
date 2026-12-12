@@ -75,6 +75,25 @@ export function withSystemVolume(state: State, changes: { volume?: number; muted
   return state.systemVolume ? { ...state, systemVolume: { ...state.systemVolume, ...changes } } : state;
 }
 
+// MARK: - Active audio device
+
+/**
+ * The state with `device` as the active audio device, or none with undefined. Keeps the current `volumeKeys` status
+ * (it depends on Accessibility, not on the device); a first pick guesses "active" until the helper answers.
+ */
+export function withActiveAudioDevice(state: State, device: Device | undefined): State {
+  if (!device) {
+    const rest = { ...state };
+    delete rest.activeAudioDevice; // like the helper: absent, not undefined
+    return rest;
+  }
+  const volumeKeys = state.activeAudioDevice?.volumeKeys ?? "active";
+  return {
+    ...state,
+    activeAudioDevice: { deviceUID: device.uid, deviceName: device.name, isConnected: true, volumeKeys },
+  };
+}
+
 /** A text "slider" for a list row, which can't show a real one: 0.6 → "▰▰▰▰▰▰▱▱▱▱". Rounds to the nearest segment. */
 export function volumeBar(volume: number, segments = 10): string {
   const filled = Math.min(segments, Math.max(0, Math.round(volume * segments)));

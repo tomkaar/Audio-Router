@@ -10,6 +10,7 @@ import {
   withSystemVolume,
   formatVolume,
   stepVolume,
+  withActiveAudioDevice,
   withoutRule,
   withRule,
 } from "../src/state-updates.ts";
@@ -131,6 +132,25 @@ test("withSystemVolume changes only what it's given, and is a no-op without a de
   const withSystem = { ...state, systemVolume: { deviceUID: "spk", deviceName: "Speakers", volume: 0.5, muted: true } };
   assert.deepEqual(withSystemVolume(withSystem, { volume: 0.3 }).systemVolume, { ...withSystem.systemVolume, volume: 0.3 });
   assert.equal(withSystemVolume(state, { muted: true }), state);
+});
+
+test("withActiveAudioDevice sets a connected device, and undefined removes the field", () => {
+  const set = withActiveAudioDevice(state, earpods);
+  assert.deepEqual(set.activeAudioDevice, {
+    deviceUID: "earpods-uid",
+    deviceName: "EarPods",
+    isConnected: true,
+    volumeKeys: "active",
+  });
+  // Switching devices keeps the status: it's about Accessibility, not the device.
+  const blocked = {
+    ...state,
+    activeAudioDevice: { ...set.activeAudioDevice!, volumeKeys: "needs-accessibility" as const },
+  };
+  assert.equal(withActiveAudioDevice(blocked, speakers).activeAudioDevice?.volumeKeys, "needs-accessibility");
+  const cleared = withActiveAudioDevice(set, undefined);
+  assert.equal("activeAudioDevice" in cleared, false);
+  assert.deepEqual(cleared, state);
 });
 
 test("volumeBar fills the nearest number of segments", () => {

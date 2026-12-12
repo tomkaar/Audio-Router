@@ -95,6 +95,12 @@ keys, devices plugged in, apps starting to play and changes from elsewhere show 
 
 Volume only ever turns an app down (100 % = as the app plays it) and comes on top of the device's own volume.
 
+**Active Audio Device** lists the output devices; ↵ makes one the device the volume keys (F10/F11/F12) control
+instead of the system default output. **Reset Audio Device** (also ⌃X in that list) hands the keys back to macOS.
+The choice is saved in rules.json and survives unplugging: while the device is missing, the keys work as usual.
+Taking the keys needs **Accessibility** (System Settings ▸ Privacy & Security ▸ Accessibility): AudioRouter asks the
+first time you pick a device, and only uses it while one is set. ⌥⇧ + a volume key gives quarter steps, as on macOS.
+
 AudioRouter's menu shows the same rules with their taps, the output devices (with UIDs), what's playing, the API
 status and Launch at Login.
 
@@ -109,14 +115,16 @@ AudioRouter afterwards; it reads the file at startup):
   "rules" : [
     { "bundleID" : "com.apple.Music", "appName" : "Music", "deviceUID" : "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1", "volume" : 0.5 },
     { "bundleID" : "com.apple.Safari", "appName" : "Safari", "followsSystemDefault" : true, "volume" : 0.4, "muted" : true }
-  ]
+  ],
+  "activeAudioDevice" : { "deviceUID" : "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1", "deviceName" : "EarPods" }
 }
 ```
 
 Each rule has either a `deviceUID` or `"followsSystemDefault": true`. `volume` is 0…1 and optional (default 1);
 `muted` is optional (default false).
 Device UIDs are in AudioRouter's menu (Output Devices ▸ device ▸ Copy UID) or in `GET /v1/state`.
-`helperBundleIDs` is filled in automatically. A file that can't be read is moved to `rules.corrupt.json` and
+`helperBundleIDs` is filled in automatically. `activeAudioDevice` is optional: the device the volume keys control
+instead of the default output (set it from Raycast's Active Audio Device command). A file that can't be read is moved to `rules.corrupt.json` and
 AudioRouter starts with no rules.
 
 ### API
@@ -129,6 +137,8 @@ curl -s --unix-socket "$S" http://localhost/v1/state
 curl -s --unix-socket "$S" -X PUT -d '{"deviceUID":"BuiltInSpeakerDevice"}' http://localhost/v1/rules/com.apple.Music
 curl -s --unix-socket "$S" -X PUT -d '{"volume":0.3}' http://localhost/v1/rules/com.apple.Music
 curl -s --unix-socket "$S" -X DELETE http://localhost/v1/rules/com.apple.Music
+curl -s --unix-socket "$S" -X PUT -d '{"deviceUID":"BuiltInSpeakerDevice"}' http://localhost/v1/active-device
+curl -s --unix-socket "$S" -X DELETE http://localhost/v1/active-device
 ```
 
 Full contract: [`docs/api.md`](docs/api.md).

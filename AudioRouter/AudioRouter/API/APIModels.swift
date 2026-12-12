@@ -19,6 +19,31 @@ enum API {
         let rules: [Rule]
         /// The default output's own volume and mute. Absent if there's no default output.
         let systemVolume: SystemVolume?
+        /// The device the volume keys control instead of the default output. Absent when not set (the keys do what
+        /// macOS does).
+        let activeAudioDevice: ActiveAudioDevice?
+    }
+
+    struct ActiveAudioDevice: Codable, Equatable, Sendable {
+        let deviceUID: String
+        /// The connected device's name, or the remembered one while it's unplugged. Absent if neither is known (a
+        /// hand-written rules.json without a name, device unplugged).
+        let deviceName: String?
+        /// False while it's unplugged: the volume keys then go to macOS as usual.
+        let isConnected: Bool
+        /// The device's own volume, 0…1, as the volume keys change it. Absent while unplugged, or if the device has
+        /// no volume control (the up/down keys then go to macOS).
+        let volume: Double?
+        /// Absent while unplugged, or if the device can't mute (the mute key then goes to macOS).
+        let muted: Bool?
+        /// "active" | "needs-accessibility" | "tap-failed": whether AudioRouter has the volume keys. ("off" never
+        /// appears here: that's when there's no active device.)
+        let volumeKeys: String
+    }
+
+    /// Body of `PUT /v1/active-device`.
+    struct PutActiveAudioDevice: Codable, Equatable, Sendable {
+        let deviceUID: String
     }
 
     struct SystemVolume: Codable, Equatable, Sendable {

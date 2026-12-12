@@ -8,7 +8,10 @@ import Testing
 @MainActor
 struct APIRoutesTests {
     let backend = FakeBackend()
-    let systemVolume = FakeSystemVolume()
+    let systemVolume = FakeDeviceVolume()
+    let activeVolume = FakeDeviceVolume(target: nil, current: nil)
+    let accessibility = FakeAccessibility()
+    let keyTap = FakeVolumeKeyTap()
     let model: AppModel
     let speakers: AudioDevice
 
@@ -19,6 +22,9 @@ struct APIRoutesTests {
             store: RulesStore(fileURL: folder.appending(path: "rules.json")),
             backend: backend,
             systemVolume: systemVolume,
+            activeDeviceVolume: activeVolume,
+            accessibility: accessibility.permission(),
+            keyTap: keyTap,
             socketURL: nil
         )
         model.start(requestPermission: false, permissionPollInterval: nil)
@@ -242,6 +248,112 @@ struct APIRoutesTests {
         #expect(errorCode(try call("PUT", "/v1/system-volume", body: #"{"volume":0.5}"#)) == "volume_unsupported")
         systemVolume.current = nil
         #expect(errorCode(try call("PUT", "/v1/system-volume", body: #"{"muted":true}"#)) == "no_default_output")
+    }
+
+    // MARK: Active audio device
+
+    @Test func putActiveDeviceSavesItWithItsNameAndStateShowsIt() throws {
+        #expect(try decode(API.State.self, call("GET", "/v1/state")).activeAudioDevice == nil)
+
+        let response = try call("PUT", "/v1/active-device", body: #"{"deviceUID":"\#(speakers.uid)"}"#)
+        #expect(response.status == .ok)
+        let expected = API.ActiveAudioDevice(deviceUID: speakers.uid, deviceName: speakers.name, isConnected: true,
+                                             volume: nil, muted: nil,  // the fake active volume has no device
+                                             volumeKeys: "needs-accessibility")
+        #expect(try decode(API.ActiveAudioDevice.self, response) == expected)
+        #expect(model.store.activeAudioDevice == ActiveAudioDevice(deviceUID: speakers.uid, deviceName: speakers.name))
+        #expect(try decode(API.State.self, call("GET", "/v1/state")).activeAudioDevice == expected)
+    }
+
+    /// An unplugged active device stays set, named from what rules.json remembers.
+    @Test func anUnpluggedActiveDeviceKeepsItsRememberedName() throws {
+        try model.store.setActiveAudioDevice(ActiveAudioDevice(deviceUID: "Unplugged", deviceName: "EarPods"))
+        let state = try decode(API.State.self, call("GET", "/v1/state"))
+        let active = try #require(state.activeAudioDevice)
+        #expect(active.deviceUID == "Unplugged")
+        #expect(active.deviceName == "EarPods")
+        #expect(!active.isConnected)
+        #expect(active.volume == nil)
+    }
+
+    @Test func deleteActiveDeviceClearsItAndIsIdempotent() throws {
+        _ = try call("PUT", "/v1/active-device", body: #"{"deviceUID":"\#(speakers.uid)"}"#)
+        #expect(try call("DELETE", "/v1/active-device").status == .noContent)
+        #expect(model.store.activeAudioDevice == nil)
+        #expect(try call("DELETE", "/v1/active-device").status == .noContent)  // nothing set: still fine
+    }
+
+    @Test func activeDeviceErrors() throws {
+        #expect(try errorCode(call("PUT", "/v1/active-device", body: "nope")) == "invalid_body")
+        #expect(try errorCode(call("PUT", "/v1/active-device", body: "{}")) == "invalid_body")
+        #expect(try errorCode(call("PUT", "/v1/active-device", body: #"{"deviceUID":""}"#)) == "invalid_body")
+        #expect(try errorCode(call("PUT", "/v1/active-device", body: #"{"deviceUID":"NoSuchDevice"}"#)) == "device_not_found")
+        #expect(try call("GET", "/v1/active-device").status == .methodNotAllowed)
+        #expect(model.store.activeAudioDevice == nil)  // no failed call changed anything
+    }
+
+    @Test func activeDeviceFieldNamesAreTheContract() throws {
+        activeVolume.current = DeviceVolume(deviceUID: speakers.uid, deviceName: speakers.name, volume: 0.25, muted: false)
+        _ = try call("PUT", "/v1/active-device", body: #"{"deviceUID":"\#(speakers.uid)"}"#)
+        let json = try #require(try JSONSerialization.jsonObject(with: call("GET", "/v1/state").body) as? [String: Any])
+        let active = try #require(json["activeAudioDevice"] as? [String: Any])
+        #expect(Set(active.keys) == ["deviceUID", "deviceName", "isConnected", "volume", "muted", "volumeKeys"])
+    }
+
+    /// The PUT points the active volume control at the device before answering, so the answer has its volume.
+    @Test func activeDeviceVolumeFollowsTheSettingAndShowsInState() throws {
+        activeVolume.current = DeviceVolume(deviceUID: speakers.uid, deviceName: speakers.name, volume: 0.25, muted: true)
+        let response = try decode(API.ActiveAudioDevice.self,
+                                  call("PUT", "/v1/active-device", body: #"{"deviceUID":"\#(speakers.uid)"}"#))
+        #expect(activeVolume.target == .device(uid: speakers.uid))
+        #expect(response.volume == 0.25)
+        #expect(response.muted == true)
+
+        _ = try call("DELETE", "/v1/active-device")
+        #expect(activeVolume.target == nil)
+    }
+
+    /// While the volume control still describes another device (just after a change), the state leaves it out
+    /// rather than show that device's level.
+    @Test func activeDeviceVolumeFromAnotherDeviceIsLeftOut() throws {
+        try model.store.setActiveAudioDevice(ActiveAudioDevice(deviceUID: speakers.uid, deviceName: speakers.name))
+        activeVolume.current = DeviceVolume(deviceUID: "SomethingElse", deviceName: "Else", volume: 0.9, muted: false)
+        let active = try #require(try decode(API.State.self, call("GET", "/v1/state")).activeAudioDevice)
+        #expect(active.volume == nil)
+        #expect(active.muted == nil)
+    }
+
+    // MARK: Volume keys
+
+    /// Picking a device is when to ask for Accessibility; the answer says the keys aren't ours yet.
+    @Test func putActiveDeviceAsksForAccessibilityWhenNeeded() throws {
+        let response = try decode(API.ActiveAudioDevice.self,
+                                  call("PUT", "/v1/active-device", body: #"{"deviceUID":"\#(speakers.uid)"}"#))
+        #expect(accessibility.prompts == 1)
+        #expect(response.volumeKeys == "needs-accessibility")
+        #expect(!keyTap.isRunning)
+    }
+
+    @Test func withAccessibilityThePutTakesTheKeysAndDeleteGivesThemBack() throws {
+        accessibility.trusted = true
+        model.accessibility.refresh()
+        let response = try decode(API.ActiveAudioDevice.self,
+                                  call("PUT", "/v1/active-device", body: #"{"deviceUID":"\#(speakers.uid)"}"#))
+        #expect(accessibility.prompts == 0)
+        #expect(response.volumeKeys == "active")
+        #expect(keyTap.isRunning)
+
+        #expect(try call("DELETE", "/v1/active-device").status == .noContent)
+        #expect(!keyTap.isRunning)  // already before the 204
+    }
+
+    @Test func aRefusedTapIsReported() throws {
+        accessibility.trusted = true
+        model.accessibility.refresh()
+        keyTap.refuses = true
+        let response = try decode(API.ActiveAudioDevice.self,
+                                  call("PUT", "/v1/active-device", body: #"{"deviceUID":"\#(speakers.uid)"}"#))
+        #expect(response.volumeKeys == "tap-failed")
     }
 
     // MARK: Events

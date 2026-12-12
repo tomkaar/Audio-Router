@@ -27,4 +27,6 @@ enum Log {
     static let rules = Logger(subsystem: subsystem, category: "rules")
     /// Routes started/stopped, learned helpers, tap errors, orphan cleanup.
     static let routing = Logger(subsystem: subsystem, category: "routing")
+    /// Volume keys: Accessibility, the event tap starting/stopping, each key press taken (at debug level).
+    static let keys = Logger(subsystem: subsystem, category: "keys")
 }

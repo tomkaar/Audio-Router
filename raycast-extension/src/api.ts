@@ -65,6 +65,25 @@ export interface SystemVolume {
   muted?: boolean;
 }
 
+/** The device the volume keys control instead of the default output. */
+export interface ActiveAudioDevice {
+  deviceUID: string;
+  /** The connected device's name, or the remembered one while it's unplugged. */
+  deviceName?: string;
+  /** False while unplugged: the keys then work as usual until it's back. */
+  isConnected: boolean;
+  /** The device's own volume, 0…1. Absent while unplugged or without a volume control. */
+  volume?: number;
+  /** Absent while unplugged or if the device can't mute. */
+  muted?: boolean;
+  /** Whether AudioRouter has the volume keys, or why not. */
+  volumeKeys: VolumeKeysStatus;
+}
+
+/** "needs-accessibility": not granted, the keys still change the default output. "tap-failed": granted, but macOS
+ * refused the tap (usually a stale grant: remove AudioRouter from the Accessibility list and add it again). */
+export type VolumeKeysStatus = "active" | "needs-accessibility" | "tap-failed";
+
 export interface State {
   version: string;
   permission: Permission;
@@ -73,6 +92,8 @@ export interface State {
   rules: Rule[];
   /** Absent if there's no default output. */
   systemVolume?: SystemVolume;
+  /** Absent when not set: the volume keys do what macOS does. */
+  activeAudioDevice?: ActiveAudioDevice;
 }
 
 /**
@@ -144,6 +165,16 @@ export async function deleteRule(bundleId: string, options: ClientOptions = {}):
 
 export function putSystemVolume(body: PutSystemVolumeBody, options: ClientOptions = {}): Promise<SystemVolume> {
   return request<SystemVolume>("PUT", "/v1/system-volume", body, options);
+}
+
+/** Makes the volume keys control this (connected) device instead of the default output. */
+export function putActiveAudioDevice(deviceUID: string, options: ClientOptions = {}): Promise<ActiveAudioDevice> {
+  return request<ActiveAudioDevice>("PUT", "/v1/active-device", { deviceUID }, options);
+}
+
+/** Back to normal: the volume keys control the default output. Fine to call when none is set. */
+export async function deleteActiveAudioDevice(options: ClientOptions = {}): Promise<void> {
+  await request<undefined>("DELETE", "/v1/active-device", undefined, options);
 }
 
 /** Where scripts/install.sh puts the helper. */

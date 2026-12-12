@@ -46,22 +46,72 @@ final class FakeRoute: ActiveRoute {
     }
 }
 
-/// Test double for `SystemVolumeControl`: a pretend default output, so API tests never change the real volume.
-/// Set `current` to nil for "no default output", or its `volume`/`muted` to nil for a device without that control.
+/// Test double for `DeviceVolumeControl`: a pretend device, so tests never change the real volume.
+/// Set `current` to nil for "no device", or its `volume`/`muted` to nil for a device without that control.
+/// `target` is only recorded: `current` doesn't follow it (tests set both as they need).
 @MainActor
 @Observable
-final class FakeSystemVolume: SystemVolumeControl {
-    var current: SystemVolume? = SystemVolume(deviceUID: "FakeSpeakers", deviceName: "Fake Speakers", volume: 0.5, muted: false)
+final class FakeDeviceVolume: DeviceVolumeControl {
+    var target: DeviceVolumeTarget?
+    var current: DeviceVolume?
+    /// Every set, in order: what reached the "device".
+    private(set) var log: [String] = []
 
-    func setVolume(_ volume: Double) throws(SystemVolumeError) {
-        guard current != nil else { throw .noDefaultOutput }
-        guard current?.volume != nil else { throw .unsupported("Fake Speakers has no volume control AudioRouter can set") }
-        current?.volume = volume
+    init(target: DeviceVolumeTarget? = .systemDefault,
+         current: DeviceVolume? = DeviceVolume(deviceUID: "FakeSpeakers", deviceName: "Fake Speakers", volume: 0.5, muted: false)) {
+        self.target = target
+        self.current = current
     }
 
-    func setMuted(_ muted: Bool) throws(SystemVolumeError) {
-        guard current != nil else { throw .noDefaultOutput }
+    func setVolume(_ volume: Double) throws(DeviceVolumeError) {
+        guard current != nil else { throw .noDevice("There's no default output device") }
+        guard current?.volume != nil else { throw .unsupported("Fake Speakers has no volume control AudioRouter can set") }
+        current?.volume = volume
+        log.append("volume \(volume)")
+    }
+
+    func setMuted(_ muted: Bool) throws(DeviceVolumeError) {
+        guard current != nil else { throw .noDevice("There's no default output device") }
         guard current?.muted != nil else { throw .unsupported("Fake Speakers has no mute AudioRouter can set") }
         current?.muted = muted
+        log.append(muted ? "mute" : "unmute")
+    }
+}
+
+/// Test double for `VolumeKeyTapping`: never touches the real keyboard. `send` plays a key event through the handler,
+/// as the real tap would while running.
+@MainActor
+final class FakeVolumeKeyTap: VolumeKeyTapping {
+    var handler: (@MainActor (VolumeKeyPress) -> Bool)?
+    private(set) var isRunning = false
+    /// Pretend macOS refuses the tap (a stale Accessibility grant).
+    var refuses = false
+
+    func start() -> Bool {
+        guard !refuses else { return false }
+        isRunning = true
+        return true
+    }
+
+    func stop() { isRunning = false }
+
+    /// Returns whether the event was taken. Nothing is taken while not running.
+    func send(_ press: VolumeKeyPress) -> Bool {
+        guard isRunning else { return false }
+        return handler?(press) ?? false
+    }
+}
+
+/// A fake Accessibility status: `AccessibilityPermission(check:prompt:)` reads `trusted` and counts prompts, so a
+/// test never shows the system dialog.
+@MainActor
+final class FakeAccessibility {
+    var trusted = false
+    private(set) var prompts = 0
+
+    /// Captures `self` strongly: the fake may be a temporary (`FakeAccessibility().permission()`), and there's no
+    /// cycle (the fake never holds the permission).
+    func permission() -> AccessibilityPermission {
+        AccessibilityPermission(check: { self.trusted }, prompt: { self.prompts += 1 })
     }
 }

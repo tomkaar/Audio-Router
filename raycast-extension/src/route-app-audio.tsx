@@ -12,21 +12,11 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { showFailureToast, useCachedPromise } from "@raycast/utils";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCachedPromise } from "@raycast/utils";
+import { useMemo, useState } from "react";
 
-import {
-  deleteRule,
-  getState,
-  HelperNotRunningError,
-  Permission,
-  putRule,
-  putSystemVolume,
-  Rule,
-  RuleStatus,
-  startHelper,
-  subscribeToState,
-} from "./api";
+import { deleteRule, Permission, putRule, putSystemVolume, Rule, RuleStatus } from "./api";
+import { HelperUnavailable, isHelperUnavailable, messageOf, useHelperState } from "./helper-state";
 import {
   findRule,
   formatVolume,
@@ -73,58 +63,16 @@ interface Target {
  * default keeps the app where it was playing. Changing the volume of a muted app unmutes it, like the volume keys.
  *
  * Two states replace or extend the list:
- *   - helper not running → an empty view with "Start AudioRouter" (the cached list is hidden: it would show routes
- *     as if they were live)
+ *   - helper not running → an empty view with "Start AudioRouter" (`HelperUnavailable`)
  *   - permission not granted → a warning row on top, with "Open Privacy Settings"; the list stays usable
  *
- * The helper is the source of truth: this command keeps no state of its own. `useCachedPromise` shows the last known
- * state the moment the command opens (Raycast caches it between runs), then refreshes in the background. Changes go
- * through `mutate`: the list updates optimistically at once, the request runs, then the state is fetched again.
- *
- * While the list is open it also listens to the helper's event stream (`GET /v1/events`): every state the helper
- * sends replaces the data, so changes made elsewhere (volume keys, a device plugged in, Music starting to play) show
- * up by themselves. Closing the list closes the stream.
+ * The helper is the source of truth: this command keeps no state of its own. `useHelperState` shows the cached
+ * state at once, refreshes it, and keeps it live while the list is open.
  */
 export default function Command() {
   const [searchText, setSearchText] = useState("");
-  const [starting, setStarting] = useState(false);
-  const {
-    data: state,
-    error,
-    isLoading: stateLoading,
-    mutate,
-    revalidate,
-  } = useCachedPromise(getState, [], {
-    keepPreviousData: true,
-    // The default failure toast would say "AudioRouter isn't running" on top of the empty view saying the same.
-    onError: (error) => {
-      if (!(error instanceof HelperNotRunningError)) showFailureToast(error, { title: "Couldn't load AudioRouter" });
-    },
-  });
+  const { state, error, isLoading: stateLoading, mutate, revalidate } = useHelperState();
   const { data: installed, isLoading: appsLoading } = useCachedPromise(installedApplications);
-
-  // Live updates. The effect runs once (subscribe on open, close on unmount), so it reads the latest mutate/error
-  // through a ref instead of capturing the first render's.
-  const latest = useRef({ mutate, revalidate, error });
-  latest.current = { mutate, revalidate, error };
-  useEffect(() => {
-    const subscription = subscribeToState((next) => {
-      const { mutate, revalidate, error } = latest.current;
-      if (error) {
-        // An error view is showing (e.g. "AudioRouter isn't running") and the helper is back. mutate only replaces
-        // data, so fetch properly once: that clears the error.
-        revalidate();
-        return;
-      }
-      // Replace the data with the helper's state. Not followed by a fetch (we have the state), no rollback.
-      mutate(Promise.resolve(next), {
-        optimisticUpdate: () => next,
-        shouldRevalidateAfter: false,
-        rollbackOnError: false,
-      }).catch(() => {});
-    });
-    return () => subscription.close();
-  }, []);
 
   // Icons come from the installed apps, looked up by bundle ID (case-insensitive, like macOS).
   const appsByBundleId = useMemo(
@@ -245,23 +193,6 @@ export default function Command() {
     await changeSystem({ muted }, `System volume ${muted ? "muted" : "unmuted"}`);
   }
 
-  async function start() {
-    setStarting(true);
-    const toast = await showToast({ style: Toast.Style.Animated, title: "Starting AudioRouter…" });
-    try {
-      // mutate waits for the start (which itself waits until the socket answers), then fetches the state again.
-      await mutate(startHelper());
-      toast.style = Toast.Style.Success;
-      toast.title = "AudioRouter started";
-    } catch (error) {
-      toast.style = Toast.Style.Failure;
-      toast.title = "Couldn't start AudioRouter";
-      toast.message = messageOf(error);
-    } finally {
-      setStarting(false);
-    }
-  }
-
   async function removeRule(target: Target) {
     const toast = await showToast({ style: Toast.Style.Animated, title: `Removing rule for ${target.name}…` });
     try {
@@ -379,44 +310,8 @@ export default function Command() {
     </ActionPanel>
   );
 
-  if (error instanceof HelperNotRunningError) {
-    return (
-      <List isLoading={starting}>
-        <List.EmptyView
-          icon={Icon.SpeakerOff}
-          title="AudioRouter isn't running"
-          description="The helper app does the routing; this command only controls it. Press ↵ to start it."
-          actions={
-            <ActionPanel>
-              <Action title="Start AudioRouter" icon={Icon.Play} onAction={start} />
-              <Action
-                title="Try Again"
-                icon={Icon.ArrowClockwise}
-                shortcut={Keyboard.Shortcut.Common.Refresh}
-                onAction={revalidate}
-              />
-            </ActionPanel>
-          }
-        />
-      </List>
-    );
-  }
-
-  if (error && !state) {
-    return (
-      <List>
-        <List.EmptyView
-          icon={Icon.Warning}
-          title="Couldn't reach AudioRouter"
-          description={messageOf(error)}
-          actions={
-            <ActionPanel>
-              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
-            </ActionPanel>
-          }
-        />
-      </List>
-    );
+  if (isHelperUnavailable(error, state)) {
+    return <HelperUnavailable error={error} mutate={mutate} revalidate={revalidate} />;
   }
 
   return (
@@ -583,11 +478,6 @@ function permissionHint(permission: Permission): string {
     case "granted":
       return "";
   }
-}
-
-/** The text for a failure toast. ApiError and HelperNotRunningError messages are written to be shown as-is. */
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 /** Installed apps that have a bundle ID (the only kind a rule can name), sorted by name. */

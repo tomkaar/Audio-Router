@@ -10,9 +10,11 @@ import { afterEach, test } from "node:test";
 
 import {
   ApiError,
+  deleteActiveAudioDevice,
   deleteRule,
   getState,
   HelperNotRunningError,
+  putActiveAudioDevice,
   putRule,
   putSystemVolume,
   type State,
@@ -94,6 +96,22 @@ test("putSystemVolume sends PUT /v1/system-volume with only what's given", async
   assert.equal(received.method, "PUT");
   assert.equal(received.url, "/v1/system-volume");
   assert.deepEqual(JSON.parse(received.body), { volume: 0.3 });
+});
+
+test("putActiveAudioDevice sends PUT /v1/active-device with the UID", async () => {
+  const active = { deviceUID: "earpods", deviceName: "EarPods", isConnected: true };
+  const received = await fakeHelper(200, active);
+  assert.deepEqual(await putActiveAudioDevice("earpods", { socketPath }), active);
+  assert.equal(received.method, "PUT");
+  assert.equal(received.url, "/v1/active-device");
+  assert.deepEqual(JSON.parse(received.body), { deviceUID: "earpods" });
+});
+
+test("deleteActiveAudioDevice sends DELETE /v1/active-device and resolves on 204", async () => {
+  const received = await fakeHelper(204);
+  assert.equal(await deleteActiveAudioDevice({ socketPath }), undefined);
+  assert.equal(received.method, "DELETE");
+  assert.equal(received.url, "/v1/active-device");
 });
 
 test("bundle IDs are percent-encoded in the path", async () => {

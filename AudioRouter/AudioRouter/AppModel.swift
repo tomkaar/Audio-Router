@@ -23,9 +23,18 @@ final class AppModel {
     let store: RulesStore
     let router: Router
     /// The default output's own volume and mute (the macOS slider). Not part of routing; the API reads and sets it.
-    @ObservationIgnored let systemVolume: any SystemVolumeControl
+    @ObservationIgnored let systemVolume: any DeviceVolumeControl
+    /// The active audio device's own volume and mute (phase 10): what the volume keys change while one is set.
+    /// Its target follows `store.activeAudioDevice` (see `trackActiveAudioDevice`).
+    @ObservationIgnored let activeDeviceVolume: any DeviceVolumeControl
     /// Subscribers of `GET /v1/events`. Created lazily: its snapshot closure needs `self`.
     @ObservationIgnored private(set) lazy var stateEvents = StateEvents { [unowned self] in self.encodedStateForAPI() }
+    /// Accessibility, which taking over the volume keys needs (phase 10).
+    let accessibility: AccessibilityPermission
+    /// Takes the volume keys while an active audio device is set; see `trackVolumeKeys`.
+    @ObservationIgnored let keyTap: any VolumeKeyTapping
+    /// Whether the volume keys are ours right now, or why not. For the menu and the API.
+    private(set) var volumeKeys: VolumeKeysStatus = .off
     /// The login item toggle. Not part of routing; here so the menu finds everything in one place.
     let launchAtLogin = LaunchAtLogin()
     /// The HTTP API on the Unix socket (routes in API/APIRoutes.swift). nil when disabled (tests).
@@ -42,11 +51,17 @@ final class AppModel {
         permission: AudioCapturePermission = AudioCapturePermission(),
         store: RulesStore = RulesStore(),
         backend: any AudioBackend = CoreAudioBackend(),
-        systemVolume: any SystemVolumeControl = CoreAudioSystemVolume(),
+        systemVolume: any DeviceVolumeControl = CoreAudioDeviceVolume(target: .systemDefault),
+        activeDeviceVolume: any DeviceVolumeControl = CoreAudioDeviceVolume(target: nil),
+        accessibility: AccessibilityPermission = AccessibilityPermission(),
+        keyTap: any VolumeKeyTapping = CGEventVolumeKeyTap(),
         socketURL: URL? = SocketServer.defaultSocketURL
     ) {
         self.permission = permission
+        self.accessibility = accessibility
+        self.keyTap = keyTap
         self.systemVolume = systemVolume
+        self.activeDeviceVolume = activeDeviceVolume
         self.devices = DeviceMonitor()
         self.processes = ProcessMonitor()
         self.store = store
@@ -59,7 +74,8 @@ final class AppModel {
                 Log.routing.error("Couldn't save learned helpers for \(bundleID, privacy: .public): \(error.localizedDescription, privacy: .public)")
             }
         }
-        // Created last: its handler captures `self`, which Swift only allows once every stored property is set.
+        // These two last: their handlers capture `self`, which Swift only allows once every stored property is set.
+        keyTap.handler = { [weak self] press in self?.handleVolumeKey(press) ?? false }
         // `weak`: the server must not keep the model alive (the model owns the server).
         self.server = socketURL.map { url in
             SocketServer(socketURL: url) { [weak self] request in
@@ -81,6 +97,8 @@ final class AppModel {
         processes.start()
         Log.app.info("Starting with \(self.store.rules.count) rule(s), permission \(self.permission.status.rawValue, privacy: .public)")
         reconcileAndTrack()
+        trackActiveAudioDevice()
+        trackVolumeKeys()
         startServer()
 
         if let interval = permissionPollInterval {
@@ -88,6 +106,7 @@ final class AppModel {
                 while !Task.isCancelled {
                     try? await Task.sleep(for: interval)
                     self?.permission.refresh()
+                    self?.accessibility.refresh()
                 }
             }
         }
@@ -99,6 +118,7 @@ final class AppModel {
         isStarted = false
         permissionPolling?.cancel()
         permissionPolling = nil
+        keyTap.stop()             // first: the keys must never stay taken by a quitting app
         stateEvents.finishAll()   // end open event streams cleanly before the server closes their connections
         server?.stop()
         router.stopAll()
@@ -141,6 +161,87 @@ final class AppModel {
         }
     }
 
+    /// Points `activeDeviceVolume` at the saved active audio device right away, without waiting for the
+    /// observation-triggered update. For the API, like `reconcileNow`: a `PUT` should answer with the new device's
+    /// volume. The tracked update still runs afterwards and finds nothing to change.
+    func applyActiveAudioDeviceNow() {
+        let target = store.activeAudioDevice.map { DeviceVolumeTarget.device(uid: $0.deviceUID) }
+        if activeDeviceVolume.target != target { activeDeviceVolume.target = target }
+    }
+
+    /// Keeps `activeDeviceVolume` pointed at the saved active audio device, now and after every change of it. The
+    /// same observation pattern as `reconcileAndTrack`, for one value.
+    private func trackActiveAudioDevice() {
+        guard isStarted else { return }
+        withObservationTracking {
+            applyActiveAudioDeviceNow()
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in self?.trackActiveAudioDevice() }
+        }
+    }
+
+    // MARK: Volume keys (phase 10)
+
+    /// Runs the key tap exactly while an active audio device is set and Accessibility is granted, now and after every
+    /// change of either. So nobody without an active device ever has the keys taken, or is asked for the permission.
+    ///
+    /// The tap keeps running while the active device is unplugged: `handleVolumeKey` then lets every key through.
+    private func trackVolumeKeys() {
+        guard isStarted else { return }
+        let (wanted, trusted) = withObservationTracking {
+            (store.activeAudioDevice != nil, accessibility.isTrusted)
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in self?.trackVolumeKeys() }
+        }
+        updateVolumeKeys(wanted: wanted, trusted: trusted)
+    }
+
+    /// Starts or stops the tap right away, without waiting for the tracked update. For the API, like `reconcileNow`:
+    /// a `PUT` should answer with the real `volumeKeys` status.
+    func applyVolumeKeysNow() {
+        guard isStarted else { return }
+        updateVolumeKeys(wanted: store.activeAudioDevice != nil, trusted: accessibility.isTrusted)
+    }
+
+    private func updateVolumeKeys(wanted: Bool, trusted: Bool) {
+        let status: VolumeKeysStatus
+        if !wanted {
+            keyTap.stop()
+            status = .off
+        } else if !trusted {
+            keyTap.stop()
+            status = .needsAccessibility
+        } else {
+            status = keyTap.start() ? .active : .tapFailed
+        }
+        if status != volumeKeys {
+            Log.keys.info("Volume keys: \(status.rawValue, privacy: .public)")
+            volumeKeys = status
+        }
+    }
+
+    /// One volume key event from the tap. Returns true to take it from macOS: when the active device is connected
+    /// and can do what the key asks. Anything else goes through, so the keys never just stop working (a device
+    /// without a volume control, unplugged, or not set).
+    ///
+    /// Key up is taken exactly when the key down is (same check), and does nothing: macOS shouldn't see half a press.
+    func handleVolumeKey(_ press: VolumeKeyPress) -> Bool {
+        guard let active = store.activeAudioDevice,
+              let current = activeDeviceVolume.current, current.deviceUID == active.deviceUID,
+              press.key.change(for: current, fine: press.fine) != nil
+        else { return false }
+        guard press.isDown else { return true }
+        do {
+            if let change = try activeDeviceVolume.press(press.key, fine: press.fine) {
+                Log.keys.debug("\(press.key, privacy: .public) → \(current.deviceName, privacy: .public): volume \(change.volume.map { String(format: "%.3f", $0) } ?? "–", privacy: .public), muted \(change.muted.map(String.init) ?? "–", privacy: .public)")
+            }
+        } catch {
+            // Taken anyway: passing it on would change the *default* output, which is what the user asked us not to.
+            Log.keys.error("\(press.key, privacy: .public) on \(current.deviceName, privacy: .public) failed: \(error.description, privacy: .public)")
+        }
+        return true
+    }
+
     private func reconcileAndTrack() {
         guard isStarted else { return }
         // Reading `inputs` inside the tracking closure registers interest in exactly the properties it touched.
@@ -154,4 +255,17 @@ final class AppModel {
         reconcileCount += 1
         router.reconcile(inputs)
     }
+}
+
+/// Whether AudioRouter has the volume keys. "off" unless an active audio device is set.
+enum VolumeKeysStatus: String, Sendable {
+    /// No active audio device: the keys are macOS's.
+    case off
+    /// The keys change the active audio device.
+    case active
+    /// An active device is set, but Accessibility isn't granted: the keys are still macOS's.
+    case needsAccessibility = "needs-accessibility"
+    /// Accessibility is granted but macOS refused the tap anyway: usually a stale grant from an older build. Remove
+    /// AudioRouter from the Accessibility list and add it again.
+    case tapFailed = "tap-failed"
 }

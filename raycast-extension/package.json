@@ -20,6 +20,18 @@
       "title": "Route App Audio",
       "description": "Send an app's audio to a chosen output device",
       "mode": "view"
+    },
+    {
+      "name": "active-audio-device",
+      "title": "Active Audio Device",
+      "description": "Choose the device the volume keys control instead of the system output",
+      "mode": "view"
+    },
+    {
+      "name": "reset-audio-device",
+      "title": "Reset Audio Device",
+      "description": "Let the volume keys control the system output again",
+      "mode": "no-view"
     }
   ],
   "tools": [],

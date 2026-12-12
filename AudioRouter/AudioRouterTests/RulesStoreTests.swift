@@ -134,6 +134,52 @@ struct RulesStoreTests {
         #expect(store.rules["com.apple.Music"] == Rule(bundleID: "com.apple.Music", deviceUID: "earpods"))
     }
 
+    // MARK: Active audio device (phase 10)
+
+    @Test func activeAudioDeviceLoadsBackAndIsNilByDefault() throws {
+        let store = RulesStore(fileURL: fileURL)
+        #expect(store.activeAudioDevice == nil)
+
+        let earpods = ActiveAudioDevice(deviceUID: "earpods", deviceName: "EarPods")
+        try store.setActiveAudioDevice(earpods)
+        #expect(store.activeAudioDevice == earpods)
+        #expect(RulesStore(fileURL: fileURL).activeAudioDevice == earpods)
+    }
+
+    /// The reason `commit` writes everything: saving or removing a rule must not drop the active device, and setting
+    /// the device must not drop the rules.
+    @Test func rulesAndActiveAudioDeviceNeverOverwriteEachOther() throws {
+        let store = RulesStore(fileURL: fileURL)
+        try store.setActiveAudioDevice(ActiveAudioDevice(deviceUID: "earpods", deviceName: "EarPods"))
+        try store.upsert(Rule(bundleID: "com.apple.Music", deviceUID: "speakers"))
+        try store.remove(bundleID: "com.apple.Music")
+        try store.upsert(Rule(bundleID: "com.apple.Safari", output: .systemDefault))
+        try store.setActiveAudioDevice(ActiveAudioDevice(deviceUID: "speakers"))
+
+        let reloaded = RulesStore(fileURL: fileURL)
+        #expect(reloaded.activeAudioDevice == ActiveAudioDevice(deviceUID: "speakers"))
+        #expect(reloaded.rules.keys.sorted() == ["com.apple.Safari"])
+    }
+
+    /// nil clears it, and a cleared device is left out of the file (not written as null).
+    @Test func clearingTheActiveAudioDeviceRemovesItFromTheFile() throws {
+        let store = RulesStore(fileURL: fileURL)
+        try store.setActiveAudioDevice(ActiveAudioDevice(deviceUID: "earpods"))
+        #expect(try String(contentsOf: fileURL, encoding: .utf8).contains("activeAudioDevice"))
+
+        try store.setActiveAudioDevice(nil)
+        #expect(store.activeAudioDevice == nil)
+        #expect(try !String(contentsOf: fileURL, encoding: .utf8).contains("activeAudioDevice"))
+        #expect(RulesStore(fileURL: fileURL).activeAudioDevice == nil)
+    }
+
+    @Test func handWrittenActiveAudioDeviceLoadsWithoutAName() throws {
+        try write(#"{ "version": 1, "rules": [], "activeAudioDevice": { "deviceUID": "earpods" } }"#)
+        let store = RulesStore(fileURL: fileURL)
+        #expect(store.loadError == nil)
+        #expect(store.activeAudioDevice == ActiveAudioDevice(deviceUID: "earpods", deviceName: nil))
+    }
+
     @Test func corruptFileIsMovedAsideAndWeStartEmpty() throws {
         try write("{ this is not json")
         let store = RulesStore(fileURL: fileURL)

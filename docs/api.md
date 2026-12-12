@@ -59,7 +59,7 @@ Every non-2xx response has this body:
 | 400 | `volume_unsupported` | `PUT /v1/system-volume`: the default output has no (settable) volume or mute control |
 | 500 | `coreaudio_error` | the system volume couldn't be set (the message has the CoreAudio error) |
 | 400 | `invalid_bundle_id` | the `{bundleId}` path segment isn't a bundle ID |
-| 400 | `device_not_found` | `deviceUID` isn't a connected output device right now |
+| 400 | `device_not_found` | `deviceUID` isn't a connected output device right now (rules, active device) |
 | 400 | `bad_request` | malformed HTTP (request line, header, `Content-Length`, percent-encoding) |
 | 404 | `not_found` | no such path |
 | 405 | `method_not_allowed` | path exists, method doesn't; the `Allow` header lists the valid ones |
@@ -110,7 +110,8 @@ Everything a client shows, in one response.
       "status": "waiting-for-app"
     }
   ],
-  "systemVolume": { "deviceUID": "BuiltInSpeakerDevice", "deviceName": "MacBook Pro Speakers", "volume": 0.6, "muted": false }
+  "systemVolume": { "deviceUID": "BuiltInSpeakerDevice", "deviceName": "MacBook Pro Speakers", "volume": 0.6, "muted": false },
+  "activeAudioDevice": { "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1", "deviceName": "EarPods", "isConnected": true, "volume": 0.5, "muted": false, "volumeKeys": "active" }
 }
 ```
 
@@ -136,6 +137,12 @@ Everything a client shows, in one response.
 | `systemVolume` | optional: the default output device's own volume and mute (what the macOS slider and volume keys change), read live. Absent if there's no default output |
 | `systemVolume.volume` | optional: 0…1, as the system slider shows it. Absent if the device has no volume control (often HDMI/DisplayPort) |
 | `systemVolume.muted` | optional: absent if the device can't mute |
+| `activeAudioDevice` | optional: the device the volume keys control instead of the default output (see [Active audio device](#active-audio-device)). Absent when not set |
+| `activeAudioDevice.deviceName` | optional: the connected device's name, or the remembered one while it's unplugged |
+| `activeAudioDevice.isConnected` | `false` while it's unplugged; the keys then work as usual until it's back |
+| `activeAudioDevice.volume` | optional: the device's own volume, 0…1, read live. Absent while unplugged, or if the device has no volume control (the up/down keys then go to macOS) |
+| `activeAudioDevice.muted` | optional: absent while unplugged, or if the device can't mute (the mute key then goes to macOS) |
+| `activeAudioDevice.volumeKeys` | whether AudioRouter has the keys: `active`; `needs-accessibility` (not granted: the keys still change the default output; open `x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility`); `tap-failed` (granted, but macOS refused the tap: usually a stale grant, remove AudioRouter from the list and add it again) |
 
 ### `PUT /v1/rules/{bundleId}`
 
@@ -186,6 +193,27 @@ Both fields optional and independent (setting the volume doesn't unmute; a clien
 Response `200`: the new `systemVolume` object, as in `/v1/state`.
 
 Errors: `invalid_body`, `invalid_volume`, `no_default_output`, `volume_unsupported`, `coreaudio_error`.
+
+### `PUT /v1/active-device`
+
+Make the volume keys control this device instead of the default output.
+
+```json
+{ "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1" }
+```
+
+The device must be connected (`devices[].uid`). Setting it again replaces the previous one. Response `200`: the
+`activeAudioDevice` object, as in `/v1/state`, with `volumeKeys` already up to date. If Accessibility isn't granted,
+the helper shows the system's Accessibility dialog at this point.
+
+Errors: `invalid_body`, `device_not_found`, `save_failed`.
+
+### `DELETE /v1/active-device`
+
+Back to normal: the volume keys control the default output again (the key tap is gone before the response). No
+device's volume is changed. Response `204`, also when none was set.
+
+Errors: `save_failed`.
 
 ### `GET /v1/events`
 
@@ -272,6 +300,17 @@ own volume in System Settings, which still applies on top.
 While a rule isn't active (device missing, no permission), its app plays on the system default **at full volume**:
 volume is part of the route, not of the app.
 
+### Active audio device
+
+Saved in `rules.json` as the top-level `activeAudioDevice`. While it's set and connected, the helper takes over the
+volume keys (F10/F11/F12) and changes that device's own volume and mute instead of the default output's: 1/16 per
+press, 1/64 with ⌥⇧, up/down also unmute. It stays set through unplugging: while the device is missing, the keys go
+to macOS as usual. So does any key the device can't do (up/down without a volume control, mute without a mute), and
+any press with ⌘, ⌃ or ⌥ alone (⌥ + a volume key opens Sound settings).
+
+Taking the keys needs Accessibility (System Settings ▸ Privacy & Security ▸ Accessibility); the helper only installs
+its event tap while an active device is set and the permission is granted. Granting is noticed within about 5 s.
+
 ### Transport
 
 `built-in`, `usb`, `bluetooth`, `bluetooth-le`, `hdmi`, `displayport`, `airplay`, `thunderbolt`, `virtual`,
@@ -302,6 +341,14 @@ export interface Rule {
   error?: string;
 }
 export interface SystemVolume { deviceUID: string; deviceName: string; volume?: number; muted?: boolean }
+export interface ActiveAudioDevice {
+  deviceUID: string;
+  deviceName?: string;
+  isConnected: boolean;
+  volume?: number;
+  muted?: boolean;
+  volumeKeys: "active" | "needs-accessibility" | "tap-failed";
+}
 export interface State {
   version: string;
   permission: Permission;
@@ -309,7 +356,9 @@ export interface State {
   apps: App[];
   rules: Rule[];
   systemVolume?: SystemVolume;
+  activeAudioDevice?: ActiveAudioDevice;
 }
+export interface PutActiveAudioDeviceBody { deviceUID: string }
 export interface PutSystemVolumeBody { volume?: number; muted?: boolean }
 export interface PutRuleBody {
   deviceUID?: string;
@@ -339,6 +388,9 @@ curl -s --unix-socket "$S" -X PUT -H 'Content-Type: application/json' \
   -d '{"followsSystemDefault":true}' http://localhost/v1/rules/com.apple.Music   # follow the default, keep 30%
 curl -s --unix-socket "$S" -X PUT -H 'Content-Type: application/json' \
   -d '{"volume":0.5}' http://localhost/v1/system-volume                    # the macOS volume to 50%
+curl -s --unix-socket "$S" -X PUT -H 'Content-Type: application/json' \
+  -d "{\"deviceUID\":\"$DEVICE\"}" http://localhost/v1/active-device          # volume keys → EarPods
+curl -si --unix-socket "$S" -X DELETE http://localhost/v1/active-device      # volume keys → default again (204)
 curl -si --unix-socket "$S" -X DELETE http://localhost/v1/rules/com.apple.Music   # back to default (204)
 ```
 
