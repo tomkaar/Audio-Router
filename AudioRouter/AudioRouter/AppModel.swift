@@ -33,6 +33,8 @@ final class AppModel {
     let accessibility: AccessibilityPermission
     /// Takes the volume keys while an active audio device is set; see `trackVolumeKeys`.
     @ObservationIgnored let keyTap: any VolumeKeyTapping
+    /// Our volume overlay, shown on every key we take (macOS doesn't show its own for those).
+    @ObservationIgnored let hud: any VolumeHUDPresenting
     /// Whether the volume keys are ours right now, or why not. For the menu and the API.
     private(set) var volumeKeys: VolumeKeysStatus = .off
     /// The login item toggle. Not part of routing; here so the menu finds everything in one place.
@@ -55,8 +57,10 @@ final class AppModel {
         activeDeviceVolume: any DeviceVolumeControl = CoreAudioDeviceVolume(target: nil),
         accessibility: AccessibilityPermission = AccessibilityPermission(),
         keyTap: any VolumeKeyTapping = CGEventVolumeKeyTap(),
+        hud: any VolumeHUDPresenting = VolumeHUDController(),
         socketURL: URL? = SocketServer.defaultSocketURL
     ) {
+        self.hud = hud
         self.permission = permission
         self.accessibility = accessibility
         self.keyTap = keyTap
@@ -233,6 +237,8 @@ final class AppModel {
         guard press.isDown else { return true }
         do {
             if let change = try activeDeviceVolume.press(press.key, fine: press.fine) {
+                // The level after the press: `current` is re-read by the set itself.
+                if let now = activeDeviceVolume.current { hud.show(now) }
                 Log.keys.debug("\(press.key, privacy: .public) → \(current.deviceName, privacy: .public): volume \(change.volume.map { String(format: "%.3f", $0) } ?? "–", privacy: .public), muted \(change.muted.map(String.init) ?? "–", privacy: .public)")
             }
         } catch {

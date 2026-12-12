@@ -115,3 +115,10 @@ final class FakeAccessibility {
         AccessibilityPermission(check: { self.trusted }, prompt: { self.prompts += 1 })
     }
 }
+
+/// Test double for `VolumeHUDPresenting`: records what would have been shown, opens no window.
+@MainActor
+final class FakeVolumeHUD: VolumeHUDPresenting {
+    private(set) var shown: [DeviceVolume] = []
+    func show(_ volume: DeviceVolume) { shown.append(volume) }
+}

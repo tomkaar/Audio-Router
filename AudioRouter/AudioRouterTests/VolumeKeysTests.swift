@@ -41,6 +41,7 @@ struct VolumeKeysModelTests {
     let accessibility = FakeAccessibility()
     let keyTap = FakeVolumeKeyTap()
     let activeVolume = FakeDeviceVolume(target: nil, current: nil)
+    let hud = FakeVolumeHUD()
     let model: AppModel
     let earpods = DeviceVolume(deviceUID: "earpods", deviceName: "EarPods", volume: 0.5, muted: false)
 
@@ -54,6 +55,7 @@ struct VolumeKeysModelTests {
             activeDeviceVolume: activeVolume,
             accessibility: accessibility.permission(),
             keyTap: keyTap,
+            hud: hud,
             socketURL: nil
         )
         model.start(requestPermission: false, permissionPollInterval: nil)
@@ -126,6 +128,24 @@ struct VolumeKeysModelTests {
         activeVolume.current = earpods
         #expect(model.handleVolumeKey(.init(key: .up, isDown: false)))
         #expect(activeVolume.log.isEmpty)
+        #expect(hud.shown.isEmpty)
+    }
+
+    /// Each press we take shows the overlay with the level *after* it; keys macOS gets show nothing of ours.
+    @Test func takenPressesShowTheOverlayWithTheNewLevel() throws {
+        try setActive()
+        activeVolume.current = earpods
+        _ = model.handleVolumeKey(.init(key: .up, isDown: true))
+        _ = model.handleVolumeKey(.init(key: .mute, isDown: true))
+        let level: Double = 9.0 / 16
+        let levels: [Double?] = hud.shown.map(\.volume)
+        let mutes: [Bool?] = hud.shown.map(\.muted)
+        #expect(levels == [level, level])
+        #expect(mutes == [false, true])
+
+        activeVolume.current = nil  // unplugged: macOS's own overlay
+        _ = model.handleVolumeKey(.init(key: .up, isDown: true))
+        #expect(hud.shown.count == 2)
     }
 
     /// Whenever we can't do what the key asks, macOS gets it: the keys never just stop working.
@@ -155,5 +175,27 @@ struct VolumeKeysModelTests {
         #expect(await waitUntil { keyTap.isRunning })
         #expect(keyTap.send(.init(key: .down, isDown: true)))
         #expect(activeVolume.current?.volume == 7.0 / 16)
+    }
+}
+
+struct VolumeHUDViewTests {
+    @Test func segmentsFillWholeThenPartial() {
+        #expect(VolumeHUDView.fills(level: 0, segments: 4) == [0, 0, 0, 0])
+        #expect(VolumeHUDView.fills(level: 0.5, segments: 4) == [1, 1, 0, 0])
+        #expect(VolumeHUDView.fills(level: 0.625, segments: 4) == [1, 1, 0.5, 0])
+        #expect(VolumeHUDView.fills(level: 1, segments: 4) == [1, 1, 1, 1])
+        #expect(VolumeHUDView.fills(level: 9.0 / 16).filter { $0 == 1 }.count == 9)  // one segment per press
+    }
+
+    @Test func symbolFollowsLevelAndMute() {
+        func symbol(_ volume: Double?, muted: Bool? = false) -> String {
+            VolumeHUDView.symbol(for: DeviceVolume(deviceUID: "d", deviceName: "D", volume: volume, muted: muted))
+        }
+        #expect(symbol(0.8, muted: true) == "speaker.slash.fill")
+        #expect(symbol(0) == "speaker.slash.fill")
+        #expect(symbol(0.2) == "speaker.wave.1.fill")
+        #expect(symbol(0.5) == "speaker.wave.2.fill")
+        #expect(symbol(1) == "speaker.wave.3.fill")
+        #expect(symbol(nil) == "speaker.slash.fill")  // no volume control: only mute is known
     }
 }
