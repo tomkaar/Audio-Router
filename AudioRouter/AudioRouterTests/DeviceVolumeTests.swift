@@ -77,4 +77,43 @@ struct VolumeKeyTests {
         #expect(try fake.press(.up) == nil)
         #expect(fake.log.count == 2)
     }
+
+    /// Levels the wired EarPods keep for what they're sent (measured): a few land just under or over the step.
+    private static let earPods: [Double: Double] = [2.0 / 16: 0.1225, 8.0 / 16: 0.501736, 3.0 / 16: 0.187778]
+
+    /// The EarPods keep 0.1225 for 2/16: the next press up must not send 2/16 again (and get 0.1225 again, forever).
+    @MainActor
+    @Test func pressUpGetsPastALevelTheDeviceRoundsDown() throws {
+        let fake = FakeDeviceVolume(current: DeviceVolume(deviceUID: "d", deviceName: "EarPods", volume: 1.0 / 16, muted: false))
+        fake.rounding = { Self.earPods[$0] ?? $0 }
+
+        try fake.press(.up)
+        #expect(fake.current?.volume == 0.1225)
+        #expect(try fake.press(.up) == .init(volume: 3.0 / 16, muted: nil))
+        #expect(fake.current?.volume == 0.187778)
+        #expect(fake.log == ["volume \(2.0 / 16)", "volume \(2.0 / 16)", "volume \(3.0 / 16)"])
+    }
+
+    /// The other way round: they keep 0.5017 for 8/16, so a press down from there must not land on 0.5017 again.
+    @MainActor
+    @Test func pressDownGetsPastALevelTheDeviceRoundsUp() throws {
+        let fake = FakeDeviceVolume(current: DeviceVolume(deviceUID: "d", deviceName: "EarPods", volume: 0.501736, muted: false))
+        fake.rounding = { Self.earPods[$0] ?? $0 }
+
+        #expect(try fake.press(.down) == .init(volume: 7.0 / 16, muted: nil))
+        #expect(fake.log == ["volume \(8.0 / 16)", "volume \(7.0 / 16)"])
+    }
+
+    /// A device that can't go any further (stuck at its top level) ends the search at the end of the scale.
+    @MainActor
+    @Test func pressStopsAtTheEndOfTheScale() throws {
+        let fake = FakeDeviceVolume(current: DeviceVolume(deviceUID: "d", deviceName: "D", volume: 14.0 / 16, muted: false))
+        fake.rounding = { _ in 14.0 / 16 }
+
+        #expect(try fake.press(.up) == .init(volume: 1, muted: nil))
+        #expect(fake.log == ["volume \(15.0 / 16)", "volume 1.0"])
+        fake.current?.volume = 1
+        #expect(try fake.press(.up) == .init(volume: 1, muted: nil))
+        #expect(fake.log.count == 3)
+    }
 }

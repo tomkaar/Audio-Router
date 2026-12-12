@@ -56,6 +56,8 @@ final class FakeDeviceVolume: DeviceVolumeControl {
     var current: DeviceVolume?
     /// Every set, in order: what reached the "device".
     private(set) var log: [String] = []
+    /// What the "device" keeps for a level it's sent, like hardware with steps of its own (nil: exactly what's sent).
+    var rounding: ((Double) -> Double)?
 
     init(target: DeviceVolumeTarget? = .systemDefault,
          current: DeviceVolume? = DeviceVolume(deviceUID: "FakeSpeakers", deviceName: "Fake Speakers", volume: 0.5, muted: false)) {
@@ -66,7 +68,7 @@ final class FakeDeviceVolume: DeviceVolumeControl {
     func setVolume(_ volume: Double) throws(DeviceVolumeError) {
         guard current != nil else { throw .noDevice("There's no default output device") }
         guard current?.volume != nil else { throw .unsupported("Fake Speakers has no volume control AudioRouter can set") }
-        current?.volume = volume
+        current?.volume = rounding?(volume) ?? volume
         log.append("volume \(volume)")
     }
 

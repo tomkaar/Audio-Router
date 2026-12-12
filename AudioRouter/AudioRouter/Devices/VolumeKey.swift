@@ -20,7 +20,7 @@ enum VolumeKey: Sendable, CustomStringConvertible {
             return Change(volume: nil, muted: !muted)
         case .up, .down:
             guard let volume = current.volume else { return nil }
-            let next = Self.step(volume, up: self == .up, steps: fine ? Self.fineSteps : Self.steps)
+            let next = Self.step(volume, up: self == .up, steps: Self.steps(fine: fine))
             // Unmute only a device that's muted (and can mute): nothing to send otherwise.
             return Change(volume: next, muted: current.muted == true ? false : nil)
         }
@@ -36,6 +36,8 @@ enum VolumeKey: Sendable, CustomStringConvertible {
         let next = up ? (position + tolerance).rounded(.down) + 1 : (position - tolerance).rounded(.up) - 1
         return min(max(next, 0), n) / n
     }
+
+    static func steps(fine: Bool) -> Int { fine ? fineSteps : steps }
 
     /// What to send to the device: nil fields stay as they are.
     struct Change: Equatable, Sendable {
@@ -54,12 +56,29 @@ enum VolumeKey: Sendable, CustomStringConvertible {
 
 extension DeviceVolumeControl {
     /// Presses `key` on this device: works out the change and applies it.
-    /// - Returns: the change made, or nil if the device can't do it (not connected, or no such control).
+    ///
+    /// A device keeps only levels of its own (steps in dB), and rounds what it's sent to the nearest one: the wired
+    /// EarPods keep 0.1225 for 0.125. When that rounding lands back where the press started (or behind it), the press
+    /// did nothing, and the next one would compute the same step and do nothing again: stuck. So it goes on to the
+    /// following step until the level really moves, or the scale ends.
+    ///
+    /// - Returns: the change made (the volume last sent), or nil if the device can't do it (not connected, or no such
+    ///   control).
     @discardableResult
     func press(_ key: VolumeKey, fine: Bool = false) throws(DeviceVolumeError) -> VolumeKey.Change? {
-        guard let current, let change = key.change(for: current, fine: fine) else { return nil }
+        guard let current, var change = key.change(for: current, fine: fine) else { return nil }
         // Volume first, then unmute: unmuting first would play a moment at the old level.
-        if let volume = change.volume { try setVolume(volume) }
+        if var volume = change.volume, let before = current.volume {
+            let up = key == .up
+            let end: Double = up ? 1 : 0
+            try setVolume(volume)
+            // `current` is re-read by the set: what the device really kept.
+            while volume != end, let after = self.current?.volume, up ? after <= before : after >= before {
+                volume = VolumeKey.step(volume, up: up, steps: VolumeKey.steps(fine: fine))
+                try setVolume(volume)
+            }
+            change.volume = volume
+        }
         if let muted = change.muted { try setMuted(muted) }
         return change
     }
