@@ -1,8 +1,18 @@
 import { Action, ActionPanel, Color, Icon, Keyboard, List, open, showHUD, showToast, Toast } from "@raycast/api";
 
-import { deleteActiveAudioDevice, Device, hideDevice, putActiveAudioDevice, showDevice } from "./api";
+import { deleteActiveAudioDevice, Device, hideDevice, putActiveAudioDevice, putDeviceVolume, showDevice } from "./api";
 import { HelperUnavailable, isHelperUnavailable, messageOf, useHelperState } from "./helper-state";
-import { defaultFirst, formatVolume, pickable, volumeBar, withActiveAudioDevice, withHidden } from "./state-updates";
+import {
+  defaultFirst,
+  formatVolume,
+  pickable,
+  stepVolume,
+  volumeBar,
+  volumeChange,
+  withActiveAudioDevice,
+  withDevice,
+  withHidden,
+} from "./state-updates";
 
 /**
  * Active Audio Device: pick the device the volume keys (F10/F11/F12) control instead of the system default output.
@@ -13,6 +23,9 @@ import { defaultFirst, formatVolume, pickable, volumeBar, withActiveAudioDevice,
  *
  * An active device that's unplugged stays set: it gets its own row on top (under its remembered name), since it
  * isn't in the device list, and the keys work as usual until it's back.
+ *
+ * Louder (⌥→) and Quieter (⌥←) change a device's own volume, as in Route App Audio: 5% steps, and Louder while muted
+ * also unmutes. Any device, active or not.
  *
  * Hide Device (⌃H) takes a device you never use out of this list, Route to ▸ and the Output Levels widget; Hidden
  * Devices at the bottom lists them (unplugged ones too) with Show Device. A hidden device still in use (the default
@@ -98,6 +111,47 @@ export default function Command() {
       });
     }
   }
+
+  /** Like Route App Audio: picking the current level says so; a pick while muted also unmutes. */
+  async function setVolume(device: Device, volume: number) {
+    if (device.volume === undefined) return;
+    const change = volumeChange(device.name, { volume: device.volume, muted: device.muted === true }, volume);
+    if ("already" in change) {
+      await showToast({ style: Toast.Style.Success, title: change.already });
+      return;
+    }
+    try {
+      await mutate(putDeviceVolume(device.uid, change.changes), {
+        optimisticUpdate: (current) => current && withDevice(current, { ...device, ...change.changes }),
+      });
+      await showToast({ style: Toast.Style.Success, title: change.message });
+    } catch (error) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: `Couldn't change ${device.name}'s volume`,
+        message: messageOf(error),
+      });
+    }
+  }
+
+  // Always there, also at 100%/0% (the toast then says so), so a key press always gives feedback.
+  const volumeActions = (device: Device) =>
+    device.volume !== undefined && (
+      <ActionPanel.Section>
+        <Action
+          title="Louder"
+          icon={Icon.SpeakerUp}
+          shortcut={{ modifiers: ["opt"], key: "arrowRight" }}
+          onAction={() => setVolume(device, stepVolume(device.volume!, "up"))}
+        />
+        <Action
+          title="Quieter"
+          icon={Icon.SpeakerDown}
+          shortcut={{ modifiers: ["opt"], key: "arrowLeft" }}
+          onAction={() => setVolume(device, stepVolume(device.volume!, "down"))}
+        />
+      </ActionPanel.Section>
+    );
 
   const hideAction = (device: Device) =>
     device.isHidden ? (
@@ -193,6 +247,7 @@ export default function Command() {
                     />
                     {hideAction(device)}
                   </ActionPanel.Section>
+                  {volumeActions(device)}
                   {sharedActions}
                 </ActionPanel>
               }
