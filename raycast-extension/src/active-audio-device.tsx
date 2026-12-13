@@ -137,11 +137,11 @@ export default function Command() {
               title={device.name}
               keywords={[device.uid, device.transport]}
               accessories={[
+                ...levelAccessories(device, isActive),
+                ...(isActive ? [{ tag: { value: "Volume Keys", color: Color.Green } }] : []),
                 ...(device.isDefault
                   ? [{ tag: "Default", tooltip: "The output selected in System Settings ▸ Sound" }]
                   : []),
-                ...levelAccessories(device, isActive),
-                ...(isActive ? [{ tag: { value: "Volume Keys", color: Color.Green } }] : []),
               ]}
               actions={
                 <ActionPanel>
@@ -179,10 +179,10 @@ function levelAccessories(device: Device, isActive: boolean): List.Item.Accessor
     ];
   }
   return [
-    { text: volumeBar(device.volume), tooltip: "The device's own volume" },
     device.muted
       ? { icon: Icon.SpeakerOff, text: "Muted", tooltip: `Unmutes at ${formatVolume(device.volume)}` }
       : { text: formatVolume(device.volume) },
+    { text: volumeBar(device.volume), tooltip: "The device's own volume" },
   ];
 }
 

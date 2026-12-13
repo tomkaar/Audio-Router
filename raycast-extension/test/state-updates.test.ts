@@ -185,12 +185,13 @@ test("withActiveAudioDevice sets a connected device, and undefined removes the f
   assert.deepEqual(cleared, state);
 });
 
-test("volumeBar fills the nearest number of segments", () => {
-  assert.equal(volumeBar(0.6), "▰▰▰▰▰▰▱▱▱▱");
-  assert.equal(volumeBar(0), "▱▱▱▱▱▱▱▱▱▱");
-  assert.equal(volumeBar(1), "▰▰▰▰▰▰▰▰▰▰");
-  assert.equal(volumeBar(0.04), "▱▱▱▱▱▱▱▱▱▱");
-  assert.equal(volumeBar(0.06), "▰▱▱▱▱▱▱▱▱▱");
+test("volumeBar puts the knob on the nearest segment", () => {
+  assert.equal(volumeBar(0.6), "━━━━━━●────");
+  assert.equal(volumeBar(0), "●──────────");
+  assert.equal(volumeBar(1), "━━━━━━━━━━●");
+  assert.equal(volumeBar(0.04), "●──────────");
+  assert.equal(volumeBar(0.06), "━●─────────");
+  assert.equal(volumeBar(1.5), "━━━━━━━━━━●");
 });
 
 test("volumeChange: already there, a plain change, or a change that also unmutes", () => {

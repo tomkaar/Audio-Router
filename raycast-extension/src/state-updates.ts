@@ -190,10 +190,13 @@ export function defaultFirst(devices: Device[]): Device[] {
   return [...devices.filter((d) => d.isDefault), ...devices.filter((d) => !d.isDefault)];
 }
 
-/** A text "slider" for a list row, which can't show a real one: 0.6 → "▰▰▰▰▰▰▱▱▱▱". Rounds to the nearest segment. */
+/**
+ * A text slider for a list row, which can't show a real one: 0.6 → "━━━━━━●────", like the macOS volume slider.
+ * The knob sits on the nearest segment, so the string is always `segments + 1` characters and rows line up.
+ */
 export function volumeBar(volume: number, segments = 10): string {
   const filled = Math.min(segments, Math.max(0, Math.round(volume * segments)));
-  return "▰".repeat(filled) + "▱".repeat(segments - filled);
+  return "━".repeat(filled) + "●" + "─".repeat(segments - filled);
 }
 
 /**
