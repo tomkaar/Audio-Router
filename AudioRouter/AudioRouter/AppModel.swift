@@ -27,6 +27,12 @@ final class AppModel {
     /// The active audio device's own volume and mute (phase 10): what the volume keys change while one is set.
     /// Its target follows `store.activeAudioDevice` (see `trackActiveAudioDevice`).
     @ObservationIgnored let activeDeviceVolume: any DeviceVolumeControl
+    /// Every connected output device's own volume and mute, by UID: the levels in the API's device list. One watcher
+    /// per device (it listens, so changes made anywhere show up live), kept in step with the device list by
+    /// `trackDeviceVolumes`. Observed on purpose: a watcher appearing for a newly plugged device must trigger a fresh
+    /// state event, or the device would show without its level until something else changed.
+    private(set) var deviceVolumes: [String: any DeviceVolumeControl] = [:]
+    @ObservationIgnored private let makeDeviceVolume: @MainActor (DeviceVolumeTarget) -> any DeviceVolumeControl
     /// Subscribers of `GET /v1/events`. Created lazily: its snapshot closure needs `self`.
     @ObservationIgnored private(set) lazy var stateEvents = StateEvents { [unowned self] in self.encodedStateForAPI() }
     /// Accessibility, which taking over the volume keys needs (phase 10).
@@ -58,9 +64,11 @@ final class AppModel {
         accessibility: AccessibilityPermission = AccessibilityPermission(),
         keyTap: any VolumeKeyTapping = CGEventVolumeKeyTap(),
         hud: any VolumeHUDPresenting = VolumeHUDController(),
+        deviceVolume: @escaping @MainActor (DeviceVolumeTarget) -> any DeviceVolumeControl = { CoreAudioDeviceVolume(target: $0) },
         socketURL: URL? = SocketServer.defaultSocketURL
     ) {
         self.hud = hud
+        self.makeDeviceVolume = deviceVolume
         self.permission = permission
         self.accessibility = accessibility
         self.keyTap = keyTap
@@ -103,6 +111,7 @@ final class AppModel {
         reconcileAndTrack()
         trackActiveAudioDevice()
         trackVolumeKeys()
+        trackDeviceVolumes()
         startServer()
 
         if let interval = permissionPollInterval {
@@ -126,6 +135,7 @@ final class AppModel {
         stateEvents.finishAll()   // end open event streams cleanly before the server closes their connections
         server?.stop()
         router.stopAll()
+        deviceVolumes = [:]  // dropping the watchers removes their listeners
         devices.stop()
         processes.stop()
     }
@@ -182,6 +192,23 @@ final class AppModel {
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in self?.trackActiveAudioDevice() }
         }
+    }
+
+    /// One device-volume watcher per connected output device, now and after every change of the device list: a new
+    /// device gets one, an unplugged device's is dropped, the others are kept (so their listeners aren't rebuilt).
+    private func trackDeviceVolumes() {
+        guard isStarted else { return }
+        let uids = withObservationTracking {
+            devices.devices.map(\.uid)
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in self?.trackDeviceVolumes() }
+        }
+        var updated = deviceVolumes.filter { uids.contains($0.key) }
+        for uid in uids where updated[uid] == nil {
+            updated[uid] = makeDeviceVolume(.device(uid: uid))
+        }
+        // The watchers aren't Equatable; the set of devices tells whether anything changed.
+        if Set(updated.keys) != Set(deviceVolumes.keys) { deviceVolumes = updated }
     }
 
     // MARK: Volume keys (phase 10)

@@ -33,6 +33,10 @@ export interface Device {
   name: string;
   transport: Transport;
   isDefault: boolean;
+  /** The device's own volume, 0…1; absent without a volume control (often HDMI/DisplayPort). */
+  volume?: number;
+  /** The device's own mute; absent if it can't mute. */
+  muted?: boolean;
 }
 
 export interface App {

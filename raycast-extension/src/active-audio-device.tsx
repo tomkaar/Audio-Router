@@ -1,14 +1,14 @@
 import { Action, ActionPanel, Color, Icon, Keyboard, List, open, showHUD, showToast, Toast } from "@raycast/api";
 
-import { ActiveAudioDevice, deleteActiveAudioDevice, Device, putActiveAudioDevice } from "./api";
+import { deleteActiveAudioDevice, Device, putActiveAudioDevice } from "./api";
 import { HelperUnavailable, isHelperUnavailable, messageOf, useHelperState } from "./helper-state";
 import { defaultFirst, formatVolume, volumeBar, withActiveAudioDevice } from "./state-updates";
 
 /**
  * Active Audio Device: pick the device the volume keys (F10/F11/F12) control instead of the system default output.
  *
- * Lists the connected output devices, the same ones as Route App Audio's "Route to ▸", with a check on the active
- * one. ↵ makes a device active and closes Raycast with a HUD. While one is set, every row also has
+ * Lists the connected output devices, the same ones as Route App Audio's "Route to ▸", the system default first, each
+ * with its own live volume bar, and a check on the active one. ↵ makes a device active and closes Raycast with a HUD. While one is set, every row also has
  * "Reset Audio Device" (⌃X), the same as the Reset Audio Device command.
  *
  * An active device that's unplugged stays set: it gets its own row on top (under its remembered name), since it
@@ -140,7 +140,7 @@ export default function Command() {
                 ...(device.isDefault
                   ? [{ tag: "Default", tooltip: "The output selected in System Settings ▸ Sound" }]
                   : []),
-                ...(isActive ? levelAccessories(active) : []),
+                ...levelAccessories(device, isActive),
                 ...(isActive ? [{ tag: { value: "Volume Keys", color: Color.Green } }] : []),
               ]}
               actions={
@@ -163,16 +163,26 @@ export default function Command() {
   );
 }
 
-/** The active device's own level, as the volume keys change it: a bar and a percentage, or Muted. */
-function levelAccessories(active: ActiveAudioDevice): List.Item.Accessory[] {
-  if (active.volume === undefined) {
-    return [{ text: "No volume control", tooltip: "The volume keys go to macOS for this device" }];
+/**
+ * A device's own level, live (the volume keys change the active one's): a bar and a percentage, or Muted. Every row
+ * has one, so it's easy to see how loud a device is before making it the one the keys control.
+ */
+function levelAccessories(device: Device, isActive: boolean): List.Item.Accessory[] {
+  if (device.volume === undefined) {
+    return [
+      {
+        text: device.muted ? "Muted · No volume control" : "No volume control",
+        tooltip: isActive
+          ? "The volume keys go to macOS for this device"
+          : "This device's level is set on the device itself",
+      },
+    ];
   }
   return [
-    { text: volumeBar(active.volume), tooltip: "The device's own volume" },
-    active.muted
-      ? { icon: Icon.SpeakerOff, text: "Muted", tooltip: `Unmutes at ${formatVolume(active.volume)}` }
-      : { text: formatVolume(active.volume) },
+    { text: volumeBar(device.volume), tooltip: "The device's own volume" },
+    device.muted
+      ? { icon: Icon.SpeakerOff, text: "Muted", tooltip: `Unmutes at ${formatVolume(device.volume)}` }
+      : { text: formatVolume(device.volume) },
   ];
 }
 

@@ -86,8 +86,11 @@ extension AppModel {
             version: AudioRouterApp.version,
             permission: permission.status.rawValue,
             devices: devices.devices.map { device in
-                API.Device(uid: device.uid, name: device.name, transport: device.transport.apiCode,
-                           isDefault: device.uid == devices.defaultOutputUID)
+                // Only a level that's really this device's (a watcher still resolving reads nothing).
+                let level = deviceVolumes[device.uid]?.current.flatMap { $0.deviceUID == device.uid ? $0 : nil }
+                return API.Device(uid: device.uid, name: device.name, transport: device.transport.apiCode,
+                                  isDefault: device.uid == devices.defaultOutputUID,
+                                  volume: level?.volume, muted: level?.muted)
             },
             apps: processes.apps.map { API.App(bundleId: $0.bundleID, name: $0.name, isPlaying: $0.isPlaying) },
             rules: store.rules.values

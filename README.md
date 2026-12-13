@@ -100,7 +100,7 @@ keys, devices plugged in, apps starting to play and changes from elsewhere show 
 
 Volume only ever turns an app down (100 % = as the app plays it) and comes on top of the device's own volume.
 
-**Active Audio Device** lists the output devices; ↵ makes one the device the volume keys (F10/F11/F12) control
+**Active Audio Device** lists the output devices, the system default first, each with its own volume bar; ↵ makes one the device the volume keys (F10/F11/F12) control
 instead of the system default output. **Reset Audio Device** (also ⌃X in that list) hands the keys back to macOS.
 The choice is saved in rules.json and survives unplugging: while the device is missing, the keys work as usual.
 Taking the keys needs **Accessibility** (System Settings ▸ Privacy & Security ▸ Accessibility): AudioRouter asks the

@@ -13,6 +13,7 @@ import {
   withActiveAudioDevice,
   withoutRule,
   withRule,
+  defaultFirst,
   withDestination,
   withoutDestination,
   refOf,
@@ -274,4 +275,13 @@ test("withRule onto an extra destination's device merges them, at the main desti
 test("refOf names a destination for the API path", () => {
   assert.equal(refOf({ followsSystemDefault: true, volume: 1, muted: false, status: "active" }), "default");
   assert.deepEqual(refOf(state.rules[0].destinations[0]), { deviceUID: "earpods-uid" });
+});
+
+test("defaultFirst puts the default output on top and keeps the others in order", () => {
+  const usb: Device = { uid: "usb", name: "Another", transport: "usb", isDefault: false };
+  assert.deepEqual(
+    defaultFirst([earpods, usb, speakers]).map((d) => d.name),
+    ["MacBook Pro Speakers", "EarPods", "Another"],
+  );
+  assert.deepEqual(defaultFirst([earpods]), [earpods], "no default: unchanged");
 });

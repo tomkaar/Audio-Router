@@ -69,6 +69,11 @@ enum API {
         /// "virtual" | "aggregate" | "other"
         let transport: String
         let isDefault: Bool
+        /// The device's own volume, 0…1 (what the volume keys or Control Center change for it). Absent if it has no
+        /// volume control (often HDMI/DisplayPort), or for a moment after it's plugged in.
+        let volume: Double?
+        /// The device's own mute. Absent if it can't mute.
+        let muted: Bool?
     }
 
     struct App: Codable, Equatable, Sendable {

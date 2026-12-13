@@ -84,8 +84,8 @@ Everything a client shows, in one response.
   "version": "0.1.0",
   "permission": "granted",
   "devices": [
-    { "uid": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1", "name": "EarPods", "transport": "usb", "isDefault": false },
-    { "uid": "BuiltInSpeakerDevice", "name": "MacBook Pro Speakers", "transport": "built-in", "isDefault": true }
+    { "uid": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1", "name": "EarPods", "transport": "usb", "isDefault": false, "volume": 0.5, "muted": false },
+    { "uid": "BuiltInSpeakerDevice", "name": "MacBook Pro Speakers", "transport": "built-in", "isDefault": true, "volume": 0.6, "muted": false }
   ],
   "apps": [
     { "bundleId": "com.apple.Music", "name": "Music", "isPlaying": true },
@@ -132,6 +132,8 @@ Everything a client shows, in one response.
 | `devices[].uid` | stable identifier; survives reconnects and reboots. Use it in `PUT` |
 | `devices[].transport` | see [Transport](#transport) |
 | `devices[].isDefault` | the output selected in System Settings ▸ Sound. At most one device |
+| `devices[].volume` | optional: the device's **own** volume, 0…1 (what Control Center or the volume keys change for it), read live. Absent if it has no volume control (often HDMI/DisplayPort), or for a moment after it's plugged in |
+| `devices[].muted` | optional: the device's own mute. Absent if it can't mute |
 | `apps` | apps with audio processes right now (connected to the audio system, playing or not), sorted by name. Helper processes (Safari's WebKit GPU process, Chrome's helpers) are folded into their app. Excludes AudioRouter itself |
 | `apps[].isPlaying` | the app, or one of its helpers, is sending audio to an output |
 | `rules` | every saved rule, sorted by app name |
@@ -394,7 +396,14 @@ export type Transport =
   | "built-in" | "usb" | "bluetooth" | "bluetooth-le" | "hdmi" | "displayport"
   | "airplay" | "thunderbolt" | "virtual" | "aggregate" | "other";
 
-export interface Device { uid: string; name: string; transport: Transport; isDefault: boolean }
+export interface Device {
+  uid: string;
+  name: string;
+  transport: Transport;
+  isDefault: boolean;
+  volume?: number;
+  muted?: boolean;
+}
 export interface App { bundleId: string; name: string; isPlaying: boolean }
 export interface Rule {
   bundleId: string;

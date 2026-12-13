@@ -25,6 +25,12 @@ struct APIRoutesTests {
             activeDeviceVolume: activeVolume,
             accessibility: accessibility.permission(),
             keyTap: keyTap,
+            // Every device at 25%, unmuted: predictable, whatever the real devices are set to.
+            deviceVolume: { target in
+                guard case .device(let uid) = target else { return FakeDeviceVolume(target: target, current: nil) }
+                return FakeDeviceVolume(target: target, current: DeviceVolume(deviceUID: uid, deviceName: uid,
+                                                                             volume: 0.25, muted: false))
+            },
             socketURL: nil
         )
         model.start(requestPermission: false, permissionPollInterval: nil)
@@ -70,6 +76,26 @@ struct APIRoutesTests {
         #expect(state.rules.isEmpty)
     }
 
+    /// Every connected device has its own level in the list, from its own watcher; a device without a volume control
+    /// (or a watcher that reads another device) has none.
+    @Test func everyDeviceHasItsOwnLevel() throws {
+        let state = try decode(API.State.self, try call("GET", "/v1/state"))
+        #expect(!state.devices.isEmpty)
+        #expect(state.devices.allSatisfy { $0.volume == 0.25 && $0.muted == false })
+        #expect(Set(model.deviceVolumes.keys) == Set(state.devices.map(\.uid)))
+        #expect(model.deviceVolumes.values.allSatisfy { if case .device = $0.target { true } else { false } })
+
+        let watcher = try #require(model.deviceVolumes[speakers.uid] as? FakeDeviceVolume)
+        watcher.current = DeviceVolume(deviceUID: speakers.uid, deviceName: "S", volume: nil, muted: true)
+        let noVolume = try decode(API.State.self, try call("GET", "/v1/state")).devices.first { $0.uid == speakers.uid }
+        #expect(noVolume?.volume == nil)
+        #expect(noVolume?.muted == true)
+
+        watcher.current = DeviceVolume(deviceUID: "SomethingElse", deviceName: "X", volume: 0.9, muted: false)
+        let other = try decode(API.State.self, try call("GET", "/v1/state")).devices.first { $0.uid == speakers.uid }
+        #expect(other?.volume == nil)
+    }
+
     /// The field names are the contract with Raycast: pin them, so a rename can't slip through.
     @Test func jsonFieldNamesAreTheContract() throws {
         _ = try call("PUT", "/v1/rules/com.example.app", body: putBody(speakers.uid, appName: "Example"))
@@ -79,7 +105,7 @@ struct APIRoutesTests {
         #expect(Set(system.keys) == ["deviceUID", "deviceName", "volume", "muted"])
 
         let device = try #require((json["devices"] as? [[String: Any]])?.first)
-        #expect(Set(device.keys) == ["uid", "name", "transport", "isDefault"])
+        #expect(Set(device.keys) == ["uid", "name", "transport", "isDefault", "volume", "muted"])
         let rule = try #require((json["rules"] as? [[String: Any]])?.first)
         #expect(Set(rule.keys) == ["bundleId", "appName", "deviceUID", "followsSystemDefault", "deviceName", "volume",
                                    "muted", "status", "destinations"])  // no "error" unless failed
