@@ -27,7 +27,12 @@ import {
 } from "../src/state-updates.ts";
 
 const earpods: Device = { uid: "earpods-uid", name: "EarPods", transport: "usb", isDefault: false };
-const speakers: Device = { uid: "BuiltInSpeakerDevice", name: "MacBook Pro Speakers", transport: "built-in", isDefault: true };
+const speakers: Device = {
+  uid: "BuiltInSpeakerDevice",
+  name: "MacBook Pro Speakers",
+  transport: "built-in",
+  isDefault: true,
+};
 
 const state: State = {
   version: "0.1.0",
@@ -172,7 +177,10 @@ test("formatVolume rounds to whole percents", () => {
 
 test("withSystemVolume changes only what it's given, and is a no-op without a default output", () => {
   const withSystem = { ...state, systemVolume: { deviceUID: "spk", deviceName: "Speakers", volume: 0.5, muted: true } };
-  assert.deepEqual(withSystemVolume(withSystem, { volume: 0.3 }).systemVolume, { ...withSystem.systemVolume, volume: 0.3 });
+  assert.deepEqual(withSystemVolume(withSystem, { volume: 0.3 }).systemVolume, {
+    ...withSystem.systemVolume,
+    volume: 0.3,
+  });
   assert.equal(withSystemVolume(state, { muted: true }), state);
 });
 
@@ -348,7 +356,11 @@ test("overview counts apps, and routes per device, playing or not", () => {
     status,
   });
   const rules: Rule[] = [
-    { ...state.rules[0], appName: "Music", destinations: [destination("EarPods", "active"), destination("Speakers", "active")] },
+    {
+      ...state.rules[0],
+      appName: "Music",
+      destinations: [destination("EarPods", "active"), destination("Speakers", "active")],
+    },
     { ...state.rules[0], appName: "Zoom", destinations: [destination("Sony", "device-missing")] },
     { ...state.rules[0], appName: "Safari", destinations: [destination("EarPods", "waiting-for-app")] },
   ];
@@ -380,11 +392,33 @@ test("withHidden marks the device and keeps hiddenDevices in step", () => {
 
   const shown = withHidden(gone, earpods.uid, "EarPods", false);
   assert.equal(shown.devices.find((d) => d.uid === earpods.uid)?.isHidden, false);
-  assert.deepEqual(shown.hiddenDevices?.map((h) => h.deviceUID), ["unplugged"]);
+  assert.deepEqual(
+    shown.hiddenDevices?.map((h) => h.deviceUID),
+    ["unplugged"],
+  );
 });
 
-test("settingsToSync sends only a setting that differs, and nothing to a helper without settings", () => {
-  assert.deepEqual(settingsToSync({ showVolumeHUD: true }, { showVolumeHUD: false }), { showVolumeHUD: false });
-  assert.equal(settingsToSync({ showVolumeHUD: false }, { showVolumeHUD: false }), undefined);
-  assert.equal(settingsToSync(undefined, { showVolumeHUD: false }), undefined);
+test("settingsToSync sends only the settings that differ, and nothing to a helper without settings", () => {
+  const helper = { showVolumeHUD: true, volumeHUDPosition: "topRight" } as const;
+  const off = { showVolumeHUD: false, volumeHUDPosition: "topRight" } as const;
+  assert.deepEqual(settingsToSync(helper, off), { showVolumeHUD: false });
+  assert.deepEqual(settingsToSync(helper, { showVolumeHUD: true, volumeHUDPosition: "topMiddle" }), {
+    volumeHUDPosition: "topMiddle",
+  });
+  assert.deepEqual(settingsToSync(helper, { showVolumeHUD: false, volumeHUDPosition: "topLeft" }), {
+    showVolumeHUD: false,
+    volumeHUDPosition: "topLeft",
+  });
+  assert.equal(settingsToSync(helper, helper), undefined);
+  assert.equal(settingsToSync(undefined, off), undefined);
+});
+
+test("settingsToSync leaves the position out for a helper older than it", () => {
+  assert.equal(
+    settingsToSync({ showVolumeHUD: true }, { showVolumeHUD: true, volumeHUDPosition: "topLeft" }),
+    undefined,
+  );
+  assert.deepEqual(settingsToSync({ showVolumeHUD: true }, { showVolumeHUD: false, volumeHUDPosition: "topLeft" }), {
+    showVolumeHUD: false,
+  });
 });

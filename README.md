@@ -105,11 +105,12 @@ instead of the system default output; **⌥→ Louder** and **⌥← Quieter** c
 The choice is saved in rules.json and survives unplugging: while the device is missing, the keys work as usual.
 Taking the keys needs **Accessibility** (System Settings ▸ Privacy & Security ▸ Accessibility): AudioRouter asks the
 first time you pick a device, and only uses it while one is set. ⌥⇧ + a volume key gives quarter steps, as on macOS.
-macOS doesn't show its volume overlay for keys AudioRouter takes, so AudioRouter shows its own (top right: the
-device's name and level). **Volume Overlay** in Raycast Settings ▸ Extensions ▸ Audio Router turns it off or on. The
-extension sends it to the helper the next time a command or widget runs, and the helper saves it in rules.json as
-`"settings": { "showVolumeHUD": … }` (missing = on). The Raycast setting wins: a hand-edit of rules.json is undone at
-that next run.
+macOS doesn't show its volume overlay for keys AudioRouter takes, so AudioRouter shows its own (the device's
+name and level). In Raycast Settings ▸ Extensions ▸ Audio Router, **Volume Overlay** turns it off or on and **Volume
+Overlay Position** puts it top left, top middle or top right (the default). The extension sends them to the helper the
+next time a command or widget runs, and the helper saves them in rules.json as
+`"settings": { "showVolumeHUD": …, "volumeHUDPosition": … }` (missing = on, top right). The Raycast settings win: a
+hand-edit of rules.json is undone at that next run.
 
 **Hide Device** (⌃H in Active Audio Device, or a ring's actions in Output Levels) takes a device you never use, such as
 a monitor's DisplayPort audio, out of Active Audio Device, Route to ▸ and Output Levels. It's saved in rules.json

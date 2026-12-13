@@ -148,13 +148,19 @@ export interface State {
 }
 
 export interface Settings {
-  /** AudioRouter's own volume overlay (top right) for the volume keys it takes. */
+  /** AudioRouter's own volume overlay for the volume keys it takes. */
   showVolumeHUD: boolean;
+  /** Where that overlay shows. Absent from helpers older than the setting. */
+  volumeHUDPosition?: VolumeHUDPosition;
 }
+
+/** Along the top of the screen with the mouse, under the menu bar. */
+export type VolumeHUDPosition = "topLeft" | "topMiddle" | "topRight";
 
 /** What's left out keeps its value. */
 export interface PutSettingsBody {
   showVolumeHUD?: boolean;
+  volumeHUDPosition?: VolumeHUDPosition;
 }
 
 /**

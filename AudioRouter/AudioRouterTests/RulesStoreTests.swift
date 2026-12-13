@@ -343,17 +343,19 @@ struct RulesStoreTests {
     /// Defaults with no file, and the settings are always written (so they can be found and edited by hand).
     @Test func settingsDefaultToTheOverlayOnAndAreWritten() throws {
         let store = RulesStore(fileURL: fileURL)
-        #expect(store.settings == Settings(showVolumeHUD: true))
+        #expect(store.settings == Settings(showVolumeHUD: true, volumeHUDPosition: .topRight))
         try store.upsert(Rule(bundleID: "com.apple.Music", deviceUID: "earpods"))
-        #expect(try String(contentsOf: fileURL, encoding: .utf8).contains(#""showVolumeHUD" : true"#))
+        let saved = try String(contentsOf: fileURL, encoding: .utf8)
+        #expect(saved.contains(#""showVolumeHUD" : true"#))
+        #expect(saved.contains(#""volumeHUDPosition" : "topRight""#))
     }
 
     @Test func settingsLoadBackAndSurviveOtherChanges() throws {
         let store = RulesStore(fileURL: fileURL)
-        try store.setSettings(Settings(showVolumeHUD: false))
+        try store.setSettings(Settings(showVolumeHUD: false, volumeHUDPosition: .topMiddle))
         try store.upsert(Rule(bundleID: "com.apple.Music", deviceUID: "earpods"))
         try store.hide(HiddenDevice(deviceUID: "lg"))
-        #expect(RulesStore(fileURL: fileURL).settings.showVolumeHUD == false)
+        #expect(RulesStore(fileURL: fileURL).settings == Settings(showVolumeHUD: false, volumeHUDPosition: .topMiddle))
     }
 
     /// No `settings`, or an empty one: the overlay is on.
@@ -363,7 +365,15 @@ struct RulesStoreTests {
         try write(#"{ "version": 1, "rules": [], "settings": {} }"#)
         let store = RulesStore(fileURL: fileURL)
         #expect(store.loadError == nil)
-        #expect(store.settings.showVolumeHUD == true)
+        #expect(store.settings == Settings())
+    }
+
+    /// A position this version doesn't know (hand-edited, or from a newer version) is top right; the rest still loads.
+    @Test func unknownOverlayPositionLoadsAsTopRight() throws {
+        try write(#"{ "version": 1, "rules": [], "settings": { "showVolumeHUD": false, "volumeHUDPosition": "bottomLeft" } }"#)
+        let store = RulesStore(fileURL: fileURL)
+        #expect(store.loadError == nil)
+        #expect(store.settings == Settings(showVolumeHUD: false, volumeHUDPosition: .topRight))
     }
 
     @Test func corruptFileIsMovedAsideAndWeStartEmpty() throws {

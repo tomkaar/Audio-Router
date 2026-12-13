@@ -158,6 +158,16 @@ struct VolumeKeysModelTests {
         #expect(hud.shown.count == 2)
     }
 
+    /// The overlay goes where the setting says, read at each press (a change applies to the next one).
+    @Test func overlayShowsAtTheSettingsPosition() throws {
+        try setActive()
+        activeVolume.current = earpods
+        _ = model.handleVolumeKey(.init(key: .up, isDown: true))
+        try model.store.setSettings(Settings(volumeHUDPosition: .topLeft))
+        _ = model.handleVolumeKey(.init(key: .up, isDown: true))
+        #expect(hud.positions == [.topRight, .topLeft])
+    }
+
     /// Whenever we can't do what the key asks, macOS gets it: the keys never just stop working.
     @Test func keysWeCantHandleGoToMacOS() throws {
         let up = VolumeKeyPress(key: .up, isDown: true)
@@ -189,6 +199,23 @@ struct VolumeKeysModelTests {
 }
 
 struct VolumeHUDViewTests {
+    /// A 1000×800 visible frame starting at (100, 50): left, middle and right along its top, 12 from the edges.
+    @Test func frameFollowsThePosition() {
+        let visible = CGRect(x: 100, y: 50, width: 1000, height: 800)
+        let size = CGSize(width: 280, height: 70)
+        func x(_ position: VolumeHUDPosition) -> CGFloat {
+            VolumeHUDController.frame(size: size, at: position, in: visible).minX
+        }
+        #expect(x(.topLeft) == 112)
+        #expect(x(.topMiddle) == 460)   // 100 + 500 − 140: centred
+        #expect(x(.topRight) == 808)    // 1100 − 280 − 12
+        for position in VolumeHUDPosition.allCases {
+            let frame = VolumeHUDController.frame(size: size, at: position, in: visible)
+            #expect(frame.maxY == 838)  // 850 − 12: under the menu bar
+            #expect(frame.size == size)
+        }
+    }
+
     @Test func segmentsFillWholeThenPartial() {
         #expect(VolumeHUDView.fills(level: 0, segments: 4) == [0, 0, 0, 0])
         #expect(VolumeHUDView.fills(level: 0.5, segments: 4) == [1, 1, 0, 0])

@@ -12,7 +12,7 @@ import Observation
 ///   ],
 ///   "activeAudioDevice" : { "deviceName" : "EarPods", "deviceUID" : "AppleUSBAudioEngine:…" },
 ///   "hiddenDevices" : [ { "deviceName" : "LG ULTRAGEAR", "deviceUID" : "1E6DD35B-…_0C80D020" } ],
-///   "settings" : { "showVolumeHUD" : true },
+///   "settings" : { "showVolumeHUD" : true, "volumeHUDPosition" : "topRight" },
 ///   "version" : 1
 /// }
 /// ```
@@ -130,7 +130,7 @@ final class RulesStore {
     func setSettings(_ updated: Settings) throws {
         guard updated != settings else { return }
         try commit(settings: updated)
-        Log.rules.info("Settings saved: volume overlay \(updated.showVolumeHUD ? "on" : "off", privacy: .public)")
+        Log.rules.info("Settings saved: volume overlay \(updated.showVolumeHUD ? "on" : "off", privacy: .public), \(updated.volumeHUDPosition.rawValue, privacy: .public)")
     }
 
     // MARK: - Persistence

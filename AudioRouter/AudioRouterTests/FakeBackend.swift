@@ -122,5 +122,9 @@ final class FakeAccessibility {
 @MainActor
 final class FakeVolumeHUD: VolumeHUDPresenting {
     private(set) var shown: [DeviceVolume] = []
-    func show(_ volume: DeviceVolume) { shown.append(volume) }
+    private(set) var positions: [VolumeHUDPosition] = []
+    func show(_ volume: DeviceVolume, at position: VolumeHUDPosition) {
+        shown.append(volume)
+        positions.append(position)
+    }
 }

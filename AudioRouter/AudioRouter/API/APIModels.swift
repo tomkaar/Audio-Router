@@ -31,12 +31,16 @@ enum API {
 
     /// Also the body of `PUT /v1/settings`, where every field is optional (what's left out keeps its value).
     struct Settings: Codable, Equatable, Sendable {
-        /// Show AudioRouter's own volume overlay (top right) for the volume keys it takes.
+        /// Show AudioRouter's own volume overlay for the volume keys it takes.
         let showVolumeHUD: Bool
+        /// Where that overlay shows: `topLeft`, `topMiddle` or `topRight` (the default).
+        let volumeHUDPosition: VolumeHUDPosition
     }
 
     struct PutSettings: Codable, Equatable, Sendable {
         let showVolumeHUD: Bool?
+        /// A value other than the three positions fails decoding: `invalid_body`.
+        let volumeHUDPosition: VolumeHUDPosition?
     }
 
     /// A device hidden from the pickers. Hidden only from lists: rules routed to it, the system volume and the volume

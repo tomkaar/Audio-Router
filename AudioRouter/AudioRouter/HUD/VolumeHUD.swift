@@ -5,7 +5,7 @@ import SwiftUI
 /// Shows a device's level after a volume key press. A protocol so tests use a fake: a test must never open windows.
 @MainActor
 protocol VolumeHUDPresenting: AnyObject {
-    func show(_ volume: DeviceVolume)
+    func show(_ volume: DeviceVolume, at position: VolumeHUDPosition)
 }
 
 /// Our own volume overlay, because taking a volume key from macOS also takes away its overlay (phase 10): without
@@ -18,7 +18,8 @@ protocol VolumeHUDPresenting: AnyObject {
 /// - **borderless + non-activating**: never takes focus from the app you're in, so typing continues.
 /// - **ignores the mouse**: clicks go through to whatever is underneath.
 /// - **status-bar level, on all Spaces, over full-screen apps** (`collectionBehavior`), like the system's overlays.
-/// - **top-right, under the menu bar**, on the screen with the mouse: where macOS 26 shows its own volume overlay.
+/// - **along the top, under the menu bar**, on the screen with the mouse: top right by default, where macOS 26 shows
+///   its own volume overlay; top left or top middle by the `volumeHUDPosition` setting.
 @MainActor
 final class VolumeHUDController: VolumeHUDPresenting {
     private let content = VolumeHUDContent()
@@ -30,11 +31,11 @@ final class VolumeHUDController: VolumeHUDPresenting {
         self.visibleFor = visibleFor
     }
 
-    func show(_ volume: DeviceVolume) {
+    func show(_ volume: DeviceVolume, at position: VolumeHUDPosition) {
         content.volume = volume
         let panel = self.panel ?? makePanel()
         self.panel = panel
-        position(panel)
+        place(panel, at: position)
         panel.alphaValue = 1
         panel.orderFrontRegardless()  // "Regardless": we're a background app, and must not activate
 
@@ -72,17 +73,24 @@ final class VolumeHUDController: VolumeHUDPresenting {
         return panel
     }
 
-    /// Top-right of the visible frame (below the menu bar, beside the Dock if it's on the right) of the screen the
-    /// mouse is on, so the overlay shows where you're looking on a multi-screen setup.
-    private func position(_ panel: NSPanel) {
+    /// On the screen the mouse is on, so the overlay shows where you're looking on a multi-screen setup.
+    private func place(_ panel: NSPanel, at position: VolumeHUDPosition) {
         guard let view = panel.contentView else { return }
-        let size = view.fittingSize
         let mouse = NSEvent.mouseLocation
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(mouse) }) ?? NSScreen.main else { return }
-        let margin: CGFloat = 12
-        let frame = screen.visibleFrame
-        panel.setFrame(NSRect(x: frame.maxX - size.width - margin, y: frame.maxY - size.height - margin,
-                              width: size.width, height: size.height), display: true)
+        panel.setFrame(Self.frame(size: view.fittingSize, at: position, in: screen.visibleFrame), display: true)
+    }
+
+    /// Where the overlay goes inside `visible`, a screen's visible frame: below the menu bar, beside the Dock if it's on
+    /// a side, `margin` from the edges. Middle is the visible frame's middle. Pure, for tests.
+    nonisolated static func frame(size: CGSize, at position: VolumeHUDPosition, in visible: CGRect,
+                                  margin: CGFloat = 12) -> CGRect {
+        let x = switch position {
+        case .topLeft: visible.minX + margin
+        case .topMiddle: visible.midX - size.width / 2
+        case .topRight: visible.maxX - size.width - margin
+        }
+        return CGRect(x: x, y: visible.maxY - size.height - margin, width: size.width, height: size.height)
     }
 }
 

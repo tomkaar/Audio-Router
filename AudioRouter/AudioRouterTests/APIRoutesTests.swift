@@ -398,19 +398,26 @@ struct APIRoutesTests {
     // MARK: Settings
 
     @Test func settingsStartOnAndPutChangesOnlyWhatsGiven() throws {
-        #expect(try decode(API.State.self, try call("GET", "/v1/state")).settings == API.Settings(showVolumeHUD: true))
+        #expect(try decode(API.State.self, try call("GET", "/v1/state")).settings
+                == API.Settings(showVolumeHUD: true, volumeHUDPosition: .topRight))
 
         let off = try decode(API.Settings.self, try call("PUT", "/v1/settings", body: #"{"showVolumeHUD":false}"#))
-        #expect(off == API.Settings(showVolumeHUD: false))
+        #expect(off == API.Settings(showVolumeHUD: false, volumeHUDPosition: .topRight))
         #expect(model.store.settings.showVolumeHUD == false)
         #expect(try decode(API.State.self, try call("GET", "/v1/state")).settings.showVolumeHUD == false)
 
         let unchanged = try decode(API.Settings.self, try call("PUT", "/v1/settings", body: "{}"))
-        #expect(unchanged == API.Settings(showVolumeHUD: false))
+        #expect(unchanged == API.Settings(showVolumeHUD: false, volumeHUDPosition: .topRight))
+
+        let left = try decode(API.Settings.self, try call("PUT", "/v1/settings", body: #"{"volumeHUDPosition":"topLeft"}"#))
+        #expect(left == API.Settings(showVolumeHUD: false, volumeHUDPosition: .topLeft))
+        #expect(model.store.settings.volumeHUDPosition == .topLeft)
+        #expect(try decode(API.State.self, try call("GET", "/v1/state")).settings.volumeHUDPosition == .topLeft)
     }
 
     @Test func settingsErrors() throws {
         #expect(errorCode(try call("PUT", "/v1/settings", body: #"{"showVolumeHUD":"no"}"#)) == "invalid_body")
+        #expect(errorCode(try call("PUT", "/v1/settings", body: #"{"volumeHUDPosition":"bottomLeft"}"#)) == "invalid_body")
         #expect(errorCode(try call("PUT", "/v1/settings", body: "nope")) == "invalid_body")
         #expect(try call("GET", "/v1/settings").status == .methodNotAllowed)
     }

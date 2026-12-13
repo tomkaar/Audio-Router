@@ -20,7 +20,7 @@ import Foundation
 ///                                  leave that device out of the pickers (no body)
 ///   DELETE /v1/hidden-devices/{deviceUID}
 ///                                  show it again
-///   PUT    /v1/settings            the helper's preferences: body {"showVolumeHUD"?}
+///   PUT    /v1/settings            the helper's preferences: body {"showVolumeHUD"?, "volumeHUDPosition"?}
 ///   GET    /v1/events              Server-Sent Events: `state` (the /v1/state JSON) on connect and on every change
 extension AppModel {
     func handleAPI(_ request: HTTPRequest) -> HTTPResponse {
@@ -121,7 +121,7 @@ extension AppModel {
             systemVolume: systemVolumeForAPI(),
             activeAudioDevice: activeAudioDeviceForAPI(),
             hiddenDevices: store.hiddenDevices.map(hiddenDeviceForAPI),
-            settings: API.Settings(showVolumeHUD: store.settings.showVolumeHUD)
+            settings: settingsForAPI()
         )
     }
 
@@ -279,16 +279,22 @@ extension AppModel {
     /// Changes what's given, keeps the rest. Answers with all the settings.
     private func putSettings(body: Data) -> HTTPResponse {
         guard let put = try? JSONDecoder().decode(API.PutSettings.self, from: body) else {
-            return .error(.badRequest, code: "invalid_body", message: #"Expected a JSON body like {"showVolumeHUD": false}"#)
+            return .error(.badRequest, code: "invalid_body",
+                          message: #"Expected a JSON body like {"showVolumeHUD": false} or {"volumeHUDPosition": "topLeft"} (topLeft, topMiddle, topRight)"#)
         }
         var updated = store.settings
         if let show = put.showVolumeHUD { updated.showVolumeHUD = show }
+        if let position = put.volumeHUDPosition { updated.volumeHUDPosition = position }
         do {
             try store.setSettings(updated)
         } catch {
             return .error(.internalServerError, code: "save_failed", message: "Couldn't save rules.json: \(error.localizedDescription)")
         }
-        return Self.respond(json: API.Settings(showVolumeHUD: store.settings.showVolumeHUD))
+        return Self.respond(json: settingsForAPI())
+    }
+
+    private func settingsForAPI() -> API.Settings {
+        API.Settings(showVolumeHUD: store.settings.showVolumeHUD, volumeHUDPosition: store.settings.volumeHUDPosition)
     }
 
     // MARK: - PUT / DELETE /v1/hidden-devices/{deviceUID}

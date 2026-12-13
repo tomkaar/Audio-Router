@@ -265,7 +265,9 @@ final class AppModel {
         do {
             if let change = try activeDeviceVolume.press(press.key, fine: press.fine) {
                 // The level after the press: `current` is re-read by the set itself.
-                if store.settings.showVolumeHUD, let now = activeDeviceVolume.current { hud.show(now) }
+                if store.settings.showVolumeHUD, let now = activeDeviceVolume.current {
+                    hud.show(now, at: store.settings.volumeHUDPosition)
+                }
                 Log.keys.debug("\(press.key, privacy: .public) → \(current.deviceName, privacy: .public): volume \(change.volume.map { String(format: "%.3f", $0) } ?? "–", privacy: .public), muted \(change.muted.map(String.init) ?? "–", privacy: .public)")
             }
         } catch {

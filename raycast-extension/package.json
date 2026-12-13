@@ -63,6 +63,28 @@
       "title": "Volume Overlay",
       "label": "Show the volume overlay for the volume keys",
       "description": "AudioRouter's own overlay, when the volume keys change the active audio device."
+    },
+    {
+      "name": "volumeHUDPosition",
+      "type": "dropdown",
+      "required": false,
+      "default": "topRight",
+      "title": "Volume Overlay Position",
+      "description": "Where AudioRouter's volume overlay shows, under the menu bar of the screen with the mouse.",
+      "data": [
+        {
+          "title": "Top Left",
+          "value": "topLeft"
+        },
+        {
+          "title": "Top Middle",
+          "value": "topMiddle"
+        },
+        {
+          "title": "Top Right",
+          "value": "topRight"
+        }
+      ]
     }
   ],
   "tools": [],

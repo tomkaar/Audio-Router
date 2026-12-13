@@ -4,7 +4,16 @@
 // Pure functions on `State`, no Raycast imports, so `node --test` covers them (test/state-updates.test.ts).
 // `import type` is erased entirely when Node strips types, so the extensionless path never has to resolve at runtime.
 
-import type { Destination, DestinationRef, Device, PutSettingsBody, Rule, Settings, State } from "./api";
+import type {
+  Destination,
+  DestinationRef,
+  Device,
+  PutSettingsBody,
+  Rule,
+  Settings,
+  State,
+  VolumeHUDPosition,
+} from "./api";
 
 /** Where a rule sends its app: a fixed device, or whatever the system default is. */
 export type Output = Device | "system-default";
@@ -246,15 +255,21 @@ export function withHidden(state: State, deviceUID: string, deviceName: string |
 }
 
 /**
- * What to send so the helper's settings match the extension's preferences, or undefined if they already do. A helper
- * without settings (older than them) gets nothing: it wouldn't understand the request.
+ * What to send so the helper's settings match the extension's preferences: only the ones that differ, or undefined if
+ * none do. A helper without settings (older than them) gets nothing: it wouldn't understand the request. Nor does a
+ * helper without the position get it: it would ignore it, and every run would send it again.
  */
 export function settingsToSync(
   current: Settings | undefined,
-  preferred: { showVolumeHUD: boolean },
+  preferred: { showVolumeHUD: boolean; volumeHUDPosition: VolumeHUDPosition },
 ): PutSettingsBody | undefined {
-  if (!current || current.showVolumeHUD === preferred.showVolumeHUD) return undefined;
-  return { showVolumeHUD: preferred.showVolumeHUD };
+  if (!current) return undefined;
+  const body: PutSettingsBody = {};
+  if (current.showVolumeHUD !== preferred.showVolumeHUD) body.showVolumeHUD = preferred.showVolumeHUD;
+  if (current.volumeHUDPosition !== undefined && current.volumeHUDPosition !== preferred.volumeHUDPosition) {
+    body.volumeHUDPosition = preferred.volumeHUDPosition;
+  }
+  return Object.keys(body).length > 0 ? body : undefined;
 }
 
 /** The default output first, the others in their order (the helper sends them by name). Doesn't change `devices`. */
