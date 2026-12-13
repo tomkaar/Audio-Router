@@ -141,17 +141,20 @@ test("withRule gives a new rule full volume, unmuted", () => {
   assert.equal(music?.muted, false);
 });
 
-test("stepVolume moves to the next multiple of 10%, within 0…100%", () => {
+test("stepVolume moves to the next multiple of 5%, within 0…100%", () => {
   const cases: [number, "up" | "down", number][] = [
-    [0.4, "up", 0.5],
-    [0.4, "down", 0.3],
+    [0.4, "up", 0.45],
+    [0.4, "down", 0.35],
     [0.25, "up", 0.3],
     [0.25, "down", 0.2],
-    [0.07, "up", 0.1],
-    [0.07, "down", 0],
+    [0.23, "up", 0.25],
+    [0.23, "down", 0.2],
+    [0.03, "up", 0.05],
+    [0.03, "down", 0],
+    [0.98, "up", 1],
     [1, "up", 1],
     [0, "down", 0],
-    [0.1 + 0.2, "up", 0.4], // 0.30000000000000004 is 30%
+    [0.1 + 0.2, "up", 0.35], // 0.30000000000000004 is 30%
   ];
   for (const [volume, direction, expected] of cases) {
     assert.equal(stepVolume(volume, direction), expected, `${volume} ${direction}`);

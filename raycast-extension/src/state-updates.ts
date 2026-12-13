@@ -151,13 +151,17 @@ export function sortRules(rules: Rule[]): Rule[] {
 /** The Volume ▸ submenu, loudest first. */
 export const VOLUME_PRESETS = [1, 0.75, 0.5, 0.25, 0.1, 0];
 
+/** How far one Louder/Quieter goes, in percent: the commands' ⌥→/⌥← and the widgets' actions. */
+export const VOLUME_STEP_PERCENT = 5;
+
 /**
- * One Louder/Quieter step: to the next multiple of 10% in that direction, so 25% goes up to 30% (not 35%) and down
- * to 20%. Whole percents internally, so 0.1 + 0.2 floating-point noise can't creep in.
+ * One Louder/Quieter step: to the next multiple of the step in that direction, so 23% goes up to 25% (not 28%) and
+ * down to 20%. Whole percents internally, so 0.1 + 0.2 floating-point noise can't creep in.
  */
 export function stepVolume(volume: number, direction: "up" | "down"): number {
+  const step = VOLUME_STEP_PERCENT;
   const percent = Math.round(volume * 100);
-  const next = direction === "up" ? Math.floor(percent / 10) * 10 + 10 : Math.ceil(percent / 10) * 10 - 10;
+  const next = direction === "up" ? Math.floor(percent / step) * step + step : Math.ceil(percent / step) * step - step;
   return Math.min(100, Math.max(0, next)) / 100;
 }
 
