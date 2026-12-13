@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 
 import { getState, HelperNotRunningError, State, subscribeToState } from "./api";
 import { messageOf } from "./helper-state";
+import { syncSettings } from "./settings-sync";
 
 /**
  * The helper's state, live: fetched once (that's how an error such as "not running" is noticed; the event stream
@@ -34,6 +35,9 @@ export function useLiveState(): { state?: State; error?: unknown; update: (chang
       subscription.close();
     };
   }, []);
+
+  // Raycast's preferences for the helper win over what the helper has (see settings-sync.ts).
+  useEffect(() => syncSettings(live.state), [live.state]);
 
   const update = (change: (state: State) => State) =>
     setLive((live) => (live.state ? { state: change(live.state) } : live));

@@ -20,6 +20,7 @@ import Foundation
 ///                                  leave that device out of the pickers (no body)
 ///   DELETE /v1/hidden-devices/{deviceUID}
 ///                                  show it again
+///   PUT    /v1/settings            the helper's preferences: body {"showVolumeHUD"?}
 ///   GET    /v1/events              Server-Sent Events: `state` (the /v1/state JSON) on connect and on every change
 extension AppModel {
     func handleAPI(_ request: HTTPRequest) -> HTTPResponse {
@@ -41,6 +42,10 @@ extension AppModel {
             guard request.method == "PUT" else { return .methodNotAllowed(allow: ["PUT"]) }
             // Percent-decoded like a destination's device, so the client encodes the UID (encodeURIComponent).
             return putDeviceVolume(uid: segments[2], body: request.body)
+
+        case ["v1", "settings"]:
+            guard request.method == "PUT" else { return .methodNotAllowed(allow: ["PUT"]) }
+            return putSettings(body: request.body)
 
         case ["v1", "active-device"]:
             switch request.method {
@@ -115,7 +120,8 @@ extension AppModel {
                 .sorted { ($0.appName ?? $0.bundleId).lowercased() < ($1.appName ?? $1.bundleId).lowercased() },
             systemVolume: systemVolumeForAPI(),
             activeAudioDevice: activeAudioDeviceForAPI(),
-            hiddenDevices: store.hiddenDevices.map(hiddenDeviceForAPI)
+            hiddenDevices: store.hiddenDevices.map(hiddenDeviceForAPI),
+            settings: API.Settings(showVolumeHUD: store.settings.showVolumeHUD)
         )
     }
 
@@ -266,6 +272,23 @@ extension AppModel {
         applyActiveAudioDeviceNow()
         applyVolumeKeysNow()  // the keys are macOS's again before the 204 goes out
         return HTTPResponse(status: .noContent)
+    }
+
+    // MARK: - PUT /v1/settings
+
+    /// Changes what's given, keeps the rest. Answers with all the settings.
+    private func putSettings(body: Data) -> HTTPResponse {
+        guard let put = try? JSONDecoder().decode(API.PutSettings.self, from: body) else {
+            return .error(.badRequest, code: "invalid_body", message: #"Expected a JSON body like {"showVolumeHUD": false}"#)
+        }
+        var updated = store.settings
+        if let show = put.showVolumeHUD { updated.showVolumeHUD = show }
+        do {
+            try store.setSettings(updated)
+        } catch {
+            return .error(.internalServerError, code: "save_failed", message: "Couldn't save rules.json: \(error.localizedDescription)")
+        }
+        return Self.respond(json: API.Settings(showVolumeHUD: store.settings.showVolumeHUD))
     }
 
     // MARK: - PUT / DELETE /v1/hidden-devices/{deviceUID}

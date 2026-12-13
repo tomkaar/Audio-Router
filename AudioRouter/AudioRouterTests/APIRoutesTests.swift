@@ -100,7 +100,8 @@ struct APIRoutesTests {
     @Test func jsonFieldNamesAreTheContract() throws {
         _ = try call("PUT", "/v1/rules/com.example.app", body: putBody(speakers.uid, appName: "Example"))
         let json = try #require(try JSONSerialization.jsonObject(with: call("GET", "/v1/state").body) as? [String: Any])
-        #expect(Set(json.keys) == ["version", "permission", "devices", "apps", "rules", "systemVolume", "hiddenDevices"])
+        #expect(Set(json.keys) == ["version", "permission", "devices", "apps", "rules", "systemVolume", "hiddenDevices",
+                                   "settings"])
         let system = try #require(json["systemVolume"] as? [String: Any])
         #expect(Set(system.keys) == ["deviceUID", "deviceName", "volume", "muted"])
 
@@ -392,6 +393,26 @@ struct APIRoutesTests {
         #expect(errorCode(try call("PUT", "/v1/system-volume", body: #"{"volume":0.5}"#)) == "volume_unsupported")
         systemVolume.current = nil
         #expect(errorCode(try call("PUT", "/v1/system-volume", body: #"{"muted":true}"#)) == "no_default_output")
+    }
+
+    // MARK: Settings
+
+    @Test func settingsStartOnAndPutChangesOnlyWhatsGiven() throws {
+        #expect(try decode(API.State.self, try call("GET", "/v1/state")).settings == API.Settings(showVolumeHUD: true))
+
+        let off = try decode(API.Settings.self, try call("PUT", "/v1/settings", body: #"{"showVolumeHUD":false}"#))
+        #expect(off == API.Settings(showVolumeHUD: false))
+        #expect(model.store.settings.showVolumeHUD == false)
+        #expect(try decode(API.State.self, try call("GET", "/v1/state")).settings.showVolumeHUD == false)
+
+        let unchanged = try decode(API.Settings.self, try call("PUT", "/v1/settings", body: "{}"))
+        #expect(unchanged == API.Settings(showVolumeHUD: false))
+    }
+
+    @Test func settingsErrors() throws {
+        #expect(errorCode(try call("PUT", "/v1/settings", body: #"{"showVolumeHUD":"no"}"#)) == "invalid_body")
+        #expect(errorCode(try call("PUT", "/v1/settings", body: "nope")) == "invalid_body")
+        #expect(try call("GET", "/v1/settings").status == .methodNotAllowed)
     }
 
     // MARK: Hidden devices

@@ -6,6 +6,7 @@ import { MutatePromise, showFailureToast, useCachedPromise } from "@raycast/util
 import { useEffect, useRef, useState } from "react";
 
 import { getState, HelperNotRunningError, startHelper, State, subscribeToState } from "./api";
+import { syncSettings } from "./settings-sync";
 
 /**
  * The helper's state, live while the command is open.
@@ -55,6 +56,9 @@ export function useHelperState() {
     });
     return () => subscription.close();
   }, []);
+
+  // Raycast's preferences for the helper (Settings ▸ Extensions ▸ Audio Router) win over what the helper has.
+  useEffect(() => syncSettings(state), [state]);
 
   return { state, error, isLoading, mutate, revalidate };
 }

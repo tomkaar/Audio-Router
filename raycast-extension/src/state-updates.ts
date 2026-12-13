@@ -4,7 +4,7 @@
 // Pure functions on `State`, no Raycast imports, so `node --test` covers them (test/state-updates.test.ts).
 // `import type` is erased entirely when Node strips types, so the extensionless path never has to resolve at runtime.
 
-import type { Destination, DestinationRef, Device, Rule, State } from "./api";
+import type { Destination, DestinationRef, Device, PutSettingsBody, Rule, Settings, State } from "./api";
 
 /** Where a rule sends its app: a fixed device, or whatever the system default is. */
 export type Output = Device | "system-default";
@@ -243,6 +243,18 @@ export function withHidden(state: State, deviceUID: string, deviceName: string |
       : [...others, { deviceUID, deviceName, isConnected }]
     : others;
   return { ...state, devices, hiddenDevices };
+}
+
+/**
+ * What to send so the helper's settings match the extension's preferences, or undefined if they already do. A helper
+ * without settings (older than them) gets nothing: it wouldn't understand the request.
+ */
+export function settingsToSync(
+  current: Settings | undefined,
+  preferred: { showVolumeHUD: boolean },
+): PutSettingsBody | undefined {
+  if (!current || current.showVolumeHUD === preferred.showVolumeHUD) return undefined;
+  return { showVolumeHUD: preferred.showVolumeHUD };
 }
 
 /** The default output first, the others in their order (the helper sends them by name). Doesn't change `devices`. */

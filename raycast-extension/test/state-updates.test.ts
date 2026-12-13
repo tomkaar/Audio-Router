@@ -23,6 +23,7 @@ import {
   overview,
   pickable,
   withHidden,
+  settingsToSync,
 } from "../src/state-updates.ts";
 
 const earpods: Device = { uid: "earpods-uid", name: "EarPods", transport: "usb", isDefault: false };
@@ -380,4 +381,10 @@ test("withHidden marks the device and keeps hiddenDevices in step", () => {
   const shown = withHidden(gone, earpods.uid, "EarPods", false);
   assert.equal(shown.devices.find((d) => d.uid === earpods.uid)?.isHidden, false);
   assert.deepEqual(shown.hiddenDevices?.map((h) => h.deviceUID), ["unplugged"]);
+});
+
+test("settingsToSync sends only a setting that differs, and nothing to a helper without settings", () => {
+  assert.deepEqual(settingsToSync({ showVolumeHUD: true }, { showVolumeHUD: false }), { showVolumeHUD: false });
+  assert.equal(settingsToSync({ showVolumeHUD: false }, { showVolumeHUD: false }), undefined);
+  assert.equal(settingsToSync(undefined, { showVolumeHUD: false }), undefined);
 });

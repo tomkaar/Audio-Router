@@ -25,6 +25,18 @@ enum API {
         /// Devices left out of the device pickers, connected or not, in the order they were hidden. Always present
         /// (empty when nothing is hidden).
         let hiddenDevices: [HiddenDevice]
+        /// The user's preferences for the helper, saved in rules.json.
+        let settings: Settings
+    }
+
+    /// Also the body of `PUT /v1/settings`, where every field is optional (what's left out keeps its value).
+    struct Settings: Codable, Equatable, Sendable {
+        /// Show AudioRouter's own volume overlay (top right) for the volume keys it takes.
+        let showVolumeHUD: Bool
+    }
+
+    struct PutSettings: Codable, Equatable, Sendable {
+        let showVolumeHUD: Bool?
     }
 
     /// A device hidden from the pickers. Hidden only from lists: rules routed to it, the system volume and the volume

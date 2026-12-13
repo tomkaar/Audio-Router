@@ -21,6 +21,7 @@ import {
   putSystemVolume,
   putDeviceVolume,
   hideDevice,
+  putSettings,
   showDevice,
   type State,
   subscribeToState,
@@ -127,6 +128,14 @@ test("showDevice sends DELETE /v1/hidden-devices/{uid} and resolves on 204", asy
   assert.equal(await showDevice("LG, Inc.:1", { socketPath }), undefined);
   assert.equal(received.method, "DELETE");
   assert.equal(received.url, "/v1/hidden-devices/LG%2C%20Inc.%3A1");
+});
+
+test("putSettings sends PUT /v1/settings with only what's given", async () => {
+  const received = await fakeHelper(200, { showVolumeHUD: false });
+  assert.deepEqual(await putSettings({ showVolumeHUD: false }, { socketPath }), { showVolumeHUD: false });
+  assert.equal(received.method, "PUT");
+  assert.equal(received.url, "/v1/settings");
+  assert.deepEqual(JSON.parse(received.body), { showVolumeHUD: false });
 });
 
 test("putActiveAudioDevice sends PUT /v1/active-device with the UID", async () => {

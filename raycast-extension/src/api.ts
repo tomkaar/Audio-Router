@@ -143,6 +143,18 @@ export interface State {
   activeAudioDevice?: ActiveAudioDevice;
   /** Every hidden device, connected or not, in the order hidden. Absent from a helper older than hidden devices. */
   hiddenDevices?: HiddenDevice[];
+  /** The helper's preferences, saved in rules.json. Absent from a helper older than settings. */
+  settings?: Settings;
+}
+
+export interface Settings {
+  /** AudioRouter's own volume overlay (top right) for the volume keys it takes. */
+  showVolumeHUD: boolean;
+}
+
+/** What's left out keeps its value. */
+export interface PutSettingsBody {
+  showVolumeHUD?: boolean;
 }
 
 /**
@@ -270,6 +282,11 @@ export function putActiveAudioDevice(deviceUID: string, options: ClientOptions =
 /** Back to normal: the volume keys control the default output. Fine to call when none is set. */
 export async function deleteActiveAudioDevice(options: ClientOptions = {}): Promise<void> {
   await request<undefined>("DELETE", "/v1/active-device", undefined, options);
+}
+
+/** Changes the helper's preferences; resolves with all of them. */
+export function putSettings(body: PutSettingsBody, options: ClientOptions = {}): Promise<Settings> {
+  return request<Settings>("PUT", "/v1/settings", body, options);
 }
 
 /** Leaves a device out of the device pickers (saved by the helper). Any UID; hiding it again changes nothing. */

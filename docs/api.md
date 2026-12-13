@@ -125,7 +125,8 @@ Everything a client shows, in one response.
   "activeAudioDevice": { "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1", "deviceName": "EarPods", "isConnected": true, "volume": 0.5, "muted": false, "volumeKeys": "active" },
   "hiddenDevices": [
     { "deviceUID": "1E6DD35B-0000-0000-0220-0104B5462778_0C80D020", "deviceName": "LG ULTRAGEAR", "isConnected": true }
-  ]
+  ],
+  "settings": { "showVolumeHUD": true }
 }
 ```
 
@@ -162,6 +163,8 @@ Everything a client shows, in one response.
 | `activeAudioDevice.volume` | optional: the device's own volume, 0…1, read live. Absent while unplugged, or if the device has no volume control (the up/down keys then go to macOS) |
 | `activeAudioDevice.muted` | optional: absent while unplugged, or if the device can't mute (the mute key then goes to macOS) |
 | `hiddenDevices` | every hidden device, connected or not, in the order they were hidden; empty when none is. Each has `deviceUID`, `deviceName` (optional: the connected name, else the remembered one) and `isConnected`. Lists the unplugged ones too, so they can be shown again |
+| `settings` | the user's preferences for the helper, saved in rules.json (see `PUT /v1/settings`) |
+| `settings.showVolumeHUD` | `true` (the default, also for a rules.json without it): AudioRouter shows its own volume overlay, top right, for the volume keys it takes. `false`: no overlay for those keys |
 | `activeAudioDevice.volumeKeys` | whether AudioRouter has the keys: `active`; `needs-accessibility` (not granted: the keys still change the default output; open `x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility`); `tap-failed` (granted, but macOS refused the tap: usually a stale grant, remove AudioRouter from the list and add it again) |
 
 ### `PUT /v1/rules/{bundleId}`
@@ -262,6 +265,18 @@ Errors: `invalid_device`, `save_failed`.
 Show it in the pickers again. Response `204`, also when it wasn't hidden.
 
 Errors: `invalid_device`, `save_failed`.
+
+### `PUT /v1/settings`
+
+Change the helper's preferences. Every field optional: what's left out keeps its value.
+
+```json
+{ "showVolumeHUD": false }
+```
+
+Response `200`: all the settings, as `settings` in `/v1/state`.
+
+Errors: `invalid_body`, `save_failed`.
 
 ### `GET /v1/events`
 
@@ -451,6 +466,8 @@ export interface Device {
   isHidden: boolean;
 }
 export interface HiddenDevice { deviceUID: string; deviceName?: string; isConnected: boolean }
+export interface Settings { showVolumeHUD: boolean }
+export interface PutSettingsBody { showVolumeHUD?: boolean }
 export interface App { bundleId: string; name: string; isPlaying: boolean }
 export interface Rule {
   bundleId: string;
@@ -491,6 +508,7 @@ export interface State {
   systemVolume?: SystemVolume;
   activeAudioDevice?: ActiveAudioDevice;
   hiddenDevices: HiddenDevice[];
+  settings: Settings;
 }
 export interface PutActiveAudioDeviceBody { deviceUID: string }
 export interface PutSystemVolumeBody { volume?: number; muted?: boolean }
@@ -533,6 +551,8 @@ curl -s --unix-socket "$S" -X PUT -H 'Content-Type: application/json' \
 curl -s --unix-socket "$S" -X PUT -H 'Content-Type: application/json' \
   -d "{\"deviceUID\":\"$DEVICE\"}" http://localhost/v1/active-device          # volume keys → EarPods
 curl -si --unix-socket "$S" -X DELETE http://localhost/v1/active-device      # volume keys → default again (204)
+curl -s --unix-socket "$S" -X PUT -H 'Content-Type: application/json' \
+  -d '{"showVolumeHUD":false}' http://localhost/v1/settings                # no volume overlay
 curl -s --unix-socket "$S" -X PUT \
   http://localhost/v1/hidden-devices/1E6DD35B-0000-0000-0220-0104B5462778_0C80D020    # hide the LG monitor's audio
 curl -si --unix-socket "$S" -X DELETE \

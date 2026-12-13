@@ -106,7 +106,10 @@ The choice is saved in rules.json and survives unplugging: while the device is m
 Taking the keys needs **Accessibility** (System Settings ▸ Privacy & Security ▸ Accessibility): AudioRouter asks the
 first time you pick a device, and only uses it while one is set. ⌥⇧ + a volume key gives quarter steps, as on macOS.
 macOS doesn't show its volume overlay for keys AudioRouter takes, so AudioRouter shows its own (top right: the
-device's name and level).
+device's name and level). **Volume Overlay** in Raycast Settings ▸ Extensions ▸ Audio Router turns it off or on. The
+extension sends it to the helper the next time a command or widget runs, and the helper saves it in rules.json as
+`"settings": { "showVolumeHUD": … }` (missing = on). The Raycast setting wins: a hand-edit of rules.json is undone at
+that next run.
 
 **Hide Device** (⌃H in Active Audio Device, or a ring's actions in Output Levels) takes a device you never use, such as
 a monitor's DisplayPort audio, out of Active Audio Device, Route to ▸ and Output Levels. It's saved in rules.json

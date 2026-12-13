@@ -122,6 +122,16 @@ struct VolumeKeysModelTests {
         #expect(activeVolume.current?.muted == true)
     }
 
+    /// With the overlay turned off, presses still change the level, just without showing it.
+    @Test func noOverlayWhenTheSettingIsOff() throws {
+        try setActive()
+        try model.store.setSettings(Settings(showVolumeHUD: false))
+        activeVolume.current = earpods
+        #expect(model.handleVolumeKey(.init(key: .up, isDown: true)))
+        #expect(activeVolume.log.count == 1)
+        #expect(hud.shown.isEmpty)
+    }
+
     /// Key up: taken with its key down (macOS shouldn't see half a press), but changes nothing.
     @Test func keyUpIsTakenButDoesNothing() throws {
         try setActive()
