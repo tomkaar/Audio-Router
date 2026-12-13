@@ -7,6 +7,10 @@ import Foundation
 ///   PUT    /v1/rules/{bundleId}    route an app or change its rule:
 ///                                  body {"deviceUID"? | "followsSystemDefault"?, "appName"?, "volume"?, "muted"?}
 ///   DELETE /v1/rules/{bundleId}    stop routing it (the app follows the system default again)
+///   PUT    /v1/rules/{bundleId}/destinations/{deviceUID | default}
+///                                  also play the app on that device, or change its level there: body {"volume"?, "muted"?}
+///   DELETE /v1/rules/{bundleId}/destinations/{deviceUID | default}
+///                                  stop playing it there (the last one removes the rule)
 ///   PUT    /v1/system-volume       the default output's own volume/mute: body {"volume"?, "muted"?}
 ///   PUT    /v1/active-device       the device the volume keys control: body {"deviceUID"}
 ///   DELETE /v1/active-device       back to normal: the keys control the default output
@@ -43,6 +47,25 @@ extension AppModel {
             switch request.method {
             case "PUT": return putRule(bundleID: bundleID, body: request.body)
             case "DELETE": return deleteRule(bundleID: bundleID)
+            default: return .methodNotAllowed(allow: ["PUT", "DELETE"])
+            }
+
+        case _ where segments.count == 5 && segments[0] == "v1" && segments[1] == "rules" && segments[3] == "destinations":
+            let bundleID = segments[2]
+            guard Self.isValidBundleID(bundleID) else {
+                return .error(.badRequest, code: "invalid_bundle_id",
+                              message: "\"\(bundleID)\" is not a bundle ID (letters, digits, '.', '-', '_')")
+            }
+            // Segments arrive percent-decoded, so a UID like "AppleUSBAudioEngine:Apple, Inc.:EarPods:…:1" works
+            // as long as the client encodes it (encodeURIComponent).
+            let device = segments[4]
+            guard !device.isEmpty else {
+                return .error(.badRequest, code: "invalid_device", message: "Give a device UID, or \"default\"")
+            }
+            let output: Rule.Output = device == "default" ? .systemDefault : .device(uid: device)
+            switch request.method {
+            case "PUT": return putDestination(bundleID: bundleID, output: output, body: request.body)
+            case "DELETE": return deleteDestination(bundleID: bundleID, output: output)
             default: return .methodNotAllowed(allow: ["PUT", "DELETE"])
             }
 
@@ -161,20 +184,40 @@ extension AppModel {
 
     private func ruleForAPI(_ rule: Rule) -> API.Rule {
         let status = router.statuses[rule.bundleID]
-        var errorMessage: String?
-        if case .error(let message) = status { errorMessage = message }
-        let currentUID = rule.output.resolvedUID(defaultOutputUID: devices.defaultOutputUID)
+        let statuses = router.destinationStatuses[rule.bundleID] ?? [:]
+        let destinations = rule.destinations.map { destination in
+            let status = statuses[destination.output]
+            return API.Destination(
+                deviceUID: destination.output.deviceUID,
+                followsSystemDefault: destination.output == .systemDefault,
+                deviceName: currentDeviceName(for: destination.output),
+                volume: destination.volume,
+                muted: destination.muted,
+                status: status?.code ?? "pending",
+                error: Self.errorMessage(status)
+            )
+        }
         return API.Rule(
             bundleId: rule.bundleID,
             appName: rule.appName ?? processes.app(withBundleID: rule.bundleID)?.name,
             deviceUID: rule.deviceUID,
             followsSystemDefault: rule.output == .systemDefault,
-            deviceName: currentUID.flatMap { devices.device(withUID: $0)?.name },
+            deviceName: currentDeviceName(for: rule.output),
             volume: rule.volume,
             muted: rule.muted,
             status: status?.code ?? "pending",   // "pending": saved, not reconciled yet (only before start)
-            error: errorMessage
+            error: Self.errorMessage(status),
+            destinations: destinations
         )
+    }
+
+    /// The connected device an output plays on right now (for the default: the current default), by name.
+    private func currentDeviceName(for output: Rule.Output) -> String? {
+        output.resolvedUID(defaultOutputUID: devices.defaultOutputUID).flatMap { devices.device(withUID: $0)?.name }
+    }
+
+    private static func errorMessage(_ status: RuleStatus?) -> String? {
+        if case .error(let message) = status { message } else { nil }
     }
 
     // MARK: - PUT / DELETE /v1/rules/{bundleId}
@@ -221,13 +264,15 @@ extension AppModel {
             return .error(.badRequest, code: "invalid_body",
                           message: "A new rule needs deviceUID or followsSystemDefault: true")
         }
+        // This endpoint sets the *main* destination. Extra destinations (phase 11) are kept as they are.
         let rule = Rule(
             bundleID: key,
             output: output,
             appName: put.appName ?? existing?.appName ?? processes.app(withBundleID: key)?.name,
             helperBundleIDs: existing?.helperBundleIDs ?? [],
             volume: put.volume ?? existing?.volume ?? 1,
-            muted: put.muted ?? existing?.muted ?? false
+            muted: put.muted ?? existing?.muted ?? false,
+            extraDestinations: Array(existing?.extraDestinations ?? [])
         )
         do {
             try store.upsert(rule)
@@ -250,6 +295,64 @@ extension AppModel {
             }
             reconcileNow()
         }
+        return HTTPResponse(status: .noContent)
+    }
+
+    // MARK: - PUT / DELETE /v1/rules/{bundleId}/destinations/{device}
+
+    /// Also plays the app on `output`, or changes its level there. Works on any destination, the main one included.
+    /// The rule must exist: "also" needs something to add to (a new rule is made with `PUT /v1/rules/{bundleId}`).
+    private func putDestination(bundleID: String, output: Rule.Output, body: Data) -> HTTPResponse {
+        let put: API.PutDestination
+        do {
+            // An empty body means "no changes": add the device at full volume, or leave it as it is.
+            put = body.isEmpty ? API.PutDestination(volume: nil, muted: nil)
+                               : try JSONDecoder().decode(API.PutDestination.self, from: body)
+        } catch {
+            return .error(.badRequest, code: "invalid_body", message: #"Expected a JSON body like {"volume": 0.5, "muted": false}"#)
+        }
+        if let volume = put.volume, !(0...1).contains(volume) {
+            return .error(.badRequest, code: "invalid_volume", message: "volume must be between 0 and 1, got \(volume)")
+        }
+        guard let key = existingKey(for: bundleID), var rule = store.rules[key] else {
+            return .error(.notFound, code: "rule_not_found",
+                          message: "No rule for \(bundleID): route it first with PUT /v1/rules/\(bundleID)")
+        }
+        let existing = rule.destination(for: output)
+        // Like PUT /v1/rules: a *new* device must be connected (a typo would wait forever), while changing the level
+        // of one that's already there also works while it's unplugged.
+        if existing == nil, case .device(let uid) = output, devices.device(withUID: uid) == nil {
+            return .error(.badRequest, code: "device_not_found", message: "No connected output device with UID \(uid)")
+        }
+        rule.set(Rule.Destination(output: output,
+                                  volume: put.volume ?? existing?.volume ?? 1,
+                                  muted: put.muted ?? existing?.muted ?? false))
+        do {
+            try store.upsert(rule)
+        } catch {
+            return .error(.internalServerError, code: "save_failed", message: "Couldn't save rules.json: \(error.localizedDescription)")
+        }
+        reconcileNow()  // so the response carries the new destination's real status
+        return Self.respond(json: ruleForAPI(rule))
+    }
+
+    /// Stops playing the app on `output`; the others play on. Removing the last destination removes the rule (a rule
+    /// without destinations is no rule). 204 in every case, like the other DELETEs: the client never checks first.
+    private func deleteDestination(bundleID: String, output: Rule.Output) -> HTTPResponse {
+        guard let key = existingKey(for: bundleID), var rule = store.rules[key],
+              rule.destination(for: output) != nil else {
+            return HTTPResponse(status: .noContent)
+        }
+        do {
+            if rule.remove(output) {
+                try store.upsert(rule)
+            } else {
+                try store.remove(bundleID: key)  // it was the only one
+            }
+        } catch {
+            return .error(.internalServerError, code: "save_failed", message: "Couldn't save rules.json: \(error.localizedDescription)")
+        }
+        reconcileNow()
         return HTTPResponse(status: .noContent)
     }
 

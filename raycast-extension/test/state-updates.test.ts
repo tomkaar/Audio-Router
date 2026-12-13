@@ -13,6 +13,9 @@ import {
   withActiveAudioDevice,
   withoutRule,
   withRule,
+  withDestination,
+  withoutDestination,
+  refOf,
 } from "../src/state-updates.ts";
 
 const earpods: Device = { uid: "earpods-uid", name: "EarPods", transport: "usb", isDefault: false };
@@ -33,6 +36,16 @@ const state: State = {
       volume: 0.4,
       muted: true,
       status: "active",
+      destinations: [
+        {
+          deviceUID: "earpods-uid",
+          followsSystemDefault: false,
+          deviceName: "EarPods",
+          volume: 0.4,
+          muted: true,
+          status: "active",
+        },
+      ],
     },
   ],
 };
@@ -63,6 +76,16 @@ test("withRule replaces the device of an existing rule, whatever the spelling", 
     volume: 0.4, // volume and mute kept, as the helper does
     muted: true,
     status: "pending",
+    destinations: [
+      {
+        deviceUID: "BuiltInSpeakerDevice",
+        followsSystemDefault: false,
+        deviceName: "MacBook Pro Speakers",
+        volume: 0.4,
+        muted: true,
+        status: "pending",
+      },
+    ],
   });
 });
 
@@ -76,6 +99,9 @@ test("withRule to the system default follows it: no deviceUID, the current defau
     volume: 0.4,
     muted: true,
     status: "pending",
+    destinations: [
+      { followsSystemDefault: true, deviceName: "MacBook Pro Speakers", volume: 0.4, muted: true, status: "pending" },
+    ],
   });
   assert.ok(!("deviceUID" in next.rules[0]), "left out, as the helper does");
 });
@@ -91,10 +117,15 @@ test("findRule matches case-insensitively", () => {
 });
 
 test("withChanges changes only what it's given, and is a no-op without a rule", () => {
+  const safari = state.rules[0];
   const next = withChanges(state, "COM.APPLE.SAFARI", { volume: 0.75 });
-  assert.deepEqual(next.rules[0], { ...state.rules[0], volume: 0.75 });
-  assert.equal(state.rules[0].volume, 0.4, "the input state is not modified");
-  assert.deepEqual(withChanges(state, "com.apple.Safari", { muted: false }).rules[0], { ...state.rules[0], muted: false });
+  assert.deepEqual(next.rules[0], {
+    ...safari,
+    volume: 0.75,
+    destinations: [{ ...safari.destinations[0], volume: 0.75 }], // the main destination's, as the flat fields
+  });
+  assert.equal(safari.volume, 0.4, "the input state is not modified");
+  assert.equal(withChanges(state, "com.apple.Safari", { muted: false }).rules[0].destinations[0].muted, false);
   assert.equal(withChanges(state, "com.apple.Music", { volume: 0.5 }), state);
 });
 
@@ -172,4 +203,75 @@ test("volumeChange: already there, a plain change, or a change that also unmutes
     changes: { volume: 0.4, muted: false },
     message: "Music: 40%, unmuted",
   });
+});
+
+// MARK: - Destinations (phase 11)
+
+/** Safari on the EarPods (main, 40% muted) and the speakers at 60%. */
+const twoDevices: State = withDestination(state, "com.apple.Safari", { deviceUID: speakers.uid }, { volume: 0.6 });
+
+test("withDestination adds a pending destination at the end, and keeps the main one's flat fields", () => {
+  const safari = twoDevices.rules[0];
+  assert.deepEqual(safari.destinations[1], {
+    deviceUID: "BuiltInSpeakerDevice",
+    followsSystemDefault: false,
+    deviceName: "MacBook Pro Speakers",
+    volume: 0.6,
+    muted: false,
+    status: "pending",
+  });
+  assert.equal(safari.deviceUID, "earpods-uid", "still the main destination's");
+  assert.equal(safari.volume, 0.4);
+  assert.equal(state.rules[0].destinations.length, 1, "the input state is not modified");
+});
+
+test("withDestination changes only that destination; the main one's changes show in the flat fields too", () => {
+  const extra = withDestination(twoDevices, "com.apple.Safari", { deviceUID: speakers.uid }, { muted: true });
+  assert.deepEqual(
+    extra.rules[0].destinations.map((d) => [d.volume, d.muted, d.status]),
+    [
+      [0.4, true, "active"],
+      [0.6, true, "pending"],
+    ],
+  );
+  const main = withDestination(twoDevices, "com.apple.Safari", { deviceUID: "earpods-uid" }, { volume: 0.2 });
+  assert.equal(main.rules[0].volume, 0.2);
+  assert.equal(main.rules[0].destinations[0].volume, 0.2);
+  assert.equal(main.rules[0].destinations.length, 2);
+});
+
+test("withDestination to the default, and without a rule it's a no-op", () => {
+  const next = withDestination(state, "com.apple.Safari", "default");
+  assert.deepEqual(next.rules[0].destinations[1], {
+    followsSystemDefault: true,
+    deviceName: "MacBook Pro Speakers",
+    volume: 1,
+    muted: false,
+    status: "pending",
+  });
+  assert.equal(withDestination(state, "com.apple.Music", "default"), state);
+});
+
+test("withoutDestination: the next becomes main, and removing the last removes the rule", () => {
+  const noMain = withoutDestination(twoDevices, "com.apple.Safari", { deviceUID: "earpods-uid" });
+  const safari = noMain.rules[0];
+  assert.equal(safari.destinations.length, 1);
+  assert.equal(safari.deviceUID, "BuiltInSpeakerDevice");
+  assert.equal(safari.volume, 0.6);
+  assert.equal(safari.muted, false);
+  assert.equal(withoutDestination(noMain, "com.apple.Safari", { deviceUID: speakers.uid }).rules.length, 0);
+  assert.equal(withoutDestination(twoDevices, "com.apple.Safari", "default"), twoDevices, "not there: no-op");
+});
+
+test("withRule onto an extra destination's device merges them, at the main destination's level", () => {
+  const next = withRule(twoDevices, "com.apple.Safari", "Safari", speakers);
+  assert.deepEqual(
+    next.rules[0].destinations.map((d) => [d.deviceUID, d.volume]),
+    [["BuiltInSpeakerDevice", 0.4]],
+  );
+});
+
+test("refOf names a destination for the API path", () => {
+  assert.equal(refOf({ followsSystemDefault: true, volume: 1, muted: false, status: "active" }), "default");
+  assert.deepEqual(refOf(state.rules[0].destinations[0]), { deviceUID: "earpods-uid" });
 });

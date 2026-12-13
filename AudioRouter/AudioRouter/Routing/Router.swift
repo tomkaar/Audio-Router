@@ -17,8 +17,10 @@ import Observation
 @MainActor
 @Observable
 final class Router {
-    /// Status per rule, keyed by the rule's bundle ID.
+    /// Status per rule, keyed by the rule's bundle ID: a summary of its destinations (see `ruleStatus`).
     private(set) var statuses: [String: RuleStatus] = [:]
+    /// Status per destination (phase 11), keyed by bundle ID, then the destination's output.
+    private(set) var destinationStatuses: [String: [Rule.Output: RuleStatus]] = [:]
     /// The routes running right now (what was planned *and* started successfully).
     private(set) var running: [RouteKey: PlannedRoute] = [:]
 
@@ -53,15 +55,17 @@ final class Router {
             Log.routing.info("Stopped \(key.description, privacy: .public): \(current.target.description, privacy: .public) → \(current.outputUID, privacy: .public)")
         }
 
-        var errors: [String: String] = [:]
+        // Per bundle ID, then destination.
+        var errors: [String: [Rule.Output: String]] = [:]
         for (key, route) in plan.routes.sorted(by: { $0.key < $1.key }) where sessions[key] == nil {
             do {
                 sessions[key] = try backend.startRoute(target: route.target, outputUID: route.outputUID,
                                                        volume: plan.volumes[key] ?? 1)
                 Log.routing.info("Started \(key.description, privacy: .public): \(route.target.description, privacy: .public) → \(route.outputUID, privacy: .public)")
             } catch {
-                // Keep the first error per rule; it's usually the cause of any others.
-                if errors[key.bundleID] == nil { errors[key.bundleID] = error.description }
+                // Keep the first error per destination; it's usually the cause of any others (the bundle tap sorts
+                // before the shared-helper tap).
+                if errors[key.bundleID]?[key.output] == nil { errors[key.bundleID, default: [:]][key.output] = error.description }
                 Log.routing.error("Couldn't start \(key.description, privacy: .public): \(error.description, privacy: .public)")
             }
         }
@@ -73,17 +77,33 @@ final class Router {
             Log.routing.info("Volume \(key.description, privacy: .public): \(Int((volume * 100).rounded()))%")
         }
 
-        let newStatuses = Dictionary(uniqueKeysWithValues: inputs.rules.map { rule in
-            let status: RuleStatus = plan.blocked[rule.bundleID]
-                ?? errors[rule.bundleID].map(RuleStatus.error)
-                ?? (plan.appsRunning.contains(rule.bundleID) ? .active : .waitingForApp)
-            return (rule.bundleID, status)
-        })
+        var newDestinationStatuses: [String: [Rule.Output: RuleStatus]] = [:]
+        var newStatuses: [String: RuleStatus] = [:]
+        for rule in inputs.rules {
+            let playing: RuleStatus = plan.appsRunning.contains(rule.bundleID) ? .active : .waitingForApp
+            let perDestination = Dictionary(uniqueKeysWithValues: rule.destinations.map { destination in
+                let status: RuleStatus = plan.blockedDestinations[rule.bundleID]?[destination.output]
+                    ?? errors[rule.bundleID]?[destination.output].map(RuleStatus.error)
+                    ?? playing
+                return (destination.output, status)
+            })
+            newDestinationStatuses[rule.bundleID] = perDestination
+            newStatuses[rule.bundleID] = plan.blocked[rule.bundleID]
+                ?? Self.ruleStatus(rule.destinations.compactMap { perDestination[$0.output] }, playing: playing)
+        }
         let newRunning = sessions.mapValues { PlannedRoute(target: $0.target, outputUID: $0.outputUID) }
 
-        // Assign only on change, so observers (menu, later the API) don't react to no-op reconciles.
+        // Assign only on change, so observers (menu, API events) don't react to no-op reconciles.
         if newStatuses != statuses { statuses = newStatuses }
+        if newDestinationStatuses != destinationStatuses { destinationStatuses = newDestinationStatuses }
         if newRunning != running { running = newRunning }
+    }
+
+    /// A rule's status from its destinations' (in the rule's order), when at least one has a device: the first error,
+    /// so a failure is never hidden behind another destination that plays; otherwise active or waiting. A missing or
+    /// same-device destination doesn't count against a rule that plays elsewhere.
+    static func ruleStatus(_ destinations: [RuleStatus], playing: RuleStatus) -> RuleStatus {
+        destinations.first { if case .error = $0 { true } else { false } } ?? playing
     }
 
     /// Stops every route, e.g. at quit. Statuses are left as they were.

@@ -4,43 +4,134 @@
 // Pure functions on `State`, no Raycast imports, so `node --test` covers them (test/state-updates.test.ts).
 // `import type` is erased entirely when Node strips types, so the extensionless path never has to resolve at runtime.
 
-import type { Device, Rule, State } from "./api";
+import type { Destination, DestinationRef, Device, Rule, State } from "./api";
 
 /** Where a rule sends its app: a fixed device, or whatever the system default is. */
 export type Output = Device | "system-default";
 
 /**
- * The state with `bundleId` routed to `output`: the rule is added, or its output replaced, marked "pending".
- * An existing rule keeps its volume (as on the helper); a new one starts at 100%.
+ * The state with `bundleId`'s **main** destination routed to `output`: the rule is added, or its main device
+ * replaced, marked "pending". The main destination keeps its level (as on the helper); a new rule starts at 100%.
+ * Other destinations stay, except one already on `output`, which merges into the main one (as on the helper).
  */
 export function withRule(state: State, bundleId: string, appName: string, output: Output): State {
   const existing = findRule(state, bundleId);
-  const device = output === "system-default" ? state.devices.find((d) => d.isDefault) : output;
-  const rule: Rule = {
-    bundleId: existing?.bundleId ?? bundleId, // keep the saved spelling, as the helper does
-    appName: appName || existing?.appName,
-    deviceUID: output === "system-default" ? undefined : output.uid,
-    followsSystemDefault: output === "system-default",
-    deviceName: device?.name,
+  const ref = refOfOutput(output);
+  const main: Destination = {
+    ...destinationOn(state, ref),
     volume: existing?.volume ?? 1,
     muted: existing?.muted ?? false,
-    status: "pending",
   };
-  if (rule.deviceUID === undefined) delete rule.deviceUID; // like the helper: absent, not undefined
+  const extras = (existing?.destinations ?? []).slice(1).filter((d) => !isSameDestination(d, ref));
+  const rule = withMainFields({
+    ...(existing ?? { bundleId, followsSystemDefault: false, volume: 1, muted: false }),
+    bundleId: existing?.bundleId ?? bundleId, // keep the saved spelling, as the helper does
+    appName: appName || existing?.appName,
+    status: "pending",
+    error: undefined, // an old error doesn't apply to the new route
+    destinations: [main, ...extras],
+  });
   return { ...state, rules: sortRules([...state.rules.filter((r) => r !== existing), rule]) };
 }
 
-/** The state with the rule's volume and/or mute changed. Status untouched: neither ever interrupts a route. */
+/** The state with the main destination's volume and/or mute changed. Status untouched: neither interrupts a route. */
 export function withChanges(state: State, bundleId: string, changes: { volume?: number; muted?: boolean }): State {
   const existing = findRule(state, bundleId);
-  if (!existing) return state;
-  return { ...state, rules: state.rules.map((r) => (r === existing ? { ...r, ...changes } : r)) };
+  const main = existing?.destinations[0];
+  if (!existing || !main) return state;
+  return withDestination(state, bundleId, refOf(main), changes);
 }
 
 /** The state without a rule for `bundleId` (the app follows the system default again). */
 export function withoutRule(state: State, bundleId: string): State {
   const existing = findRule(state, bundleId);
   return existing ? { ...state, rules: state.rules.filter((r) => r !== existing) } : state;
+}
+
+// MARK: - Destinations
+
+/**
+ * The state with the rule playing on `ref` too: an existing destination gets `changes` (status untouched, nothing
+ * restarts), a new one is added at the end ("pending", full volume unless given). No-op without a rule: the helper
+ * refuses that too.
+ */
+export function withDestination(
+  state: State,
+  bundleId: string,
+  ref: DestinationRef,
+  changes: { volume?: number; muted?: boolean } = {},
+): State {
+  const existing = findRule(state, bundleId);
+  if (!existing) return state;
+  const known = existing.destinations.some((d) => isSameDestination(d, ref));
+  const destinations = known
+    ? existing.destinations.map((d) => (isSameDestination(d, ref) ? { ...d, ...changes } : d))
+    : [...existing.destinations, { ...destinationOn(state, ref), ...changes }];
+  return replaceRule(state, existing, withMainFields({ ...existing, destinations }));
+}
+
+/**
+ * The state with the rule no longer playing on `ref`. The next destination becomes main if the main one goes; the
+ * last one going removes the rule (as on the helper).
+ */
+export function withoutDestination(state: State, bundleId: string, ref: DestinationRef): State {
+  const existing = findRule(state, bundleId);
+  if (!existing || !existing.destinations.some((d) => isSameDestination(d, ref))) return state;
+  const destinations = existing.destinations.filter((d) => !isSameDestination(d, ref));
+  if (destinations.length === 0) return withoutRule(state, bundleId);
+  return replaceRule(state, existing, withMainFields({ ...existing, destinations }));
+}
+
+/** How the API path names a destination. */
+export function refOf(destination: Destination): DestinationRef {
+  return destination.followsSystemDefault || destination.deviceUID === undefined
+    ? "default"
+    : { deviceUID: destination.deviceUID };
+}
+
+export function refOfOutput(output: Output): DestinationRef {
+  return output === "system-default" ? "default" : { deviceUID: output.uid };
+}
+
+export function isSameDestination(destination: Destination, ref: DestinationRef): boolean {
+  return ref === "default" ? destination.followsSystemDefault : destination.deviceUID === ref.deviceUID;
+}
+
+/** A new destination as the helper would add it: full volume, unmuted, pending, named after its device right now. */
+function destinationOn(state: State, ref: DestinationRef): Destination {
+  const device =
+    ref === "default" ? state.devices.find((d) => d.isDefault) : state.devices.find((d) => d.uid === ref.deviceUID);
+  const destination: Destination = {
+    deviceUID: ref === "default" ? undefined : ref.deviceUID,
+    followsSystemDefault: ref === "default",
+    deviceName: device?.name,
+    volume: 1,
+    muted: false,
+    status: "pending",
+  };
+  return withoutUndefined(destination);
+}
+
+/** The rule's flat fields copied from its main destination, as the helper sends them. */
+function withMainFields(rule: Rule): Rule {
+  const main = rule.destinations[0];
+  return withoutUndefined({
+    ...rule,
+    deviceUID: main.deviceUID,
+    followsSystemDefault: main.followsSystemDefault,
+    deviceName: main.deviceName,
+    volume: main.volume,
+    muted: main.muted,
+  });
+}
+
+function replaceRule(state: State, old: Rule, rule: Rule): State {
+  return { ...state, rules: state.rules.map((r) => (r === old ? rule : r)) };
+}
+
+/** Like the helper's JSON: optional fields are absent, never `undefined` (tests compare with deepEqual). */
+function withoutUndefined<T extends object>(value: T): T {
+  return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as T;
 }
 
 /** Bundle IDs are case-insensitive, like on the helper side. */

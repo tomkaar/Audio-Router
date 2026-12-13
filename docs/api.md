@@ -59,7 +59,9 @@ Every non-2xx response has this body:
 | 400 | `volume_unsupported` | `PUT /v1/system-volume`: the default output has no (settable) volume or mute control |
 | 500 | `coreaudio_error` | the system volume couldn't be set (the message has the CoreAudio error) |
 | 400 | `invalid_bundle_id` | the `{bundleId}` path segment isn't a bundle ID |
-| 400 | `device_not_found` | `deviceUID` isn't a connected output device right now (rules, active device) |
+| 400 | `device_not_found` | `deviceUID` isn't a connected output device right now (rules, a new destination, active device) |
+| 400 | `invalid_device` | the `{device}` path segment of a destination is empty |
+| 404 | `rule_not_found` | `PUT /v1/rules/{bundleId}/destinations/…` for an app without a rule |
 | 400 | `bad_request` | malformed HTTP (request line, header, `Content-Length`, percent-encoding) |
 | 404 | `not_found` | no such path |
 | 405 | `method_not_allowed` | path exists, method doesn't; the `Allow` header lists the valid ones |
@@ -98,7 +100,11 @@ Everything a client shows, in one response.
       "deviceName": "EarPods",
       "volume": 1,
       "muted": false,
-      "status": "active"
+      "status": "active",
+      "destinations": [
+        { "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1", "followsSystemDefault": false, "deviceName": "EarPods", "volume": 1, "muted": false, "status": "active" },
+        { "deviceUID": "58-18-62-38-AE-26:output", "followsSystemDefault": false, "volume": 0.5, "muted": false, "status": "device-missing" }
+      ]
     },
     {
       "bundleId": "com.apple.Safari",
@@ -107,7 +113,10 @@ Everything a client shows, in one response.
       "deviceName": "MacBook Pro Speakers",
       "volume": 0.4,
       "muted": true,
-      "status": "waiting-for-app"
+      "status": "waiting-for-app",
+      "destinations": [
+        { "followsSystemDefault": true, "deviceName": "MacBook Pro Speakers", "volume": 0.4, "muted": true, "status": "waiting-for-app" }
+      ]
     }
   ],
   "systemVolume": { "deviceUID": "BuiltInSpeakerDevice", "deviceName": "MacBook Pro Speakers", "volume": 0.6, "muted": false },
@@ -126,6 +135,7 @@ Everything a client shows, in one response.
 | `apps` | apps with audio processes right now (connected to the audio system, playing or not), sorted by name. Helper processes (Safari's WebKit GPU process, Chrome's helpers) are folded into their app. Excludes AudioRouter itself |
 | `apps[].isPlaying` | the app, or one of its helpers, is sending audio to an output |
 | `rules` | every saved rule, sorted by app name |
+| `rules[]` | a rule's flat device, volume and mute fields describe its **main** destination, the first of `destinations` (see [Several devices](#several-devices)) |
 | `rules[].appName` | optional: the saved name, else the running app's name; absent if neither is known |
 | `rules[].deviceUID` | optional: the rule's fixed device. Absent when `followsSystemDefault` is true |
 | `rules[].followsSystemDefault` | `true`: the rule routes to whatever the default output is, following every change (see [Following the default](#following-the-default)) |
@@ -134,6 +144,7 @@ Everything a client shows, in one response.
 | `rules[].muted` | `true`: silenced. Independent of `volume`, so unmuting brings the same level back |
 | `rules[].status` | see [Rule status](#rule-status) |
 | `rules[].error` | optional: only with `status: "error"`, the reason |
+| `rules[].destinations` | every device the app plays on, main first; always at least one. Each has `deviceUID` (optional), `followsSystemDefault`, `deviceName` (optional, as for the rule), its own `volume` and `muted`, and its own `status` (see [Destination status](#destination-status)) and `error` |
 | `systemVolume` | optional: the default output device's own volume and mute (what the macOS slider and volume keys change), read live. Absent if there's no default output |
 | `systemVolume.volume` | optional: 0…1, as the system slider shows it. Absent if the device has no volume control (often HDMI/DisplayPort) |
 | `systemVolume.muted` | optional: absent if the device can't mute |
@@ -258,6 +269,38 @@ first.
 
 Errors: `invalid_bundle_id`, `save_failed`.
 
+### `PUT /v1/rules/{bundleId}/destinations/{device}`
+
+Also play the app on another device, or change its level on one it already plays on (the main destination
+included). `{device}` is a `devices[].uid`, percent-encoded (`encodeURIComponent`: UIDs can have spaces, commas and
+colons), or `default` for the system default output. The rule must exist: create it with `PUT /v1/rules/{bundleId}`.
+
+Request body (optional; an empty body or `{}` changes nothing):
+
+```json
+{ "volume": 0.5, "muted": false }
+```
+
+- A **new** destination is added at the end, at the given level (default: volume `1`, unmuted). Its device must be
+  connected (`device_not_found` otherwise); `default` needs no check.
+- An **existing** destination keeps its place and changes only the fields given: no device check (works while
+  unplugged), no route rebuild, just a fade, and the other destinations are untouched.
+
+Response `200`: the whole rule, as in `rules[]`, after the change has been applied.
+
+Errors: `invalid_bundle_id`, `invalid_device`, `invalid_body`, `invalid_volume`, `rule_not_found`, `device_not_found`,
+`save_failed`.
+
+### `DELETE /v1/rules/{bundleId}/destinations/{device}`
+
+Stop playing the app on that device; the other destinations play on without a gap. Removing the main destination
+makes the next one main. Removing the **last** destination removes the whole rule (the app plays on the system
+default again).
+
+Response `204` with no body, also when there was no such rule or destination.
+
+Errors: `invalid_bundle_id`, `invalid_device`, `save_failed`.
+
 ## Values
 
 ### Rule status
@@ -270,6 +313,29 @@ Errors: `invalid_bundle_id`, `save_failed`.
 | `no-permission` | System Audio Recording isn't granted; nothing is routed | on the system default |
 | `error` | starting the route failed; `error` has the reason. Retried on the next change of rules, devices, apps or permission | on the system default |
 | `pending` | saved but not yet evaluated (only seen in the instant before the helper finishes starting) | on the system default |
+
+A rule with several destinations sums them up: the first destination's `error` if any (a failure is never hidden
+behind a device that plays), otherwise `active`/`waiting-for-app` while **at least one** destination plays.
+`device-missing` (and the fallback to the system default) only when **none** can.
+
+### Destination status
+
+`destinations[].status` has the same values, for that one device, plus one:
+
+| `status` | Meaning |
+|---|---|
+| `device-missing` | this device isn't connected. Unlike a whole rule, the app does **not** fall back to the default while another destination plays: it stays tapped |
+| `same-device` | this destination resolves to a device an earlier destination already plays the app on (`default`, and the current default device by UID), so it isn't played twice. When the default changes, both play |
+
+### Several devices
+
+A rule can play its app on more than one device at once, each with its own volume and mute: one independent route
+per device (its own tap of the app on its own device's clock). Unplugging one leaves the others playing; a volume
+change on one never touches the others. Bluetooth devices play roughly 150–250 ms behind wired ones, so mixing them
+in one room sounds like an echo.
+
+`PUT /v1/rules/{bundleId}` sets the **main** destination and keeps the others. Moving the main destination onto a
+device that's already an extra destination merges the two (the main one's level wins).
 
 ### Permission
 
@@ -323,6 +389,7 @@ For the Raycast extension's `api.ts`:
 ```ts
 export type Permission = "granted" | "denied" | "notDetermined" | "unknown";
 export type RuleStatus = "active" | "waiting-for-app" | "device-missing" | "no-permission" | "error" | "pending";
+export type DestinationStatus = RuleStatus | "same-device";
 export type Transport =
   | "built-in" | "usb" | "bluetooth" | "bluetooth-le" | "hdmi" | "displayport"
   | "airplay" | "thunderbolt" | "virtual" | "aggregate" | "other";
@@ -338,6 +405,16 @@ export interface Rule {
   volume: number;
   muted: boolean;
   status: RuleStatus;
+  error?: string;
+  destinations: Destination[];
+}
+export interface Destination {
+  deviceUID?: string;
+  followsSystemDefault: boolean;
+  deviceName?: string;
+  volume: number;
+  muted: boolean;
+  status: DestinationStatus;
   error?: string;
 }
 export interface SystemVolume { deviceUID: string; deviceName: string; volume?: number; muted?: boolean }
@@ -367,6 +444,7 @@ export interface PutRuleBody {
   volume?: number;
   muted?: boolean;
 }
+export interface PutDestinationBody { volume?: number; muted?: boolean }
 export interface ApiError { error: { code: string; message: string } }
 ```
 
@@ -384,6 +462,10 @@ curl -s --unix-socket "$S" -X PUT -H 'Content-Type: application/json' \
   -d '{"volume":0.3}' http://localhost/v1/rules/com.apple.Music             # quieter, same device
 curl -s --unix-socket "$S" -X PUT -H 'Content-Type: application/json' \
   -d '{"muted":true}' http://localhost/v1/rules/com.apple.Music             # silent; {"muted":false} brings back 30%
+curl -s --unix-socket "$S" -X PUT -H 'Content-Type: application/json' \
+  -d '{"volume":0.5}' http://localhost/v1/rules/com.apple.Music/destinations/BuiltInSpeakerDevice   # also on the speakers, at 50%
+curl -si --unix-socket "$S" -X DELETE \
+  http://localhost/v1/rules/com.apple.Music/destinations/BuiltInSpeakerDevice   # not on the speakers any more (204)
 curl -s --unix-socket "$S" -X PUT -H 'Content-Type: application/json' \
   -d '{"followsSystemDefault":true}' http://localhost/v1/rules/com.apple.Music   # follow the default, keep 30%
 curl -s --unix-socket "$S" -X PUT -H 'Content-Type: application/json' \

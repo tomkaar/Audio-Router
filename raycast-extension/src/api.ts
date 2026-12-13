@@ -13,6 +13,8 @@ import path from "node:path";
 
 export type Permission = "granted" | "denied" | "notDetermined" | "unknown";
 export type RuleStatus = "active" | "waiting-for-app" | "device-missing" | "no-permission" | "error" | "pending";
+/** "same-device": resolves to a device an earlier destination already plays the app on, so it isn't played twice. */
+export type DestinationStatus = RuleStatus | "same-device";
 export type Transport =
   | "built-in"
   | "usb"
@@ -39,10 +41,14 @@ export interface App {
   isPlaying: boolean;
 }
 
+/**
+ * One app's rule. The flat device/volume/mute fields are its **main** destination's (the first of `destinations`), as
+ * before a rule could play on several devices.
+ */
 export interface Rule {
   bundleId: string;
   appName?: string;
-  /** The rule's fixed device; absent for a rule that follows the system default. */
+  /** The main destination's fixed device; absent when it follows the system default. */
   deviceUID?: string;
   followsSystemDefault: boolean;
   /** Where it routes right now (for a default-following rule: the current default); absent if not connected. */
@@ -53,6 +59,30 @@ export interface Rule {
   muted: boolean;
   status: RuleStatus;
   error?: string;
+  /** Every device the app plays on, main first. Always at least one. */
+  destinations: Destination[];
+}
+
+/** One device a rule plays its app on, with its own level and status. */
+export interface Destination {
+  /** The fixed device; absent when it follows the system default. */
+  deviceUID?: string;
+  followsSystemDefault: boolean;
+  /** Where it plays right now (the current default, for the default); absent if not connected. */
+  deviceName?: string;
+  volume: number;
+  muted: boolean;
+  status: DestinationStatus;
+  error?: string;
+}
+
+/** Names a destination in the API path: a device by UID, or the system default. */
+export type DestinationRef = { deviceUID: string } | "default";
+
+/** Both optional: what's left out keeps its value; a new destination starts at full volume, unmuted. */
+export interface PutDestinationBody {
+  volume?: number;
+  muted?: boolean;
 }
 
 /** The default output's own volume and mute: what the macOS slider and volume keys change. */
@@ -161,6 +191,34 @@ export function putRule(bundleId: string, body: PutRuleBody, options: ClientOpti
 
 export async function deleteRule(bundleId: string, options: ClientOptions = {}): Promise<void> {
   await request<undefined>("DELETE", `/v1/rules/${encodeURIComponent(bundleId)}`, undefined, options);
+}
+
+/**
+ * Also plays a routed app on another device (added after the others), or changes its level on one it plays on
+ * already, the main one included. The rule must exist (`rule_not_found` otherwise).
+ */
+export function putDestination(
+  bundleId: string,
+  destination: DestinationRef,
+  body: PutDestinationBody = {},
+  options: ClientOptions = {},
+): Promise<Rule> {
+  return request<Rule>("PUT", destinationPath(bundleId, destination), body, options);
+}
+
+/** Stops playing the app on that device; the others play on. Removing the last one removes the rule. */
+export async function deleteDestination(
+  bundleId: string,
+  destination: DestinationRef,
+  options: ClientOptions = {},
+): Promise<void> {
+  await request<undefined>("DELETE", destinationPath(bundleId, destination), undefined, options);
+}
+
+/** UIDs have colons, commas and spaces ("AppleUSBAudioEngine:Apple, Inc.:EarPods:…"): always encoded. */
+function destinationPath(bundleId: string, destination: DestinationRef): string {
+  const device = destination === "default" ? "default" : encodeURIComponent(destination.deviceUID);
+  return `/v1/rules/${encodeURIComponent(bundleId)}/destinations/${device}`;
 }
 
 export function putSystemVolume(body: PutSystemVolumeBody, options: ClientOptions = {}): Promise<SystemVolume> {

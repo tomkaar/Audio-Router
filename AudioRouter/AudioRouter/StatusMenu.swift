@@ -133,19 +133,18 @@ struct StatusMenu: View {
             ForEach(rules) { rule in
                 Menu(title(for: rule)) {
                     Text(verbatim: rule.bundleID)
-                    switch rule.output {
-                    case .device(let uid): Text(verbatim: "Device: \(uid)")
-                    case .systemDefault: Text(verbatim: "Device: system default (follows changes)")
-                    }
-                    Text(verbatim: "Volume: \(Int((rule.volume * 100).rounded()))%\(rule.muted ? " (muted)" : "")")
                     Text(verbatim: "Status: \(model.router.statuses[rule.bundleID]?.description ?? "not reconciled yet")")
+                    Divider()
+                    // One line per destination, main first: device, level, and how that route is doing.
+                    ForEach(rule.destinations, id: \.output) { destination in
+                        let status = model.router.destinationStatuses[rule.bundleID]?[destination.output]
+                        Text(verbatim: "→ \(name(of: destination.output)) · \(Int((destination.volume * 100).rounded()))%\(destination.muted ? " muted" : "") · \(status.map(statusText) ?? "…")")
+                    }
+                    Divider()
                     Text(verbatim: "Learned helpers: \(list(rule.helperBundleIDs))")
                     let taps = model.router.running.filter { $0.key.bundleID == rule.bundleID }.sorted { $0.key < $1.key }
-                    if !taps.isEmpty {
-                        Divider()
-                        ForEach(taps, id: \.key) { key, route in
-                            Text(verbatim: "\(key.kind == .bundle ? "Bundle tap" : "Object tap"): \(route.target)")
-                        }
+                    ForEach(taps, id: \.key) { key, route in
+                        Text(verbatim: "\(key.kind == .bundle ? "Bundle tap" : "Object tap") → \(name(of: key.output)): \(route.target)")
                     }
                 }
             }
@@ -153,23 +152,41 @@ struct StatusMenu: View {
         }
     }
 
+    /// A destination's device by name ("default (MacBook Pro Speakers)" when it follows the default), or its UID while
+    /// it isn't connected.
+    private func name(of output: Rule.Output) -> String {
+        let current = output.resolvedUID(defaultOutputUID: deviceMonitor.defaultOutputUID)
+        let name = current.flatMap { deviceMonitor.device(withUID: $0)?.name }
+        return switch output {
+        case .device(let uid): name ?? "\(uid) (not connected)"
+        case .systemDefault: "default (\(name ?? "none"))"
+        }
+    }
+
+    /// "Music → EarPods + 1 more  ·  ✓ active": the main destination, how many others, the rule's status.
     private func title(for rule: Rule) -> String {
         let app = rule.appName ?? rule.bundleID
-        let current = rule.output.resolvedUID(defaultOutputUID: deviceMonitor.defaultOutputUID)
-            .flatMap { deviceMonitor.device(withUID: $0)?.name }
-        let device = switch rule.output {
-        case .device: current ?? "missing device"
-        case .systemDefault: "default (\(current ?? "none"))"
-        }
+        let extras = rule.extraDestinations.count
+        let more = extras > 0 ? " + \(extras) more" : ""
+        // For a whole rule, "device missing" means no destination can play, so the app plays untapped where it would
+        // anyway. (For one destination it doesn't: the others keep the app tapped.)
         let status = switch model.router.statuses[rule.bundleID] {
-        case .active: "✓ active"
-        case .waitingForApp: "waiting for app"
         case .deviceMissing: "device missing, on default output"
-        case .noPermission: "no permission"
-        case .error: "⚠ error"
+        case let status?: statusText(status)
         case nil: "…"
         }
-        return "\(app) → \(device)  ·  \(status)\(rule.muted ? "  ·  muted" : "")"
+        return "\(app) → \(name(of: rule.output))\(more)  ·  \(status)\(rule.muted ? "  ·  muted" : "")"
+    }
+
+    private func statusText(_ status: RuleStatus) -> String {
+        switch status {
+        case .active: "✓ active"
+        case .waitingForApp: "waiting for app"
+        case .deviceMissing: "device missing"
+        case .noPermission: "no permission"
+        case .sameDevice: "same device as above, plays once"
+        case .error(let message): "⚠ \(message)"
+        }
     }
 
     /// Selects rules.json in Finder, or opens its folder if there's no file yet (created so there's somewhere to put it).

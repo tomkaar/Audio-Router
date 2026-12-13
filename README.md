@@ -76,18 +76,23 @@ Open **Route App Audio** in Raycast:
 |---|---|
 | System | the default output's own volume (the macOS slider) as a bar, with the same volume keys as the apps |
 | Permission | only when System Audio Recording isn't granted; ↵ opens the settings |
-| Saved Rules | each routed app with its volume, device and status (Active, Waiting for App, Device Missing, No Permission, Error) |
+| Saved Rules | each routed app with its volume, device and status (Active, Waiting for App, Device Missing, No Permission, Error). An app on several devices gets a row per device, marked *Main* and *Also*, each with its own volume and status |
 | Playing Now | apps making sound that have no rule |
 | Applications | every installed app, while you type |
 
 Actions on every app:
 
-- **↵ Route to ▸** *System Default (Follows Changes)* or a device. A device pins the app there; the default follows
-  whatever you select in System Settings ▸ Sound.
+- **↵ Route to ▸** *System Default (Follows Changes)* or a device, as a checklist: ✓ marks every device the app
+  plays on. Picking an unticked one adds it, so the app plays there **too**, at the same time, with its own volume;
+  picking a ticked one takes it away (the last one going removes the rule). A device pins the app there; the default
+  follows whatever you select in System Settings ▸ Sound. To move an app, tick the new device, then untick the old.
 - **Volume ▸** 100/75/50/25/10/0 %, **⌘⇧↑ Louder** and **⌘⇧↓ Quieter** (10 % steps), **⌘⇧M Mute/Unmute**.
   Unmuting brings back the volume it had; changing the volume of a muted app unmutes it. Doing either to an app
   without a rule gives it a rule that follows the system default, so it keeps playing where it was.
-- **⌃X Remove Rule**: the app plays normally again (default output, full volume).
+- An app on several devices has a row per device (*Main*, *Also*): there the volume actions change that device
+  only. Each device is its own route: unplugging one leaves the others playing. Bluetooth plays about 0.2 s behind
+  wired devices, so mixing them in one room echoes.
+- **⌃X Remove Rule**: the app plays normally again (default output, full volume), on every device it was routed to.
 - **⌘⇧C Copy Bundle ID**, **⌘R Refresh**. If AudioRouter isn't running, ↵ starts it.
 
 The list updates by itself while it's open (it listens to AudioRouter's event stream, `GET /v1/events`): volume
@@ -138,6 +143,7 @@ S=~/Library/Application\ Support/AudioRouter/ctl.sock
 curl -s --unix-socket "$S" http://localhost/v1/state
 curl -s --unix-socket "$S" -X PUT -d '{"deviceUID":"BuiltInSpeakerDevice"}' http://localhost/v1/rules/com.apple.Music
 curl -s --unix-socket "$S" -X PUT -d '{"volume":0.3}' http://localhost/v1/rules/com.apple.Music
+curl -s --unix-socket "$S" -X PUT -d '{"volume":0.5}' http://localhost/v1/rules/com.apple.Music/destinations/default   # also on the default output
 curl -s --unix-socket "$S" -X DELETE http://localhost/v1/rules/com.apple.Music
 curl -s --unix-socket "$S" -X PUT -d '{"deviceUID":"BuiltInSpeakerDevice"}' http://localhost/v1/active-device
 curl -s --unix-socket "$S" -X DELETE http://localhost/v1/active-device
@@ -198,7 +204,7 @@ can't open the API socket.
 - Personal tool: Raycast development mode, not in the Store; AudioRouter is signed for development, not notarized.
 - Relies on two private macOS functions (TCC permission check, responsible-process lookup). If a future macOS removes
   them, permission shows as `unknown` and Safari's helper can't be attributed.
-- Bluetooth output is untested (drift compensation is set for it, but there was no Bluetooth device to try).
+- Bluetooth output works (tested with Sony WH-1000XM6; drift compensation is off for Bluetooth, as it causes crackle there).
 - A rule in **Error** is retried on the next change, not on a timer.
 - Switching a rule's device, or changing the default under a default-following rule, rebuilds its tap: a gap of a
   few milliseconds, no crossfade. Volume changes never rebuild.

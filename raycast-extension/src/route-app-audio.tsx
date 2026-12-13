@@ -15,18 +15,33 @@ import {
 import { useCachedPromise } from "@raycast/utils";
 import { useMemo, useState } from "react";
 
-import { deleteRule, Permission, putRule, putSystemVolume, Rule, RuleStatus } from "./api";
+import {
+  deleteDestination,
+  deleteRule,
+  Destination,
+  DestinationStatus,
+  Permission,
+  putDestination,
+  putRule,
+  putSystemVolume,
+  Rule,
+} from "./api";
 import { HelperUnavailable, isHelperUnavailable, messageOf, useHelperState } from "./helper-state";
 import {
   findRule,
   formatVolume,
+  isSameDestination,
   Output,
+  refOf,
+  refOfOutput,
   stepVolume,
   VOLUME_PRESETS,
   volumeBar,
   volumeChange,
+  withoutDestination,
   withoutRule,
   withChanges,
+  withDestination,
   withRule,
   withSystemVolume,
 } from "./state-updates";
@@ -42,23 +57,28 @@ interface Level {
   toggleMute: () => void;
 }
 
-/** Whatever a row stands for: an app, and its rule if it has one. */
+/** Whatever a row stands for: an app, its rule if it has one, and which of the rule's devices the row is. */
 interface Target {
   bundleId: string;
   name: string;
   rule?: Rule;
+  /** The row's destination (a rule's rows are one per device). Undefined for an app without a rule. */
+  destination?: Destination;
 }
 
 /**
  * Route App Audio: one list with four sections.
  *
  *   System         the default output's own volume (the macOS slider): a text bar, presets, Louder/Quieter, Mute
- *   Saved Rules    every rule, with its volume, device and status
+ *   Saved Rules    every rule, one row per device it plays on ("Main" first, then "Also"), each with its own
+ *                  volume and status
  *   Playing Now    apps making sound that have no rule yet
  *   Applications   every installed app, only while searching (otherwise it would be hundreds of rows)
  *
- * Every row has: Route to ▸ System Default (Follows Changes) / <device>, Volume ▸ <preset>, Louder (⌘⇧↑),
- * Quieter (⌘⇧↓), Mute/Unmute (⌘⇧M), Copy Bundle ID, Refresh; rows with a rule also Remove Rule (⌃X). Changing the
+ * Every row has: Route to ▸ System Default (Follows Changes) / <device> (a checklist: ✓ where the app plays, a pick
+ * adds or removes that one device), Volume ▸ <preset>, Louder (⌘⇧↑), Quieter (⌘⇧↓), Mute/Unmute (⌘⇧M), Copy
+ * Bundle ID, Refresh; rows with a rule also Remove Rule (⌃X). On a rule's rows the volume actions change that row's
+ * device. Changing the
  * volume or mute of an app without a rule gives it a rule that follows the system default: a volume needs a tap, the
  * default keeps the app where it was playing. Changing the volume of a muted app unmutes it, like the volume keys.
  *
@@ -92,6 +112,19 @@ export default function Command() {
   const shown = new Set([...ruled, ...playing.map((app) => app.bundleId.toLowerCase())]);
   const others = searchText ? (installed ?? []).filter((app) => !shown.has(app.bundleId!.toLowerCase())) : [];
 
+  /**
+   * Route to ▸ is a checklist: picking a device the app doesn't play on adds it (an app without a rule gets one),
+   * picking one it plays on takes it away. The last one going removes the rule, as on the helper.
+   */
+  async function toggleOutput(target: Target, output: Output) {
+    const ref = refOfOutput(output);
+    const destination = target.rule?.destinations.find((d) => isSameDestination(d, ref));
+    if (!target.rule) await route(target, output);
+    else if (destination) await stopRouting(target, destination);
+    else await alsoRoute(target, output);
+  }
+
+  /** Gives an app without a rule its first device. */
   async function route(target: Target, output: Output) {
     const where = output === "system-default" ? "the system default" : output.name;
     const toast = await showToast({ style: Toast.Style.Animated, title: `Routing ${target.name} to ${where}…` });
@@ -113,23 +146,68 @@ export default function Command() {
     }
   }
 
+  /** Also plays a routed app on `output`, after its other devices, at full volume. */
+  async function alsoRoute(target: Target, output: Output) {
+    const where = output === "system-default" ? "the system default" : output.name;
+    const ref = refOfOutput(output);
+    const toast = await showToast({ style: Toast.Style.Animated, title: `Also routing ${target.name} to ${where}…` });
+    try {
+      const rule: Rule = await mutate(putDestination(target.bundleId, ref), {
+        optimisticUpdate: (current) => current && withDestination(current, target.bundleId, ref),
+      });
+      const added = rule.destinations.find((d) => isSameDestination(d, ref));
+      toast.style = Toast.Style.Success;
+      toast.title = `${target.name} also plays on ${where}`;
+      toast.message = added ? statusTag(added.status, true).label : undefined;
+    } catch (error) {
+      toast.style = Toast.Style.Failure;
+      toast.title = `Couldn't also route ${target.name}`;
+      toast.message = messageOf(error);
+    }
+  }
+
+  /** Stops playing the app on one device; its other devices play on. Its last device going removes the rule. */
+  async function stopRouting(target: Target, destination: Destination) {
+    const ref = refOf(destination);
+    const where = destinationName(destination);
+    const last = (target.rule?.destinations.length ?? 0) <= 1;
+    const toast = await showToast({ style: Toast.Style.Animated, title: `Stopping ${target.name} on ${where}…` });
+    try {
+      await mutate(deleteDestination(target.bundleId, ref), {
+        optimisticUpdate: (current) => current && withoutDestination(current, target.bundleId, ref),
+      });
+      toast.style = Toast.Style.Success;
+      toast.title = last ? `${target.name} plays normally again` : `${target.name} no longer plays on ${where}`;
+      toast.message = last
+        ? "Its last device is gone, so the rule is too: system default output, full volume"
+        : undefined;
+    } catch (error) {
+      toast.style = Toast.Style.Failure;
+      toast.title = `Couldn't stop ${target.name} on ${where}`;
+      toast.message = messageOf(error);
+    }
+  }
+
   /**
-   * Sends volume/mute changes for a target. With a rule: only those fields; the helper keeps the device (even an
-   * unplugged one) and fades the running route. Without one: a rule that follows the system default, so the app stays
-   * where it was playing, now on a tap.
+   * Sends volume/mute changes for a target. With a rule: only those fields, for the row's device; the helper keeps
+   * the device (even an unplugged one) and fades that route, the others untouched. Without one: a rule that follows
+   * the system default, so the app stays where it was playing, now on a tap.
    */
   async function changeLevel(target: Target, changes: { volume?: number; muted?: boolean }, success: string) {
-    const body = target.rule ? changes : { followsSystemDefault: true, appName: target.name, ...changes };
+    const destination = target.destination ?? target.rule?.destinations[0];
     try {
-      await mutate(putRule(target.bundleId, body), {
-        optimisticUpdate: (current) =>
-          current &&
-          withChanges(
-            target.rule ? current : withRule(current, target.bundleId, target.name, "system-default"),
-            target.bundleId,
-            changes,
-          ),
-      });
+      if (target.rule && destination) {
+        const ref = refOf(destination);
+        await mutate(putDestination(target.bundleId, ref, changes), {
+          optimisticUpdate: (current) => current && withDestination(current, target.bundleId, ref, changes),
+        });
+      } else {
+        await mutate(putRule(target.bundleId, { followsSystemDefault: true, appName: target.name, ...changes }), {
+          optimisticUpdate: (current) =>
+            current &&
+            withChanges(withRule(current, target.bundleId, target.name, "system-default"), target.bundleId, changes),
+        });
+      }
       await showToast({ style: Toast.Style.Success, title: success });
     } catch (error) {
       await showToast({
@@ -142,11 +220,8 @@ export default function Command() {
 
   async function changeVolume(target: Target, volume: number) {
     // An app without a rule plays at 100%, unmuted.
-    const change = volumeChange(
-      target.name,
-      { volume: target.rule?.volume ?? 1, muted: target.rule?.muted ?? false },
-      volume,
-    );
+    const level = target.destination ?? target.rule ?? { volume: 1, muted: false };
+    const change = volumeChange(levelName(target), level, volume);
     if ("already" in change) {
       // At the end of the range (or picking the current preset): say so, rather than doing nothing visible.
       await showToast({ style: Toast.Style.Success, title: change.already });
@@ -156,8 +231,14 @@ export default function Command() {
   }
 
   async function toggleMute(target: Target) {
-    const muted = !(target.rule?.muted ?? false);
-    await changeLevel(target, { muted }, `${target.name} ${muted ? "muted" : "unmuted"}`);
+    const muted = !((target.destination ?? target.rule)?.muted ?? false);
+    await changeLevel(target, { muted }, `${levelName(target)} ${muted ? "muted" : "unmuted"}`);
+  }
+
+  /** "Music", or "Music on EarPods" for one of several devices: whose level a toast talks about. */
+  function levelName(target: Target): string {
+    const several = (target.rule?.destinations.length ?? 0) > 1;
+    return several && target.destination ? `${target.name} on ${destinationName(target.destination)}` : target.name;
   }
 
   // MARK: System volume
@@ -260,55 +341,67 @@ export default function Command() {
     />
   );
 
-  const actions = (target: Target) => (
-    <ActionPanel>
-      <ActionPanel.Section>
-        <ActionPanel.Submenu title="Route to" icon={Icon.Speaker}>
-          <Action
-            title="System Default (Follows Changes)"
-            icon={target.rule?.followsSystemDefault ? Icon.CheckCircle : Icon.Circle}
-            onAction={() => route(target, "system-default")}
-          />
-          {devices.map((device) => (
+  const actions = (target: Target) => {
+    const level = target.destination ?? target.rule;
+    return (
+      <ActionPanel>
+        <ActionPanel.Section>
+          {routeToMenu(target)}
+          {volumeActions({
+            volume: level?.volume ?? 1,
+            muted: level?.muted ?? false,
+            setVolume: (volume) => changeVolume(target, volume),
+            toggleMute: () => toggleMute(target),
+          })}
+          {target.rule && (
             <Action
-              key={device.uid}
-              // "Current": routing here pins the device, it won't follow a later change of the default.
-              title={device.isDefault ? `${device.name} (Current Default)` : device.name}
-              icon={device.uid === target.rule?.deviceUID ? Icon.CheckCircle : Icon.Circle}
-              onAction={() => route(target, device)}
+              title="Remove Rule"
+              icon={Icon.XMarkCircle}
+              shortcut={Keyboard.Shortcut.Common.Remove}
+              onAction={() => removeRule(target)}
             />
-          ))}
-        </ActionPanel.Submenu>
-        {volumeActions({
-          volume: target.rule?.volume ?? 1,
-          muted: target.rule?.muted ?? false,
-          setVolume: (volume) => changeVolume(target, volume),
-          toggleMute: () => toggleMute(target),
-        })}
-        {target.rule && (
-          <Action
-            title="Remove Rule"
-            icon={Icon.XMarkCircle}
-            shortcut={Keyboard.Shortcut.Common.Remove}
-            onAction={() => removeRule(target)}
+          )}
+        </ActionPanel.Section>
+        <ActionPanel.Section>
+          <Action.CopyToClipboard
+            title="Copy Bundle ID"
+            content={target.bundleId}
+            shortcut={Keyboard.Shortcut.Common.Copy}
           />
-        )}
-      </ActionPanel.Section>
-      <ActionPanel.Section>
-        <Action.CopyToClipboard
-          title="Copy Bundle ID"
-          content={target.bundleId}
-          shortcut={Keyboard.Shortcut.Common.Copy}
-        />
+          {refreshAction}
+        </ActionPanel.Section>
+      </ActionPanel>
+    );
+  };
+
+  /**
+   * Route to ▸: a checklist of where the app plays (✓), the same on every row of the app. Picking toggles one device;
+   * Raycast closes the panel after each pick, so several devices take several picks. "(Main)" marks the main device
+   * while there are several.
+   */
+  const routeToMenu = (target: Target) => {
+    const rule = target.rule;
+    const main = rule && rule.destinations.length > 1 ? rule.destinations[0] : undefined;
+    const item = (output: Output, title: string) => {
+      const ref = refOfOutput(output);
+      const plays = rule?.destinations.some((d) => isSameDestination(d, ref)) ?? false;
+      return (
         <Action
-          title="Refresh"
-          icon={Icon.ArrowClockwise}
-          shortcut={Keyboard.Shortcut.Common.Refresh}
-          onAction={revalidate}
+          key={ref === "default" ? "default" : ref.deviceUID}
+          title={main && isSameDestination(main, ref) ? `${title} (Main)` : title}
+          icon={plays ? Icon.CheckCircle : Icon.Circle}
+          onAction={() => toggleOutput(target, output)}
         />
-      </ActionPanel.Section>
-    </ActionPanel>
-  );
+      );
+    };
+    return (
+      <ActionPanel.Submenu title="Route to" icon={Icon.Speaker}>
+        {item("system-default", "System Default (Follows Changes)")}
+        {/* "Current": routing here pins the device, it won't follow a later change of the default. */}
+        {devices.map((device) => item(device, device.isDefault ? `${device.name} (Current Default)` : device.name))}
+      </ActionPanel.Submenu>
+    );
+  };
 
   if (isHelperUnavailable(error, state)) {
     return <HelperUnavailable error={error} mutate={mutate} revalidate={revalidate} />;
@@ -383,31 +476,43 @@ export default function Command() {
       )}
 
       <List.Section title="Saved Rules">
-        {rules.map((rule) => {
-          const status = statusTag(rule.status);
-          const target = { bundleId: rule.bundleId, name: rule.appName ?? rule.bundleId, rule };
-          return (
-            <List.Item
-              key={rule.bundleId}
-              icon={iconFor(rule.bundleId)}
-              title={target.name}
-              keywords={[rule.bundleId]}
-              accessories={[
-                rule.muted
-                  ? { icon: Icon.SpeakerOff, text: "Muted", tooltip: `Unmutes at ${formatVolume(rule.volume)}` }
-                  : { icon: volumeIcon(rule.volume), text: formatVolume(rule.volume), tooltip: "Volume" },
-                rule.followsSystemDefault
-                  ? {
-                      icon: Icon.Speaker,
-                      text: `Default · ${rule.deviceName ?? "none"}`,
-                      tooltip: "Follows the system default output",
-                    }
-                  : { icon: Icon.Speaker, text: rule.deviceName ?? "Disconnected device" },
-                { tag: { value: status.label, color: status.color }, tooltip: rule.error ?? status.tooltip },
-              ]}
-              actions={actions(target)}
-            />
-          );
+        {rules.flatMap((rule) => {
+          const several = rule.destinations.length > 1;
+          return rule.destinations.map((destination, index) => {
+            const status = statusTag(destination.status, several);
+            const target = { bundleId: rule.bundleId, name: rule.appName ?? rule.bundleId, rule, destination };
+            const ref = refOf(destination);
+            return (
+              <List.Item
+                key={`${rule.bundleId}/${ref === "default" ? "default" : ref.deviceUID}`}
+                icon={iconFor(rule.bundleId)}
+                title={target.name}
+                // Only for apps on several devices. Main: the first one picked (the next takes over if it goes).
+                subtitle={several ? (index === 0 ? "Main" : "Also") : undefined}
+                keywords={[rule.bundleId, destination.deviceName ?? ""]}
+                accessories={[
+                  destination.muted
+                    ? {
+                        icon: Icon.SpeakerOff,
+                        text: "Muted",
+                        tooltip: `Unmutes at ${formatVolume(destination.volume)}`,
+                      }
+                    : {
+                        icon: volumeIcon(destination.volume),
+                        text: formatVolume(destination.volume),
+                        tooltip: "Volume",
+                      },
+                  {
+                    icon: Icon.Speaker,
+                    text: destinationName(destination),
+                    tooltip: destination.followsSystemDefault ? "Follows the system default output" : undefined,
+                  },
+                  { tag: { value: status.label, color: status.color }, tooltip: destination.error ?? status.tooltip },
+                ]}
+                actions={actions(target)}
+              />
+            );
+          });
         })}
       </List.Section>
 
@@ -442,15 +547,30 @@ export default function Command() {
   );
 }
 
-/** How each rule status looks: docs/api.md ▸ Rule status. */
-function statusTag(status: RuleStatus): { label: string; color: Color; tooltip: string } {
+/**
+ * How each status looks: docs/api.md ▸ Rule status / Destination status. `several`: the row is one of several devices,
+ * where a missing device doesn't send the app back to the default (it plays on the others).
+ */
+function statusTag(status: DestinationStatus, several = false): { label: string; color: Color; tooltip: string } {
   switch (status) {
     case "active":
       return { label: "Active", color: Color.Green, tooltip: "Playing on this device" };
     case "waiting-for-app":
       return { label: "Waiting for App", color: Color.SecondaryText, tooltip: "Routes as soon as the app starts" };
     case "device-missing":
-      return { label: "Device Missing", color: Color.Orange, tooltip: "On the default output until it reconnects" };
+      return {
+        label: "Device Missing",
+        color: Color.Orange,
+        tooltip: several
+          ? "Plays on its other devices until this one reconnects"
+          : "On the default output until it reconnects",
+      };
+    case "same-device":
+      return {
+        label: "Same Device",
+        color: Color.SecondaryText,
+        tooltip: "Already plays on this device through another of its destinations: not played twice",
+      };
     case "no-permission":
       return { label: "No Permission", color: Color.Red, tooltip: "System Audio Recording isn't granted" };
     case "error":
@@ -458,6 +578,13 @@ function statusTag(status: RuleStatus): { label: string; color: Color; tooltip: 
     case "pending":
       return { label: "Pending", color: Color.SecondaryText, tooltip: "Being applied…" };
   }
+}
+
+/** "EarPods", "Default · MacBook Pro Speakers", or "Disconnected device". */
+function destinationName(destination: Destination): string {
+  return destination.followsSystemDefault
+    ? `Default · ${destination.deviceName ?? "none"}`
+    : (destination.deviceName ?? "Disconnected device");
 }
 
 function volumeIcon(volume: number): Image.ImageLike {

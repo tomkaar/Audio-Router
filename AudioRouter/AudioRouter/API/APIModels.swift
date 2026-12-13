@@ -77,10 +77,12 @@ enum API {
         let isPlaying: Bool
     }
 
+    /// One app's rule. The flat device/volume/mute fields describe its **main** destination (the first of
+    /// `destinations`), as they did before a rule could have several: clients that only know one device keep working.
     struct Rule: Codable, Equatable, Sendable {
         let bundleId: String
         let appName: String?
-        /// The rule's fixed device. Absent for a rule that follows the system default.
+        /// The main destination's fixed device. Absent when it follows the system default.
         let deviceUID: String?
         /// True: the rule follows the system default output, whichever device that is.
         let followsSystemDefault: Bool
@@ -91,10 +93,39 @@ enum API {
         let volume: Double
         /// Silenced. Independent of `volume`: unmuting brings the same level back.
         let muted: Bool
-        /// "active" | "waiting-for-app" | "device-missing" | "no-permission" | "error" | "pending"
+        /// The rule as a whole: "active" | "waiting-for-app" | "device-missing" | "no-permission" | "error" | "pending".
+        /// With several destinations: the first error if any, else active/waiting while at least one plays;
+        /// "device-missing" only when none can (the app then plays untapped on the default output).
         let status: String
         /// Only with status "error".
         let error: String?
+        /// Every device the app plays on, main first. Always at least one.
+        let destinations: [Destination]
+    }
+
+    /// One device a rule plays its app on, with its own level and status.
+    struct Destination: Codable, Equatable, Sendable {
+        /// The fixed device. Absent when it follows the system default.
+        let deviceUID: String?
+        let followsSystemDefault: Bool
+        /// Name of the device it plays on right now. Absent while that device isn't connected.
+        let deviceName: String?
+        /// 0…1, perceptual, kept while muted.
+        let volume: Double
+        let muted: Bool
+        /// "active" | "waiting-for-app" | "device-missing" | "same-device" | "no-permission" | "error" | "pending".
+        /// "same-device": it resolves to a device an earlier destination already plays the app on (the default, and
+        /// that device by name), so it doesn't play it a second time.
+        let status: String
+        /// Only with status "error".
+        let error: String?
+    }
+
+    /// Body of `PUT /v1/rules/{bundleId}/destinations/{device}`. Both optional (an empty body is fine): what's left
+    /// out keeps its current value, or for a new destination starts at full volume, unmuted.
+    struct PutDestination: Codable, Equatable, Sendable {
+        let volume: Double?
+        let muted: Bool?
     }
 
     /// Body of `PUT /v1/rules/{bundleId}`. Every field is optional: what's left out keeps its current value. A new

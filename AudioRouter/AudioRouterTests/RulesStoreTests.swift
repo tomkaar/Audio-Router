@@ -71,6 +71,104 @@ struct RuleTests {
         #expect(!addedSelf)
         #expect(rule.helperBundleIDs == ["com.google.Chrome.helper"])
     }
+
+    // MARK: Several destinations (phase 11)
+
+    private static let earPods = Rule.Output.device(uid: "earpods")
+    private static let headphones = Rule.Output.device(uid: "bt")
+
+    /// A rule with one device is written exactly as before phase 11: no new key, so older helpers read it unchanged.
+    @Test func aOneDeviceRuleKeepsTheOldFileShape() throws {
+        let data = try JSONEncoder().encode(Rule(bundleID: "a", deviceUID: "d", volume: 0.5))
+        let json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(Set(json.keys) == ["bundleID", "deviceUID", "helperBundleIDs", "volume", "muted"])
+    }
+
+    /// Extras go in `extraOutputs`, each with the same fields as the main destination; the main one stays flat.
+    @Test func extraDestinationsRoundTripAsExtraOutputs() throws {
+        let rule = Rule(bundleID: "com.spotify.client", output: .systemDefault, volume: 0.8, extraDestinations: [
+            .init(output: Self.earPods, volume: 0.5, muted: true),
+            .init(output: Self.headphones),
+        ])
+        let data = try JSONEncoder().encode(rule)
+        let json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(json["followsSystemDefault"] as? Bool == true)
+        #expect(json["volume"] as? Double == 0.8)
+        let extras = try #require(json["extraOutputs"] as? [[String: Any]])
+        #expect(extras.count == 2)
+        #expect(extras[0]["deviceUID"] as? String == "earpods")
+        #expect(extras[0]["volume"] as? Double == 0.5)
+        #expect(extras[0]["muted"] as? Bool == true)
+
+        let decoded = try JSONDecoder().decode(Rule.self, from: data)
+        #expect(decoded == rule)
+        #expect(decoded.destinations.map(\.output) == [.systemDefault, Self.earPods, Self.headphones])
+    }
+
+    /// A hand-edited file: extras may leave out volume and mute, and an output listed twice keeps its first entry.
+    @Test func handWrittenExtrasLoadWithDefaultsAndWithoutDuplicates() throws {
+        let file = Data(#"""
+            {"bundleID":"com.apple.Music","deviceUID":"d","volume":0.3,
+             "extraOutputs":[{"deviceUID":"earpods"},{"deviceUID":"d","volume":0.9},{"deviceUID":"earpods","volume":0.1},
+                             {"followsSystemDefault":true,"volume":7}]}
+            """#.utf8)
+        let rule = try JSONDecoder().decode(Rule.self, from: file)
+        #expect(rule.destinations == [
+            .init(output: .device(uid: "d"), volume: 0.3),
+            .init(output: Self.earPods),
+            .init(output: .systemDefault, volume: 1),  // clamped
+        ])
+    }
+
+    /// Like the main destination, an extra without an output is an error, not a guess.
+    @Test func anExtraWithNoOutputDoesNotLoad() {
+        let file = Data(#"{"bundleID":"a","deviceUID":"d","extraOutputs":[{"volume":0.5}]}"#.utf8)
+        #expect(throws: DecodingError.self) { try JSONDecoder().decode(Rule.self, from: file) }
+    }
+
+    /// `output`, `volume` and `muted` are the main destination's; the extras keep their own levels.
+    @Test func theShortcutsChangeOnlyTheMainDestination() {
+        var rule = Rule(bundleID: "a", deviceUID: "d", extraDestinations: [.init(output: Self.earPods, volume: 0.5)])
+        rule.volume = 0.2
+        rule.muted = true
+        #expect(rule.effectiveVolume == 0)
+        #expect(rule.destination(for: Self.earPods) == .init(output: Self.earPods, volume: 0.5))
+        #expect(rule.extraDestinations.map(\.output) == [Self.earPods])
+    }
+
+    /// Routing the main destination to a device that's already an extra merges the two: the device plays once,
+    /// at the main destination's level.
+    @Test func movingTheMainOutputOntoAnExtraMergesThem() {
+        var rule = Rule(bundleID: "a", deviceUID: "d", volume: 0.7, extraDestinations: [
+            .init(output: Self.earPods, volume: 0.2), .init(output: Self.headphones),
+        ])
+        rule.output = Self.earPods
+        #expect(rule.destinations == [.init(output: Self.earPods, volume: 0.7), .init(output: Self.headphones)])
+    }
+
+    @Test func setAddsAtTheEndOrReplacesInPlace() {
+        var rule = Rule(bundleID: "a", deviceUID: "d")
+        let added = rule.set(.init(output: Self.earPods, volume: 0.5))
+        let unchanged = rule.set(.init(output: Self.earPods, volume: 0.5))
+        let mainChanged = rule.set(.init(output: .device(uid: "d"), volume: 0.3))
+        #expect(added)
+        #expect(!unchanged)
+        #expect(mainChanged)
+        #expect(rule.destinations == [.init(output: .device(uid: "d"), volume: 0.3), .init(output: Self.earPods, volume: 0.5)])
+    }
+
+    /// Removing the main destination promotes the next; the last one stays (the caller removes the rule instead).
+    @Test func removeKeepsAtLeastOneDestination() {
+        var rule = Rule(bundleID: "a", deviceUID: "d", extraDestinations: [.init(output: Self.earPods, volume: 0.5)])
+        let missing = rule.remove(Self.headphones)
+        let main = rule.remove(.device(uid: "d"))
+        let last = rule.remove(Self.earPods)
+        #expect(!missing)
+        #expect(main)
+        #expect(!last)
+        #expect(rule.output == Self.earPods)
+        #expect(rule.volume == 0.5)
+    }
 }
 
 /// Every test gets its own temporary folder, never the real Application Support.

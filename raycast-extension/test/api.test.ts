@@ -11,10 +11,12 @@ import { afterEach, test } from "node:test";
 import {
   ApiError,
   deleteActiveAudioDevice,
+  deleteDestination,
   deleteRule,
   getState,
   HelperNotRunningError,
   putActiveAudioDevice,
+  putDestination,
   putRule,
   putSystemVolume,
   type State,
@@ -118,6 +120,40 @@ test("bundle IDs are percent-encoded in the path", async () => {
   const received = await fakeHelper(204);
   await deleteRule("odd id/x", { socketPath });
   assert.equal(received.url, "/v1/rules/odd%20id%2Fx");
+});
+
+test("putDestination encodes the device UID (colons, commas, spaces) and sends the level", async () => {
+  const received = await fakeHelper(200, { bundleId: "com.apple.Music" });
+  await putDestination(
+    "com.apple.Music",
+    { deviceUID: "AppleUSBAudioEngine:Apple, Inc.:EarPods:1" },
+    { volume: 0.5 },
+    {
+      socketPath,
+    },
+  );
+  assert.equal(received.method, "PUT");
+  assert.equal(
+    received.url,
+    "/v1/rules/com.apple.Music/destinations/AppleUSBAudioEngine%3AApple%2C%20Inc.%3AEarPods%3A1",
+  );
+  assert.deepEqual(JSON.parse(received.body), { volume: 0.5 });
+});
+
+test("putDestination to the default sends an empty object by default; deleteDestination resolves on 204", async () => {
+  const put = await fakeHelper(200, { bundleId: "com.apple.Music" });
+  await putDestination("com.apple.Music", "default", undefined, { socketPath });
+  assert.equal(put.url, "/v1/rules/com.apple.Music/destinations/default");
+  assert.equal(put.body, "{}");
+  await new Promise<void>((resolve) => server!.close(() => resolve()));
+
+  const del = await fakeHelper(204);
+  assert.equal(
+    await deleteDestination("com.apple.Music", { deviceUID: "BuiltInSpeakerDevice" }, { socketPath }),
+    undefined,
+  );
+  assert.equal(del.method, "DELETE");
+  assert.equal(del.url, "/v1/rules/com.apple.Music/destinations/BuiltInSpeakerDevice");
 });
 
 test("deleteRule resolves on 204 with no body", async () => {

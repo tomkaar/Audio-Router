@@ -82,7 +82,106 @@ struct APIRoutesTests {
         #expect(Set(device.keys) == ["uid", "name", "transport", "isDefault"])
         let rule = try #require((json["rules"] as? [[String: Any]])?.first)
         #expect(Set(rule.keys) == ["bundleId", "appName", "deviceUID", "followsSystemDefault", "deviceName", "volume",
-                                   "muted", "status"])  // no "error" unless failed
+                                   "muted", "status", "destinations"])  // no "error" unless failed
+        let destination = try #require((rule["destinations"] as? [[String: Any]])?.first)
+        #expect(Set(destination.keys) == ["deviceUID", "followsSystemDefault", "deviceName", "volume", "muted", "status"])
+    }
+
+    // MARK: Destinations (phase 11)
+
+    /// The path for one destination, the device percent-encoded like JavaScript's `encodeURIComponent`.
+    private func destinationPath(_ bundleID: String, _ device: String) -> String {
+        let unreserved = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_.!~*'()"))
+        return "/v1/rules/\(bundleID)/destinations/" + device.addingPercentEncoding(withAllowedCharacters: unreserved)!
+    }
+
+    /// The main destination's device is unplugged ("Elsewhere"); adding the speakers plays the app there at once,
+    /// and the state lists both, each with its own status.
+    @Test func putDestinationAddsADeviceAndStateListsEveryDestination() throws {
+        try model.store.upsert(Rule(bundleID: "com.example.app", deviceUID: "Elsewhere", volume: 0.3))
+
+        let response = try call("PUT", destinationPath("com.example.app", speakers.uid), body: #"{"volume":0.6}"#)
+        #expect(response.status == .ok)
+        let rule = try decode(API.Rule.self, response)
+        #expect(rule.status == "waiting-for-app")  // plays on the speakers, though the main device is missing
+        #expect(rule.deviceUID == "Elsewhere")     // the flat fields stay the main destination's
+        #expect(rule.volume == 0.3)
+        #expect(rule.destinations == [
+            API.Destination(deviceUID: "Elsewhere", followsSystemDefault: false, deviceName: nil, volume: 0.3,
+                            muted: false, status: "device-missing", error: nil),
+            API.Destination(deviceUID: speakers.uid, followsSystemDefault: false, deviceName: speakers.name, volume: 0.6,
+                            muted: false, status: "waiting-for-app", error: nil),
+        ])
+        #expect(backend.running.map(\.outputUID) == [speakers.uid])
+        #expect(backend.running.first?.volume == 0.6)
+
+        let state = try decode(API.State.self, try call("GET", "/v1/state"))
+        #expect(state.rules.first?.destinations == rule.destinations)
+    }
+
+    /// An existing destination's level changes without a device check (it may be unplugged), without restarting,
+    /// and without touching the others. UIDs with spaces and commas work when percent-encoded.
+    @Test func putDestinationChangesOnlyThatDestinationsLevel() throws {
+        let odd = "AppleUSBAudioEngine:Apple, Inc.:EarPods:1"
+        try model.store.upsert(Rule(bundleID: "com.example.app", deviceUID: speakers.uid, volume: 0.8,
+                                    extraDestinations: [.init(output: .device(uid: odd), volume: 0.5)]))
+
+        #expect(try call("PUT", destinationPath("com.example.app", odd), body: #"{"muted":true}"#).status == .ok)
+        #expect(try call("PUT", destinationPath("com.example.app", speakers.uid), body: #"{"volume":0.4}"#).status == .ok)
+
+        let rule = try #require(model.store.rules["com.example.app"])
+        #expect(rule.destinations == [.init(output: .device(uid: speakers.uid), volume: 0.4),
+                                      .init(output: .device(uid: odd), volume: 0.5, muted: true)])
+        #expect(backend.started.count == 1)  // the speakers' route faded, nothing restarted
+        #expect(backend.running.first?.volumeHistory == [0.8, 0.4])
+    }
+
+    /// "default" is the system default; an empty body adds it at full volume. Here the default *is* the main
+    /// destination's device, so it doesn't play twice.
+    @Test func putDestinationDefaultWithAnEmptyBody() throws {
+        try model.store.upsert(Rule(bundleID: "com.example.app", deviceUID: speakers.uid))
+        let rule = try decode(API.Rule.self, try call("PUT", destinationPath("com.example.app", "default")))
+        #expect(rule.destinations.map(\.followsSystemDefault) == [false, true])
+        #expect(rule.destinations.last?.volume == 1)
+        #expect(rule.destinations.last?.status == "same-device")
+        #expect(backend.running.count == 1)
+    }
+
+    @Test func putDestinationErrors() throws {
+        #expect(errorCode(try call("PUT", destinationPath("com.example.app", speakers.uid), body: "{}")) == "rule_not_found")
+
+        try model.store.upsert(Rule(bundleID: "com.example.app", deviceUID: speakers.uid))
+        let unknown = try call("PUT", destinationPath("com.example.app", "NoSuchDevice"), body: "{}")
+        #expect(unknown.status == .badRequest)
+        #expect(errorCode(unknown) == "device_not_found")
+        #expect(errorCode(try call("PUT", destinationPath("com.example.app", speakers.uid), body: #"{"volume":2}"#)) == "invalid_volume")
+        #expect(errorCode(try call("PUT", destinationPath("com.example.app", speakers.uid), body: "nope")) == "invalid_body")
+        #expect(errorCode(try call("PUT", "/v1/rules/bad%20id/destinations/x", body: "{}")) == "invalid_bundle_id")
+        #expect(try call("POST", destinationPath("com.example.app", speakers.uid), body: "{}").status == .methodNotAllowed)
+        #expect(model.store.rules["com.example.app"]?.destinations.count == 1)
+    }
+
+    /// Removing one destination stops only its route; removing the last removes the rule; removing what isn't there
+    /// is a no-op. Always 204.
+    @Test func deleteDestination() throws {
+        try model.store.upsert(Rule(bundleID: "com.example.app", deviceUID: "Elsewhere",
+                                    extraDestinations: [.init(output: .device(uid: speakers.uid))]))
+        model.reconcileNow()
+        #expect(backend.running.count == 1)
+
+        #expect(try call("DELETE", destinationPath("com.example.app", "NotThere")).status == .noContent)
+        #expect(model.store.rules["com.example.app"]?.destinations.count == 2)
+
+        // The main one goes: the speakers become main, and their route keeps playing.
+        #expect(try call("DELETE", destinationPath("com.example.app", "Elsewhere")).status == .noContent)
+        #expect(model.store.rules["com.example.app"]?.output == .device(uid: speakers.uid))
+        #expect(backend.started.count == 1)
+        #expect(backend.running.count == 1)
+
+        #expect(try call("DELETE", destinationPath("com.example.app", speakers.uid)).status == .noContent)
+        #expect(model.store.rules.isEmpty)
+        #expect(backend.running.isEmpty)
+        #expect(try call("DELETE", destinationPath("com.example.app", speakers.uid)).status == .noContent)
     }
 
     // MARK: PUT
@@ -93,7 +192,11 @@ struct APIRoutesTests {
         let rule = try decode(API.Rule.self, response)
         #expect(rule == API.Rule(bundleId: "com.example.app", appName: "Example", deviceUID: speakers.uid,
                                  followsSystemDefault: false, deviceName: speakers.name, volume: 1, muted: false,
-                                 status: "waiting-for-app", error: nil))
+                                 status: "waiting-for-app", error: nil, destinations: [
+                                    API.Destination(deviceUID: speakers.uid, followsSystemDefault: false,
+                                                    deviceName: speakers.name, volume: 1, muted: false,
+                                                    status: "waiting-for-app", error: nil),
+                                 ]))
         #expect(backend.running.map(\.target) == [.bundleIDs(["com.example.app"])])
         #expect(model.store.rules["com.example.app"]?.appName == "Example")
     }
@@ -108,6 +211,21 @@ struct APIRoutesTests {
         let rule = try #require(model.store.rules["com.google.Chrome"])
         #expect(rule.helperBundleIDs == ["com.google.Chrome.helper"])
         #expect(rule.appName == "Google Chrome")
+    }
+
+    /// PUT sets the main destination only: extra destinations (phase 11) survive every change made by today's clients.
+    /// Moving the main destination onto an extra's device merges the two.
+    @Test func putKeepsExtraDestinations() throws {
+        // PUT only accepts connected devices, and the tests can only count on the default output being one.
+        let extras: [Rule.Destination] = [.init(output: .device(uid: speakers.uid), volume: 0.5), .init(output: .device(uid: "BT"))]
+        try model.store.upsert(Rule(bundleID: "com.apple.Music", deviceUID: "Elsewhere", extraDestinations: extras))
+
+        #expect(try call("PUT", "/v1/rules/com.apple.Music", body: #"{"volume":0.2}"#).status == .ok)
+        #expect(model.store.rules["com.apple.Music"]?.extraDestinations.elementsEqual(extras) == true)
+
+        #expect(try call("PUT", "/v1/rules/com.apple.Music", body: putBody(speakers.uid)).status == .ok)
+        let rule = try #require(model.store.rules["com.apple.Music"])
+        #expect(rule.destinations == [.init(output: .device(uid: speakers.uid), volume: 0.2), .init(output: .device(uid: "BT"))])
     }
 
     @Test func putWithoutVolumeKeepsIt() throws {

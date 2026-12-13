@@ -70,3 +70,29 @@ Consequences:
 - Clean exits (Quit, SIGTERM, SIGINT) are handled by `Shutdown`: signals arrive through a `DispatchSource` (ordinary
   code on the main queue, not a signal handler), all paths end in `willTerminate`, which stops routes and waits for
   their teardown.
+
+## Several taps on one app (step 11.1, 2026-12-13)
+Question for phase 11 (one app on several devices): can extra process taps on an app that's already routed play it
+on more devices at once, each as its own independent `RouteSession` (tap + private aggregate + IOProc)?
+Spike: a temporary menu toggle per device started extra sessions outside the Router (same bundle target), logging
+their IOStats. Devices: MacBook Pro Speakers, EarPods (USB), Sony WH-1000XM6 (Bluetooth, ~200 ms output latency).
+Apps: Music, Spotify.
+
+| # | Experiment | Result |
+|---|---|---|
+| a | Rule's route + extra taps on other devices | ✅ All play at once: speakers + EarPods + WH-1000XM6 (three taps on one app). |
+| b | Stop an extra tap | ✅ The others keep playing undisturbed. |
+| c | Remove the rule while an extra tap runs | ✅ The extra keeps playing and the app stays silent on the default output: `.mutedWhenTapped` holds while *any* tap is on the app. |
+| d | Quit + relaunch the app | ✅ All taps come back (process restore works for every tap). |
+| e | Unplug one device | ✅ The others keep playing. |
+| f | Change the rule's volume | ✅ Only the rule's own device changes: each session has its own ramp. |
+| g | How far apart wired outputs sound | ✅ No problem reported. (Bluetooth lags by nature, ~200 ms.) |
+
+Also learned:
+- **Bluetooth output works** (first real test): as a rule's device and as an extra tap, with drift compensation off.
+  A first attempt seemed silent; it was most likely the menu bug below (the toggle undone by a menu rebuild).
+- **Menu trap:** the menu-bar menu (`MenuBarExtra`, menu style) is rebuilt on every change to an observed value it
+  reads, even while open. Live stats updated every 2 s made it blink and close its submenus. Never show values that
+  change continuously in the menu; log them.
+
+**Decision: go for option B.** One independent route per device; no limit on the number of devices.

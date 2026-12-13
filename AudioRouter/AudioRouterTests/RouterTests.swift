@@ -34,7 +34,7 @@ private func inputs(
 }
 
 private let music = Rule(bundleID: "com.apple.Music", deviceUID: earpods)
-private let musicBundleKey = RouteKey(bundleID: "com.apple.Music", kind: .bundle)
+private let musicBundleKey = RouteKey(bundleID: "com.apple.Music", output: .device(uid: earpods), kind: .bundle)
 
 /// Collects what the Router asks to persist.
 @MainActor final class LearnedHelpers {
@@ -348,5 +348,133 @@ struct RouterDefaultOutputTests {
         router.reconcile(inputs([music], defaultOutput: earpods))
         #expect(backend.started.count == 1)
         #expect(backend.running.map(\.outputUID) == [earpods])
+    }
+}
+
+// MARK: - Several destinations (phase 11)
+
+@MainActor
+struct RouterDestinationTests {
+    let backend = FakeBackend()
+    let router: Router
+
+    init() {
+        router = Router(backend: backend)
+    }
+
+    private let headphones = "58-18-62-38-AE-26:output"
+
+    /// Music on the EarPods (main) and the speakers at half volume.
+    private func musicOnTwo(speakersVolume: Double = 0.5) -> Rule {
+        Rule(bundleID: "com.apple.Music", deviceUID: earpods,
+             extraDestinations: [.init(output: .device(uid: speakers), volume: speakersVolume)])
+    }
+
+    private func status(_ bundleID: String, _ output: Rule.Output) -> RuleStatus? {
+        router.destinationStatuses[bundleID]?[output]
+    }
+
+    /// Each destination is its own route (spike 11.1): the same tap target, its own device, its own volume.
+    @Test func eachDestinationGetsItsOwnRoute() {
+        router.reconcile(inputs([musicOnTwo()]))
+
+        #expect(Set(backend.running.map(\.outputUID)) == [earpods, speakers])
+        #expect(Set(backend.running.map(\.target)) == [.bundleIDs(["com.apple.Music"])])
+        #expect(backend.running.first { $0.outputUID == earpods }?.volume == 1)
+        #expect(backend.running.first { $0.outputUID == speakers }?.volume == 0.5)
+        #expect(router.statuses["com.apple.Music"] == .waitingForApp)
+        #expect(status("com.apple.Music", .device(uid: earpods)) == .waitingForApp)
+        #expect(status("com.apple.Music", .device(uid: speakers)) == .waitingForApp)
+    }
+
+    @Test func aDestinationsVolumeChangesOnlyItsOwnRoute() {
+        router.reconcile(inputs([musicOnTwo()]))
+        router.reconcile(inputs([musicOnTwo(speakersVolume: 0.2)]))
+
+        #expect(backend.started.count == 2)  // nothing restarted
+        #expect(backend.running.first { $0.outputUID == speakers }?.volumeHistory == [0.5, 0.2])
+        #expect(backend.running.first { $0.outputUID == earpods }?.volumeHistory == [1])
+    }
+
+    /// Adding or removing a destination starts or stops only that one: the others play on without a gap.
+    @Test func addingAndRemovingADestinationLeavesTheOthersAlone() {
+        let single = music
+        router.reconcile(inputs([single]))
+        let main = backend.started[0]
+
+        router.reconcile(inputs([musicOnTwo()]))
+        #expect(backend.started.count == 2)
+        #expect(!main.isStopped)
+
+        router.reconcile(inputs([single]))
+        #expect(backend.running.map(\.outputUID) == [earpods])
+        #expect(!main.isStopped)
+    }
+
+    /// An unplugged destination doesn't stop the others, and the rule still counts as playing.
+    @Test func aMissingDestinationDoesNotBlockTheOthers() {
+        router.reconcile(inputs([musicOnTwo()], devices: [speakers]))
+
+        #expect(backend.running.map(\.outputUID) == [speakers])
+        #expect(router.statuses["com.apple.Music"] == .waitingForApp)
+        #expect(status("com.apple.Music", .device(uid: earpods)) == .deviceMissing)
+        #expect(status("com.apple.Music", .device(uid: speakers)) == .waitingForApp)
+    }
+
+    @Test func withEveryDestinationMissingTheRuleIsDeviceMissing() {
+        let rule = Rule(bundleID: "com.apple.Music", deviceUID: earpods,
+                        extraDestinations: [.init(output: .device(uid: headphones))])
+        router.reconcile(inputs([rule], devices: [speakers]))
+
+        #expect(backend.running.isEmpty)
+        #expect(router.statuses["com.apple.Music"] == .deviceMissing)
+    }
+
+    /// "The default" and the device that's the default right now would play the app twice on one device: the first
+    /// destination plays it. When the default moves, both get their own route.
+    @Test func twoDestinationsOnOneDevicePlayOnce() {
+        let rule = Rule(bundleID: "com.apple.Music", output: .systemDefault,
+                        extraDestinations: [.init(output: .device(uid: speakers), volume: 0.5)])
+        router.reconcile(inputs([rule], defaultOutput: speakers))
+
+        #expect(backend.running.map(\.outputUID) == [speakers])
+        #expect(backend.running.first?.volume == 1)  // the main destination's
+        #expect(status("com.apple.Music", .device(uid: speakers)) == .sameDevice)
+
+        router.reconcile(inputs([rule], defaultOutput: earpods))
+        #expect(Set(backend.running.map(\.outputUID)) == [earpods, speakers])
+        #expect(status("com.apple.Music", .device(uid: speakers)) == .waitingForApp)
+    }
+
+    /// A failure on one destination is the rule's status (never hidden by another that plays), and doesn't stop the
+    /// others from starting.
+    @Test func anErrorOnOneDestinationIsTheRulesStatus() {
+        backend.failure = { _, uid in uid == speakers ? .outputDeviceNotFound(uid: uid) : nil }
+        router.reconcile(inputs([musicOnTwo()], apps: [app("com.apple.Music")]))
+
+        #expect(backend.running.map(\.outputUID) == [earpods])
+        #expect(router.statuses["com.apple.Music"]?.code == "error")
+        #expect(status("com.apple.Music", .device(uid: earpods)) == .active)
+        #expect(status("com.apple.Music", .device(uid: speakers))?.code == "error")
+    }
+
+    /// Safari's shared-helper tap follows the app to every destination.
+    @Test func sharedHelperTapsGoToEveryDestination() {
+        let safari = Rule(bundleID: "com.apple.Safari", deviceUID: earpods,
+                          extraDestinations: [.init(output: .device(uid: speakers))])
+        router.reconcile(inputs([safari], apps: [app("com.apple.Safari", shared: [124])]))
+
+        #expect(backend.running.count == 4)
+        let objectTaps = backend.running.filter { $0.target == .processObjects([124]) }
+        #expect(Set(objectTaps.map(\.outputUID)) == [earpods, speakers])
+    }
+
+    @Test func withoutPermissionEveryDestinationSaysSo() {
+        router.reconcile(inputs([musicOnTwo()], permission: .denied))
+
+        #expect(backend.started.isEmpty)
+        #expect(router.statuses["com.apple.Music"] == .noPermission)
+        #expect(status("com.apple.Music", .device(uid: earpods)) == .noPermission)
+        #expect(status("com.apple.Music", .device(uid: speakers)) == .noPermission)
     }
 }

@@ -10,7 +10,8 @@ struct RouterInputs: Equatable, Sendable {
     var apps: [AudioApp]
 }
 
-/// Names one route of one rule. A rule has at most one route of each kind.
+/// Names one route of one rule: which app, which of its destinations, which kind of tap. A destination has at most
+/// one route of each kind.
 struct RouteKey: Hashable, Comparable, Sendable, CustomStringConvertible {
     enum Kind: Comparable, Sendable {
         /// The app plus its owned helpers, by bundle ID. Exists even while the app isn't running (spike 1.5c).
@@ -20,13 +21,18 @@ struct RouteKey: Hashable, Comparable, Sendable, CustomStringConvertible {
     }
 
     let bundleID: String
+    /// Which of the rule's destinations (phase 11). The destination's *output*, not the device it resolves to right
+    /// now: a destination that follows the default keeps its key when the default changes, and its route simply moves
+    /// (stop, start), like any device change.
+    let output: Rule.Output
     let kind: Kind
 
+    /// Sorted by app, then destination, then kind, so logs and start order are stable.
     static func < (lhs: RouteKey, rhs: RouteKey) -> Bool {
-        (lhs.bundleID, lhs.kind) < (rhs.bundleID, rhs.kind)
+        (lhs.bundleID, lhs.output.description, lhs.kind) < (rhs.bundleID, rhs.output.description, rhs.kind)
     }
 
-    var description: String { "\(bundleID)/\(kind)" }
+    var description: String { "\(bundleID)/\(output)/\(kind)" }
 }
 
 /// What one route should look like: which processes, to which device. Two equal values = nothing to do.
@@ -46,6 +52,10 @@ enum RuleStatus: Hashable, Sendable, CustomStringConvertible {
     case deviceMissing
     /// System audio recording isn't granted, so nothing is tapped (a tap without it silences the app, spike 1.5g).
     case noPermission
+    /// Only for a destination: it resolves to the same device as an earlier destination of the rule (one follows the
+    /// default, the other names the device that's the default right now), which already plays the app there. Playing
+    /// it twice would sound doubled. Never a rule's status.
+    case sameDevice
     /// Starting a route failed. Retried on the next reconcile.
     case error(String)
 
@@ -56,6 +66,7 @@ enum RuleStatus: Hashable, Sendable, CustomStringConvertible {
         case .waitingForApp: "waiting-for-app"
         case .deviceMissing: "device-missing"
         case .noPermission: "no-permission"
+        case .sameDevice: "same-device"
         case .error: "error"
         }
     }
@@ -73,10 +84,12 @@ enum RuleStatus: Hashable, Sendable, CustomStringConvertible {
 struct RoutePlan: Equatable, Sendable {
     /// Every route that should be running.
     var routes: [RouteKey: PlannedRoute] = [:]
-    /// The volume of each planned route: its rule's effective volume (0 while muted). Kept out of `PlannedRoute` on
-    /// purpose: a different volume must not count as a different route, or every volume change (and every mute)
-    /// would stop and restart the tap, an audible gap.
+    /// The volume of each planned route: its destination's effective volume (0 while muted). Kept out of
+    /// `PlannedRoute` on purpose: a different volume must not count as a different route, or every volume change (and
+    /// every mute) would stop and restart the tap, an audible gap.
     var volumes: [RouteKey: Double] = [:]
+    /// Destinations that get no route, and why (`noPermission`, `deviceMissing` or `sameDevice`), per rule.
+    var blockedDestinations: [String: [Rule.Output: RuleStatus]] = [:]
     /// Rules that get no routes at all, and why (`noPermission` or `deviceMissing`).
     var blocked: [String: RuleStatus] = [:]
     /// Owned helper IDs seen in ProcessMonitor but not yet in the rule, per rule. The Router persists them.
@@ -103,26 +116,40 @@ struct RoutePlan: Equatable, Sendable {
             // Learning happens even when blocked: knowing Chrome's helpers is useful the moment routing resumes.
             guard inputs.permission == .granted else {
                 blocked[rule.bundleID] = .noPermission
-                continue
-            }
-            // Resolving the default here is all "follow the default" takes: when the default changes, the planned
-            // route's outputUID changes, and the Router handles that like any device change (stop, start).
-            guard let outputUID = rule.output.resolvedUID(defaultOutputUID: inputs.defaultOutputUID),
-                  inputs.deviceUIDs.contains(outputUID) else {
-                blocked[rule.bundleID] = .deviceMissing
+                blockedDestinations[rule.bundleID] = Dictionary(uniqueKeysWithValues: rule.destinations.map { ($0.output, .noPermission) })
                 continue
             }
 
-            let bundleKey = RouteKey(bundleID: rule.bundleID, kind: .bundle)
-            routes[bundleKey] = PlannedRoute(target: .bundleIDs(merged.tapBundleIDs), outputUID: outputUID)
-            volumes[bundleKey] = rule.effectiveVolume
+            // One independent route per destination (spike 11.1): its own tap of the app, on its own device.
+            var usedDevices: Set<String> = []
+            for destination in rule.destinations {
+                // Resolving the default here is all "follow the default" takes: when the default changes, the planned
+                // route's outputUID changes, and the Router handles that like any device change (stop, start).
+                guard let outputUID = destination.output.resolvedUID(defaultOutputUID: inputs.defaultOutputUID),
+                      inputs.deviceUIDs.contains(outputUID) else {
+                    blockedDestinations[rule.bundleID, default: [:]][destination.output] = .deviceMissing
+                    continue
+                }
+                // Two destinations on one device (the default, and that same device by name): the first plays it.
+                guard usedDevices.insert(outputUID).inserted else {
+                    blockedDestinations[rule.bundleID, default: [:]][destination.output] = .sameDevice
+                    continue
+                }
 
-            if let objects = app?.sharedHelperObjectIDs, !objects.isEmpty {
-                // Same volume as the bundle tap: to the user it's one app.
-                let helpersKey = RouteKey(bundleID: rule.bundleID, kind: .sharedHelpers)
-                routes[helpersKey] = PlannedRoute(target: .processObjects(objects), outputUID: outputUID)
-                volumes[helpersKey] = rule.effectiveVolume
+                let bundleKey = RouteKey(bundleID: rule.bundleID, output: destination.output, kind: .bundle)
+                routes[bundleKey] = PlannedRoute(target: .bundleIDs(merged.tapBundleIDs), outputUID: outputUID)
+                volumes[bundleKey] = destination.effectiveVolume
+
+                if let objects = app?.sharedHelperObjectIDs, !objects.isEmpty {
+                    // Same volume as the bundle tap: to the user it's one app.
+                    let helpersKey = RouteKey(bundleID: rule.bundleID, output: destination.output, kind: .sharedHelpers)
+                    routes[helpersKey] = PlannedRoute(target: .processObjects(objects), outputUID: outputUID)
+                    volumes[helpersKey] = destination.effectiveVolume
+                }
             }
+            // While any destination plays, the app is tapped, and so silent on the default output (spike 11.1c): a
+            // missing destination doesn't fall back. Only with none at all does the app play untapped.
+            if usedDevices.isEmpty { blocked[rule.bundleID] = .deviceMissing }
         }
     }
 }
