@@ -126,8 +126,7 @@ extension AppModel {
     }
 
     private func deviceForAPI(_ device: AudioDevice) -> API.Device {
-        // Only a level that's really this device's (a watcher still resolving reads nothing).
-        let level = deviceVolumes[device.uid]?.current.flatMap { $0.deviceUID == device.uid ? $0 : nil }
+        let level = deviceLevel(uid: device.uid)
         return API.Device(uid: device.uid, name: device.name, transport: device.transport.apiCode,
                           isDefault: device.uid == devices.defaultOutputUID,
                           volume: level?.volume, muted: level?.muted,
@@ -243,19 +242,11 @@ extension AppModel {
         guard let put = try? JSONDecoder().decode(API.PutActiveAudioDevice.self, from: body), !put.deviceUID.isEmpty else {
             return .error(.badRequest, code: "invalid_body", message: #"Expected a JSON body like {"deviceUID": "…"}"#)
         }
-        guard let device = devices.device(withUID: put.deviceUID) else {
-            return .error(.badRequest, code: "device_not_found",
-                          message: "No connected output device with UID \(put.deviceUID)")
-        }
         do {
-            try store.setActiveAudioDevice(ActiveAudioDevice(deviceUID: device.uid, deviceName: device.name))
+            try setActiveAudioDevice(uid: put.deviceUID)  // applied at once: the response has its volume and status
         } catch {
-            return .error(.internalServerError, code: "save_failed", message: "Couldn't save rules.json: \(error.localizedDescription)")
+            return Self.volumeKeysChangeError(error)
         }
-        applyActiveAudioDeviceNow()  // so the response has this device's volume
-        // The moment the user asked for the keys: if they can't be taken yet, show the system dialog now.
-        accessibility.requestIfNeeded()
-        applyVolumeKeysNow()
         guard let active = activeAudioDeviceForAPI() else {
             return .error(.internalServerError, code: "save_failed", message: "The active audio device didn't stick")
         }
@@ -265,13 +256,18 @@ extension AppModel {
     /// 204 whether or not one was set, like deleting a rule: Reset never has to check first.
     private func deleteActiveAudioDevice() -> HTTPResponse {
         do {
-            try store.setActiveAudioDevice(nil)
+            try resetActiveAudioDevice()  // the keys are macOS's again before the 204 goes out
         } catch {
-            return .error(.internalServerError, code: "save_failed", message: "Couldn't save rules.json: \(error.localizedDescription)")
+            return Self.volumeKeysChangeError(error)
         }
-        applyActiveAudioDeviceNow()
-        applyVolumeKeysNow()  // the keys are macOS's again before the 204 goes out
         return HTTPResponse(status: .noContent)
+    }
+
+    private static func volumeKeysChangeError(_ error: VolumeKeysChangeError) -> HTTPResponse {
+        switch error {
+        case .deviceNotFound: .error(.badRequest, code: "device_not_found", message: error.description)
+        case .saveFailed: .error(.internalServerError, code: "save_failed", message: error.description)
+        }
     }
 
     // MARK: - PUT /v1/settings
@@ -397,7 +393,7 @@ extension AppModel {
 
         // Bundle IDs are case-insensitive: update an existing rule whatever its spelling. Learned helpers are always
         // kept; so is the volume unless given (moving Music to other headphones shouldn't reset how loud it is).
-        let key = existingKey(for: bundleID) ?? bundleID
+        let key = existingRuleKey(for: bundleID) ?? bundleID
         let existing = store.rules[key]
         let requested: Rule.Output? = if let uid = put.deviceUID { .device(uid: uid) }
                                       else if put.followsSystemDefault == true { .systemDefault }
@@ -429,13 +425,10 @@ extension AppModel {
 
     private func deleteRule(bundleID: String) -> HTTPResponse {
         // 204 whether or not a rule existed: deleting is idempotent, so the client never has to check first.
-        if let key = existingKey(for: bundleID) {
-            do {
-                try store.remove(bundleID: key)
-            } catch {
-                return .error(.internalServerError, code: "save_failed", message: "Couldn't save rules.json: \(error.localizedDescription)")
-            }
-            reconcileNow()
+        do {
+            try removeRule(bundleID: bundleID)
+        } catch {
+            return Self.ruleChangeError(error, bundleID: bundleID)
         }
         return HTTPResponse(status: .noContent)
     }
@@ -456,52 +449,39 @@ extension AppModel {
         if let volume = put.volume, !(0...1).contains(volume) {
             return .error(.badRequest, code: "invalid_volume", message: "volume must be between 0 and 1, got \(volume)")
         }
-        guard let key = existingKey(for: bundleID), var rule = store.rules[key] else {
-            return .error(.notFound, code: "rule_not_found",
-                          message: "No rule for \(bundleID): route it first with PUT /v1/rules/\(bundleID)")
-        }
-        let existing = rule.destination(for: output)
-        // Like PUT /v1/rules: a *new* device must be connected (a typo would wait forever), while changing the level
-        // of one that's already there also works while it's unplugged.
-        if existing == nil, case .device(let uid) = output, devices.device(withUID: uid) == nil {
-            return .error(.badRequest, code: "device_not_found", message: "No connected output device with UID \(uid)")
-        }
-        rule.set(Rule.Destination(output: output,
-                                  volume: put.volume ?? existing?.volume ?? 1,
-                                  muted: put.muted ?? existing?.muted ?? false))
+        let rule: Rule
         do {
-            try store.upsert(rule)
+            rule = try setDestination(bundleID: bundleID, output: output, volume: put.volume, muted: put.muted)
         } catch {
-            return .error(.internalServerError, code: "save_failed", message: "Couldn't save rules.json: \(error.localizedDescription)")
+            return Self.ruleChangeError(error, bundleID: bundleID)
         }
-        reconcileNow()  // so the response carries the new destination's real status
         return Self.respond(json: ruleForAPI(rule))
     }
 
     /// Stops playing the app on `output`; the others play on. Removing the last destination removes the rule (a rule
     /// without destinations is no rule). 204 in every case, like the other DELETEs: the client never checks first.
     private func deleteDestination(bundleID: String, output: Rule.Output) -> HTTPResponse {
-        guard let key = existingKey(for: bundleID), var rule = store.rules[key],
-              rule.destination(for: output) != nil else {
-            return HTTPResponse(status: .noContent)
-        }
         do {
-            if rule.remove(output) {
-                try store.upsert(rule)
-            } else {
-                try store.remove(bundleID: key)  // it was the only one
-            }
+            try removeDestination(bundleID: bundleID, output: output)
         } catch {
-            return .error(.internalServerError, code: "save_failed", message: "Couldn't save rules.json: \(error.localizedDescription)")
+            return Self.ruleChangeError(error, bundleID: bundleID)
         }
-        reconcileNow()
         return HTTPResponse(status: .noContent)
     }
 
     // MARK: - Helpers
 
-    private func existingKey(for bundleID: String) -> String? {
-        store.rules.keys.first { $0.caseInsensitiveCompare(bundleID) == .orderedSame }
+    /// A refused rule change (AppModel+Rules.swift) as its API error.
+    private static func ruleChangeError(_ error: RuleChangeError, bundleID: String) -> HTTPResponse {
+        switch error {
+        case .ruleNotFound, .destinationNotFound:
+            .error(.notFound, code: "rule_not_found",
+                   message: "No rule for \(bundleID): route it first with PUT /v1/rules/\(bundleID)")
+        case .deviceNotFound:
+            .error(.badRequest, code: "device_not_found", message: error.description)
+        case .saveFailed:
+            .error(.internalServerError, code: "save_failed", message: error.description)
+        }
     }
 
     /// Reverse-DNS style: letters, digits, '.', '-', '_'. Also keeps '/' and spaces out of rules.json keys.

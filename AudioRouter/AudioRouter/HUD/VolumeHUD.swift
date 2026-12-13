@@ -137,7 +137,12 @@ struct VolumeHUDView: View {
 
     /// The speaker symbol macOS uses for the level: slashed when muted or at 0, then 1–3 waves.
     nonisolated static func symbol(for volume: DeviceVolume) -> String {
-        guard volume.muted != true, let level = volume.volume, level > 0 else { return "speaker.slash.fill" }
+        symbol(volume: volume.volume, muted: volume.muted)
+    }
+
+    /// The same for any level, an app's on one device included (the menu bar panel).
+    nonisolated static func symbol(volume: Double?, muted: Bool?) -> String {
+        guard muted != true, let level = volume, level > 0 else { return "speaker.slash.fill" }
         return switch level {
         case ..<0.34: "speaker.wave.1.fill"
         case ..<0.67: "speaker.wave.2.fill"

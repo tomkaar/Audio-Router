@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Entry point. AudioRouter is a menu-bar-only agent (`LSUIElement` in Config/Info.plist), so its only scene is a
-/// `MenuBarExtra`. There is no window and no Dock icon. The real UI is the Raycast extension; this menu only shows status.
+/// `MenuBarExtra` (a Control Center–style panel). No Dock icon. The main UI is the Raycast extension; the panel shows
+/// status and levels.
 @main
 struct AudioRouterApp: App {
     @State private var model: AppModel
@@ -28,6 +29,8 @@ struct AudioRouterApp: App {
         MenuBarExtra("AudioRouter", systemImage: "hifispeaker.2") {
             StatusMenu(model: model)
         }
+        // A panel, not a menu: real views, so levels update live and can be dragged (see StatusMenu).
+        .menuBarExtraStyle(.window)
     }
 
     /// Marketing version from the bundle (MARKETING_VERSION build setting).

@@ -71,6 +71,20 @@ final class RulesStore {
         Log.rules.info("Rule saved: \(rule.bundleID, privacy: .public) → \(rule.output.description, privacy: .public), volume \(Int((rule.volume * 100).rounded()))%\(rule.muted ? ", muted" : "")")
     }
 
+    /// Replaces a rule in memory only, without writing rules.json: for a slider being dragged, which changes a level
+    /// many times a second. Observers see it at once (the Router plays the new level, the event stream sends it).
+    /// `save()` writes it when the drag ends; so does any other change in the meantime (the file always holds
+    /// everything). Quitting mid-drag loses only that drag.
+    func preview(_ rule: Rule) {
+        rules[rule.bundleID] = rule
+    }
+
+    /// Writes rules.json as it is in memory: after `preview`.
+    func save() throws {
+        try commit()
+        Log.rules.info("Rules saved")
+    }
+
     /// Removes the rule for `bundleID`. Removing a rule that doesn't exist is not an error.
     func remove(bundleID: String) throws {
         guard rules[bundleID] != nil else { return }

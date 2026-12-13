@@ -211,6 +211,31 @@ final class AppModel {
         if Set(updated.keys) != Set(deviceVolumes.keys) { deviceVolumes = updated }
     }
 
+    /// A connected device's own level, live. nil while its watcher is still resolving it (it would read another
+    /// device's level, or nothing), or if it isn't connected.
+    func deviceLevel(uid: String) -> DeviceVolume? {
+        deviceVolumes[uid]?.current.flatMap { $0.deviceUID == uid ? $0 : nil }
+    }
+
+    /// The menu bar panel's device slider. Also unmutes a muted device, as macOS's own slider does: dragging and still
+    /// hearing nothing would look broken. (The API keeps the two apart; there the client decides.)
+    func setDeviceVolume(_ volume: Double, uid: String) throws(DeviceVolumeError) {
+        guard let watcher = deviceVolumes[uid], let level = deviceLevel(uid: uid) else {
+            throw .noDevice("\(uid) isn't connected")
+        }
+        try watcher.setVolume(min(max(volume, 0), 1))
+        if level.muted == true { try watcher.setMuted(false) }
+    }
+
+    /// The menu bar panel's mute button next to a device's slider.
+    func toggleDeviceMute(uid: String) throws(DeviceVolumeError) {
+        guard let watcher = deviceVolumes[uid], let level = deviceLevel(uid: uid) else {
+            throw .noDevice("\(uid) isn't connected")
+        }
+        guard let muted = level.muted else { throw .unsupported("\(level.deviceName) can't mute") }
+        try watcher.setMuted(!muted)
+    }
+
     // MARK: Volume keys (phase 10)
 
     /// Runs the key tap exactly while an active audio device is set and Accessibility is granted, now and after every
@@ -225,6 +250,34 @@ final class AppModel {
             Task { @MainActor [weak self] in self?.trackVolumeKeys() }
         }
         updateVolumeKeys(wanted: wanted, trusted: trusted)
+    }
+
+    /// Makes the volume keys control a connected device instead of the default output, saved. Only a connected device:
+    /// a typo'd UID would otherwise sit there doing nothing. Once set, it stays set through unplugging (the keys go
+    /// back to macOS until it returns). Applied at once, so a caller sees the device's volume and the keys' status.
+    /// For the API and the menu bar panel.
+    func setActiveAudioDevice(uid: String) throws(VolumeKeysChangeError) {
+        guard let device = devices.device(withUID: uid) else { throw .deviceNotFound(uid) }
+        do {
+            try store.setActiveAudioDevice(ActiveAudioDevice(deviceUID: device.uid, deviceName: device.name))
+        } catch {
+            throw .saveFailed(error.localizedDescription)
+        }
+        applyActiveAudioDeviceNow()
+        // The moment the user asked for the keys: if they can't be taken yet, show the system dialog now.
+        accessibility.requestIfNeeded()
+        applyVolumeKeysNow()
+    }
+
+    /// The volume keys are macOS's again (they change the default output). Nothing set: nothing to do.
+    func resetActiveAudioDevice() throws(VolumeKeysChangeError) {
+        do {
+            try store.setActiveAudioDevice(nil)
+        } catch {
+            throw .saveFailed(error.localizedDescription)
+        }
+        applyActiveAudioDeviceNow()
+        applyVolumeKeysNow()  // the keys are macOS's again before the caller goes on
     }
 
     /// Starts or stops the tap right away, without waiting for the tracked update. For the API, like `reconcileNow`:
@@ -289,6 +342,19 @@ final class AppModel {
         }
         reconcileCount += 1
         router.reconcile(inputs)
+    }
+}
+
+/// Why the volume keys' device didn't change.
+enum VolumeKeysChangeError: Error, Equatable, CustomStringConvertible {
+    case deviceNotFound(String)
+    case saveFailed(String)
+
+    var description: String {
+        switch self {
+        case .deviceNotFound(let uid): "No connected output device with UID \(uid)"
+        case .saveFailed(let message): "Couldn't save rules.json: \(message)"
+        }
     }
 }
 

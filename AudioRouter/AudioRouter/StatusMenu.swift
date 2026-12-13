@@ -1,191 +1,482 @@
 import AppKit
-import CoreAudio
 import SwiftUI
 
-/// The menu-bar menu: permission, rules with their status, output devices and what's playing.
+/// The menu-bar panel (`MenuBarExtra` in `.window` style, like Control Center): output devices with their levels,
+/// routed apps with each destination's level, and notices when something needs the user. Real views, not menu items,
+/// so the levels can update live while it's open (a menu would rebuild and flicker) and can become sliders.
 ///
-/// Everything comes from `AppModel`. Its parts are `@Observable`, so SwiftUI re-renders the menu whenever a rule's
-/// status, the device list or the playing apps change. Permission is also re-read when the menu opens.
-/// Rules are edited in rules.json for now (phase 3 adds the socket API, phase 4 the Raycast UI).
+/// Everything comes from `AppModel`. Its parts are `@Observable`, so SwiftUI re-renders whenever a level, a rule's
+/// status, the device list or the playing apps change. Permissions and the login item are read again each time the
+/// panel opens. The details for checking how routing works (taps, UIDs, processes) are in the ⋯ menu
+/// (`StatusDetailsMenu`).
 struct StatusMenu: View {
     let model: AppModel
 
-    private var permission: AudioCapturePermission { model.permission }
     private var deviceMonitor: DeviceMonitor { model.devices }
-    private var processMonitor: ProcessMonitor { model.processes }
 
     var body: some View {
-        Group {
-            Text("AudioRouter \(AudioRouterApp.version)")
-            Text(verbatim: "API: \(model.apiStatus)")
-
-            Divider()
-
-            Section("System Audio Recording") {
-                Text(verbatim: permissionLine)
-                switch permission.status {
-                case .notDetermined:
-                    Button("Request Access") { permission.requestIfNeeded() }
-                case .denied, .unknown:
-                    Button("Open Privacy Settings…") { AudioCapturePermission.openPrivacySettings() }
-                case .granted:
-                    EmptyView()
-                }
-            }
-
-            Divider()
-
-            volumeKeysSection
-
+        VStack(alignment: .leading, spacing: 14) {
+            header
+            notices
+            devicesSection
             rulesSection
-
             Divider()
+            footer
+        }
+        .padding(14)
+        .frame(width: 340)
+        .onAppear(perform: refresh)
+        // The panel is this app's only window that takes focus: it becoming key means it was opened again.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in refresh() }
+    }
 
-            Section("Output Devices") {
-                if let error = deviceMonitor.lastError {
-                    Text(verbatim: "Error: \(error)")
+    private func refresh() {
+        model.permission.refresh()
+        model.accessibility.refresh()
+        model.launchAtLogin.refresh()  // the user may have changed it in System Settings
+    }
+
+    // MARK: - Header and notices
+
+    private var header: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text("AudioRouter").font(.headline)
+            Text(verbatim: AudioRouterApp.version).font(.caption).foregroundStyle(.secondary)
+            Spacer()
+            StatusDetailsMenu(model: model)
+        }
+    }
+
+    /// Only what needs the user: a missing permission, volume keys that aren't ours, an unreadable rules.json.
+    @ViewBuilder private var notices: some View {
+        let permission = model.permission
+        switch permission.status {
+        case .granted:
+            EmptyView()
+        case .notDetermined:
+            Notice(title: "System audio recording not allowed yet", detail: "AudioRouter needs it to route apps.") {
+                Button("Allow…") { permission.requestIfNeeded() }
+            }
+        case .denied, .unknown:
+            Notice(title: "System audio recording not allowed", detail: "AudioRouter needs it to route apps.") {
+                Button("Open Privacy Settings…") { AudioCapturePermission.openPrivacySettings() }
+            }
+        }
+
+        if model.store.activeAudioDevice != nil {
+            switch model.volumeKeys {
+            case .needsAccessibility:
+                Notice(title: "Volume keys need Accessibility",
+                       detail: "Until it's granted, the keys change the default output.") {
+                    Button("Grant…") { model.accessibility.requestIfNeeded() }
+                    Button("Open Settings…") { AccessibilityPermission.openSettings() }
                 }
-                ForEach(deviceMonitor.devices) { device in
-                    Menu(title(for: device)) {
-                        Text(verbatim: "UID: \(device.uid)")
-                        Text(verbatim: "\(device.transport) · \(device.outputChannels) ch · ID \(device.objectID)")
-                        Button("Copy UID") {
-                            NSPasteboard.general.clearContents()
-                            NSPasteboard.general.setString(device.uid, forType: .string)
+            case .tapFailed:
+                Notice(title: "macOS refused the volume key tap",
+                       detail: "Remove AudioRouter from Accessibility and add it again.") {
+                    Button("Open Settings…") { AccessibilityPermission.openSettings() }
+                }
+            case .active, .off:
+                EmptyView()
+            }
+        }
+
+        if let error = model.store.loadError {
+            Notice(title: "rules.json couldn't be read", detail: error) {
+                Button("Show in Finder") { revealRulesFile() }
+            }
+        }
+        if let error = deviceMonitor.lastError {
+            Notice(title: "Output devices couldn't be read", detail: error) {}
+        }
+    }
+
+    // MARK: - Output devices
+
+    /// The connected outputs, default first. Hidden ones are left out, unless in use: the default output, or the
+    /// device the volume keys control (as in Raycast's lists).
+    private var shownDevices: [AudioDevice] {
+        let defaultUID = deviceMonitor.defaultOutputUID
+        let activeUID = model.store.activeAudioDevice?.deviceUID
+        let shown = deviceMonitor.devices.filter {
+            !model.store.isHidden(deviceUID: $0.uid) || $0.uid == defaultUID || $0.uid == activeUID
+        }
+        return shown.filter { $0.uid == defaultUID } + shown.filter { $0.uid != defaultUID }
+    }
+
+    private var devicesSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                SectionTitle("Output Devices")
+                Spacer()
+                volumeKeysMenu
+            }
+            if shownDevices.isEmpty {
+                Text("No output devices").font(.callout).foregroundStyle(.secondary)
+            }
+            ForEach(shownDevices) { device in
+                deviceRow(device)
+            }
+        }
+    }
+
+    /// The device (icon, name, badges), then its own level: mute button, slider, percentage. A device without a volume
+    /// control (often HDMI or DisplayPort: the screen sets the level) gets no slider.
+    private func deviceRow(_ device: AudioDevice) -> some View {
+        let isDefault = device.uid == deviceMonitor.defaultOutputUID
+        let isActive = device.uid == model.store.activeAudioDevice?.deviceUID
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 8) {
+                Image(systemName: Self.symbol(for: device.transport))
+                    .frame(width: 20)
+                    .foregroundStyle(.secondary)
+                Text(verbatim: device.name).lineLimit(1).truncationMode(.tail)
+                if isDefault { Badge("Default") }
+                if isActive { Badge("Volume Keys", tint: .green) }
+                if model.store.isHidden(deviceUID: device.uid) { Badge("Hidden") }
+                Spacer(minLength: 0)
+            }
+            if let level = model.deviceLevel(uid: device.uid) {
+                LevelControls(volume: level.volume, muted: level.muted) {
+                    perform { try model.toggleDeviceMute(uid: level.deviceUID) }
+                } onChange: { volume in
+                    perform { try model.setDeviceVolume(volume, uid: level.deviceUID) }
+                }
+            }
+        }
+        .font(.callout)
+    }
+
+    /// Volume Keys Control: which device F10/F11/F12 change. The system default (macOS's own behaviour), or one
+    /// device (the Active Audio Device, as in Raycast). The device rows' "Volume Keys" badge shows the current one.
+    private var volumeKeysMenu: some View {
+        let choices = Self.volumeKeysChoices(active: model.store.activeAudioDevice, devices: deviceMonitor.devices,
+                                             defaultOutputUID: deviceMonitor.defaultOutputUID,
+                                             isHidden: { model.store.isHidden(deviceUID: $0) })
+        return Menu {
+            Section("Volume Keys Control") {
+                ForEach(choices, id: \.deviceUID) { choice in
+                    Toggle(choice.title, isOn: Binding(
+                        get: { choice.isChecked },
+                        set: { _ in
+                            perform {
+                                if let uid = choice.deviceUID {
+                                    try model.setActiveAudioDevice(uid: uid)
+                                } else {
+                                    try model.resetActiveAudioDevice()
+                                }
+                            }
                         }
-                    }
+                    ))
                 }
             }
-
-            Divider()
-
-            playingSection
-
-            Divider()
-
-            launchAtLoginSection
-
-            Divider()
-
-            Button("Quit AudioRouter") {
-                NSApplication.shared.terminate(nil)
-            }
-            .keyboardShortcut("q")
+        } label: {
+            Image(systemName: "keyboard")
+                .foregroundStyle(model.store.activeAudioDevice == nil ? Color.secondary : Color.green)
         }
-        .onAppear {
-            permission.refresh()
-            model.accessibility.refresh()
-            model.launchAtLogin.refresh()  // the user may have changed it in System Settings
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("Which device the volume keys control")
+    }
+
+    /// One line of the Volume Keys Control menu. `deviceUID` nil: the system default output (macOS's own behaviour).
+    struct VolumeKeysChoice: Equatable {
+        let deviceUID: String?
+        let title: String
+        let isChecked: Bool
+    }
+
+    /// The system default first (checked when no device is set), then the connected devices (the default first), then
+    /// the set device if it's unplugged (it stays set, so it's listed and checked). Hidden devices only if in use:
+    /// the one set, or the default output.
+    nonisolated static func volumeKeysChoices(active: ActiveAudioDevice?, devices: [AudioDevice],
+                                              defaultOutputUID: String?,
+                                              isHidden: (String) -> Bool) -> [VolumeKeysChoice] {
+        let defaultName = devices.first { $0.uid == defaultOutputUID }?.name
+        var choices = [VolumeKeysChoice(deviceUID: nil,
+                                        title: defaultName.map { "System Default (\($0))" } ?? "System Default",
+                                        isChecked: active == nil)]
+        let defaultFirst = devices.filter { $0.uid == defaultOutputUID } + devices.filter { $0.uid != defaultOutputUID }
+        for device in defaultFirst {
+            let isChecked = device.uid == active?.deviceUID
+            guard isChecked || device.uid == defaultOutputUID || !isHidden(device.uid) else { continue }
+            choices.append(VolumeKeysChoice(deviceUID: device.uid, title: device.name, isChecked: isChecked))
+        }
+        if let active, !devices.contains(where: { $0.uid == active.deviceUID }) {
+            choices.append(VolumeKeysChoice(deviceUID: active.deviceUID,
+                                            title: "\(active.deviceName ?? active.deviceUID) (not connected)",
+                                            isChecked: true))
+        }
+        return choices
+    }
+
+    /// Runs a change from the panel. A failure (the device was just unplugged, the rule removed from Raycast) is
+    /// logged; the panel shows the real state anyway, so a slider springs back and a checkmark stays as it was.
+    private func perform(_ change: () throws -> Void) {
+        do {
+            try change()
+        } catch {
+            Log.app.error("Change from the menu bar panel failed: \(String(describing: error), privacy: .public)")
         }
     }
 
-    /// A checkmark item, plus a note when it needs approval or when this copy isn't the installed one.
-    @ViewBuilder private var launchAtLoginSection: some View {
-        let launchAtLogin = model.launchAtLogin
-        Toggle("Launch at Login", isOn: Binding(
-            get: { launchAtLogin.isEnabled },
-            set: { launchAtLogin.setEnabled($0) }
-        ))
-        if let note = LaunchAtLogin.note(status: launchAtLogin.status, bundlePath: Bundle.main.bundlePath) {
-            Text(verbatim: note)
-        }
-        if launchAtLogin.status == .requiresApproval {
-            Button("Open Login Items Settings…") { launchAtLogin.openLoginItemsSettings() }
-        }
-        if let error = launchAtLogin.lastError {
-            Text(verbatim: "⚠ \(error)")
+    nonisolated static func symbol(for transport: AudioDevice.Transport) -> String {
+        switch transport {
+        case .builtIn: "laptopcomputer"
+        case .bluetooth, .bluetoothLE: "headphones"
+        case .hdmi, .displayPort, .thunderbolt: "display"
+        case .airPlay: "airplayaudio"
+        case .usb, .virtual, .aggregate, .other: "hifispeaker"
         }
     }
 
-    /// One submenu per rule: "Music → EarPods · active", with the taps behind it.
-    /// Only while an active audio device is set: which one, and whether the keys are ours.
-    @ViewBuilder private var volumeKeysSection: some View {
-        if let active = model.store.activeAudioDevice {
-            Section("Volume Keys") {
-                Text(verbatim: "Control: \(active.deviceName ?? active.deviceUID)\(model.devices.device(withUID: active.deviceUID) == nil ? " (not connected)" : "")")
-                switch model.volumeKeys {
-                case .active:
-                    Text("Taken from macOS")
-                case .needsAccessibility:
-                    Text("⚠ Needs Accessibility: the keys still change the default output")
-                    Button("Grant Accessibility…") { model.accessibility.requestIfNeeded() }
-                    Button("Open Accessibility Settings…") { AccessibilityPermission.openSettings() }
-                case .tapFailed:
-                    Text("⚠ macOS refused the key tap: remove AudioRouter from Accessibility and add it again")
-                    Button("Open Accessibility Settings…") { AccessibilityPermission.openSettings() }
-                case .off:
-                    EmptyView()
-                }
-            }
-            Divider()
-        }
-    }
+    // MARK: - Routed apps
 
-    @ViewBuilder private var rulesSection: some View {
-        Section("Rules") {
-            if let error = model.store.loadError {
-                Text(verbatim: "⚠ \(error)")
+    private var rulesSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                SectionTitle("Routed Apps")
+                Spacer()
+                routeAppMenu
             }
             let rules = model.store.rules.values.sorted { ($0.appName ?? $0.bundleID).lowercased() < ($1.appName ?? $1.bundleID).lowercased() }
             if rules.isEmpty {
-                Text("No rules yet")
+                Text("No apps routed yet. Route one with + above, or with Raycast ▸ Route App Audio.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             ForEach(rules) { rule in
-                Menu(title(for: rule)) {
-                    Text(verbatim: rule.bundleID)
-                    Text(verbatim: "Status: \(model.router.statuses[rule.bundleID]?.description ?? "not reconciled yet")")
-                    Divider()
-                    // One line per destination, main first: device, level, and how that route is doing.
-                    ForEach(rule.destinations, id: \.output) { destination in
-                        let status = model.router.destinationStatuses[rule.bundleID]?[destination.output]
-                        Text(verbatim: "→ \(name(of: destination.output)) · \(Int((destination.volume * 100).rounded()))%\(destination.muted ? " muted" : "") · \(status.map(statusText) ?? "…")")
-                    }
-                    Divider()
-                    Text(verbatim: "Learned helpers: \(list(rule.helperBundleIDs))")
-                    let taps = model.router.running.filter { $0.key.bundleID == rule.bundleID }.sorted { $0.key < $1.key }
-                    ForEach(taps, id: \.key) { key, route in
-                        Text(verbatim: "\(key.kind == .bundle ? "Bundle tap" : "Object tap") → \(name(of: key.output)): \(route.target)")
+                ruleRow(rule)
+            }
+        }
+    }
+
+    /// The app (icon, name, ▶ while playing), its status, then each device it plays on with the app's own level there:
+    /// how loud the app is on that device, on top of the device's volume above.
+    private func ruleRow(_ rule: Rule) -> some View {
+        let isPlaying = model.processes.apps.first { $0.bundleID == rule.bundleID }?.isPlaying == true
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                AppIcon(bundleID: rule.bundleID).frame(width: 20, height: 20)
+                Text(verbatim: rule.appName ?? rule.bundleID).lineLimit(1).truncationMode(.tail)
+                if isPlaying {
+                    Image(systemName: "play.fill").font(.caption2).foregroundStyle(.secondary).help("Playing")
+                }
+                Spacer(minLength: 8)
+                statusBadge(model.router.statuses[rule.bundleID])
+                devicesMenu(rule)
+            }
+            ForEach(rule.destinations, id: \.output) { destination in
+                destinationRow(destination, of: rule)
+            }
+        }
+    }
+
+    /// "EarPods", then the app's level there. Dragging plays the new level at once and saves when you let go.
+    private func destinationRow(_ destination: Rule.Destination, of rule: Rule) -> some View {
+        let bundleID = rule.bundleID
+        let output = destination.output
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Text(verbatim: model.displayName(of: output))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .foregroundStyle(.secondary)
+                // A destination's own trouble, when the rule as a whole is fine (or several have different ones).
+                if let status = model.router.destinationStatuses[bundleID]?[output],
+                   status != .active, rule.destinations.count > 1 {
+                    Text(verbatim: Self.label(for: status)).font(.caption).foregroundStyle(Self.tint(for: status))
+                }
+                Spacer(minLength: 0)
+            }
+            LevelControls(volume: destination.volume, muted: destination.muted) {
+                perform { try model.toggleDestinationMute(bundleID: bundleID, output: output) }
+            } onChange: { volume in
+                perform { try model.setDestinationVolume(volume, bundleID: bundleID, output: output) }
+            } onEnd: {
+                perform { try model.store.save() }
+            }
+        }
+        .font(.callout)
+        .padding(.leading, 28)
+    }
+
+    /// Which devices the app plays on, as a checklist: check one to add it (at full volume), uncheck to remove it.
+    /// Unchecking the last stops routing the app, like "Stop Routing" below. The same as Raycast's Route to ▸.
+    private func devicesMenu(_ rule: Rule) -> some View {
+        let bundleID = rule.bundleID
+        let choices = Self.deviceChoices(for: rule, devices: deviceMonitor.devices,
+                                         defaultOutputUID: deviceMonitor.defaultOutputUID,
+                                         isHidden: { model.store.isHidden(deviceUID: $0) })
+        return Menu {
+            Section("Play On") {
+                ForEach(choices, id: \.output) { choice in
+                    Toggle(choice.title, isOn: Binding(
+                        get: { choice.isChecked },
+                        set: { _ in perform { try model.toggleDestination(bundleID: bundleID, output: choice.output) } }
+                    ))
+                }
+            }
+            Divider()
+            Button("Stop Routing \(rule.appName ?? bundleID)", role: .destructive) {
+                perform { try model.removeRule(bundleID: bundleID) }
+            }
+        } label: {
+            Image(systemName: "hifispeaker.2")
+                .foregroundStyle(.secondary)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("Devices \(rule.appName ?? bundleID) plays on")
+    }
+
+    /// One line of an app's device checklist.
+    struct DeviceChoice: Equatable {
+        let output: Rule.Output
+        let title: String
+        let isChecked: Bool
+    }
+
+    /// An app's device checklist: the system default output, then the connected devices (the default first), then
+    /// devices the app plays on that aren't connected (so they can still be removed). A hidden device is listed only
+    /// if it's in use: the app plays on it, or it's the default output (as in Raycast's Route to ▸). No rule (an app
+    /// not routed yet): nothing checked.
+    nonisolated static func deviceChoices(for rule: Rule?, devices: [AudioDevice], defaultOutputUID: String?,
+                                          isHidden: (String) -> Bool) -> [DeviceChoice] {
+        let defaultName = devices.first { $0.uid == defaultOutputUID }?.name
+        var choices = [DeviceChoice(output: .systemDefault,
+                                    title: defaultName.map { "System Default (\($0))" } ?? "System Default",
+                                    isChecked: rule?.destination(for: .systemDefault) != nil)]
+        let defaultFirst = devices.filter { $0.uid == defaultOutputUID } + devices.filter { $0.uid != defaultOutputUID }
+        for device in defaultFirst {
+            let output = Rule.Output.device(uid: device.uid)
+            let isChecked = rule?.destination(for: output) != nil
+            guard isChecked || device.uid == defaultOutputUID || !isHidden(device.uid) else { continue }
+            choices.append(DeviceChoice(output: output, title: device.name, isChecked: isChecked))
+        }
+        for destination in rule?.destinations ?? [] {
+            guard case .device(let uid) = destination.output, !devices.contains(where: { $0.uid == uid }) else { continue }
+            choices.append(DeviceChoice(output: destination.output, title: "\(uid) (not connected)", isChecked: true))
+        }
+        return choices
+    }
+
+    /// Route an App ▸: the apps making sound (or able to) that have no rule yet, each with the devices to play it on.
+    /// Apps that have never played aren't audio clients, so they aren't known here: Raycast lists every installed app.
+    private var routeAppMenu: some View {
+        let ruled = Set(model.store.rules.keys.map { $0.lowercased() })
+        let candidates = model.processes.apps.filter { !ruled.contains($0.bundleID.lowercased()) }
+        let playing = candidates.filter(\.isPlaying)
+        let silent = candidates.filter { !$0.isPlaying }
+        let choices = Self.deviceChoices(for: nil, devices: deviceMonitor.devices,
+                                         defaultOutputUID: deviceMonitor.defaultOutputUID,
+                                         isHidden: { model.store.isHidden(deviceUID: $0) })
+        return Menu {
+            Section("Playing Now") {
+                if playing.isEmpty {
+                    Text("Nothing else playing")
+                }
+                ForEach(playing) { app in routeSubmenu(app, choices: choices) }
+            }
+            if !silent.isEmpty {
+                Section("Other Audio Apps") {
+                    ForEach(silent) { app in routeSubmenu(app, choices: choices) }
+                }
+            }
+            Divider()
+            Button("More Apps in Raycast…") { NSWorkspace.shared.open(Self.raycastRouteAppAudio) }
+        } label: {
+            Image(systemName: "plus.circle")
+                .foregroundStyle(.secondary)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("Route an app")
+    }
+
+    private func routeSubmenu(_ app: AudioApp, choices: [DeviceChoice]) -> some View {
+        Menu(app.name) {
+            Section("Play On") {
+                ForEach(choices, id: \.output) { choice in
+                    Button(choice.title) {
+                        perform { try model.routeApp(bundleID: app.bundleID, output: choice.output) }
                     }
                 }
             }
-            Button("Show rules.json in Finder") { revealRulesFile() }
         }
     }
 
-    /// A destination's device by name ("default (MacBook Pro Speakers)" when it follows the default), or its UID while
-    /// it isn't connected.
-    private func name(of output: Rule.Output) -> String {
-        let current = output.resolvedUID(defaultOutputUID: deviceMonitor.defaultOutputUID)
-        let name = current.flatMap { deviceMonitor.device(withUID: $0)?.name }
-        return switch output {
-        case .device(let uid): name ?? "\(uid) (not connected)"
-        case .systemDefault: "default (\(name ?? "none"))"
+    /// The Raycast extension's Route App Audio command (author and name from its package.json).
+    private static let raycastRouteAppAudio = URL(string: "raycast://extensions/tommy_karnstrom/audio-router/route-app-audio")!
+
+    @ViewBuilder private func statusBadge(_ status: RuleStatus?) -> some View {
+        if let status {
+            Badge(Self.label(for: status), tint: Self.tint(for: status))
+                .help(status.detailsText)
+        } else {
+            Badge("…")
         }
     }
 
-    /// "Music → EarPods + 1 more  ·  ✓ active": the main destination, how many others, the rule's status.
-    private func title(for rule: Rule) -> String {
-        let app = rule.appName ?? rule.bundleID
-        let extras = rule.extraDestinations.count
-        let more = extras > 0 ? " + \(extras) more" : ""
-        // For a whole rule, "device missing" means no destination can play, so the app plays untapped where it would
-        // anyway. (For one destination it doesn't: the others keep the app tapped.)
-        let status = switch model.router.statuses[rule.bundleID] {
-        case .deviceMissing: "device missing, on default output"
-        case let status?: statusText(status)
-        case nil: "…"
-        }
-        return "\(app) → \(name(of: rule.output))\(more)  ·  \(status)\(rule.muted ? "  ·  muted" : "")"
-    }
-
-    private func statusText(_ status: RuleStatus) -> String {
+    nonisolated static func label(for status: RuleStatus) -> String {
         switch status {
-        case .active: "✓ active"
-        case .waitingForApp: "waiting for app"
-        case .deviceMissing: "device missing"
-        case .noPermission: "no permission"
-        case .sameDevice: "same device as above, plays once"
-        case .error(let message): "⚠ \(message)"
+        case .active: "Active"
+        case .waitingForApp: "Waiting for App"
+        case .deviceMissing: "Device Missing"
+        case .noPermission: "No Permission"
+        case .sameDevice: "Same Device"
+        case .error: "Error"
+        }
+    }
+
+    nonisolated static func tint(for status: RuleStatus) -> Color {
+        switch status {
+        case .active: .green
+        case .waitingForApp, .sameDevice: .secondary
+        case .deviceMissing: .orange
+        case .noPermission, .error: .red
+        }
+    }
+
+    // MARK: - Footer
+
+    private var footer: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            let launchAtLogin = model.launchAtLogin
+            HStack {
+                Text("Launch at Login")
+                Spacer()
+                Toggle("Launch at Login", isOn: Binding(
+                    get: { launchAtLogin.isEnabled },
+                    set: { launchAtLogin.setEnabled($0) }
+                ))
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .labelsHidden()
+            }
+            .font(.callout)
+            if let note = LaunchAtLogin.note(status: launchAtLogin.status, bundlePath: Bundle.main.bundlePath) {
+                Text(verbatim: note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            if launchAtLogin.status == .requiresApproval {
+                Button("Open Login Items Settings…") { launchAtLogin.openLoginItemsSettings() }.controlSize(.small)
+            }
+            if let error = launchAtLogin.lastError {
+                Text(verbatim: "⚠ \(error)").font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+            }
+
+            HStack {
+                Button("Show rules.json") { revealRulesFile() }
+                Spacer()
+                Button("Quit AudioRouter") { NSApplication.shared.terminate(nil) }
+                    .keyboardShortcut("q")
+            }
+            .buttonStyle(.borderless)
+            .font(.callout)
         }
     }
 
@@ -200,72 +491,136 @@ struct StatusMenu: View {
             NSWorkspace.shared.open(folder)
         }
     }
+}
 
-    /// Playing apps, each with a submenu showing how its processes were classified (what the Router will tap).
-    /// Apps that are audio clients but silent sit in one submenu, handy to check Chrome's helpers while paused.
-    @ViewBuilder private var playingSection: some View {
-        Section("Playing Now") {
-            if let error = processMonitor.lastError {
-                Text(verbatim: "Error: \(error)")
+// MARK: - Small pieces
+
+private struct SectionTitle: View {
+    let title: String
+    init(_ title: String) { self.title = title }
+
+    var body: some View {
+        Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+    }
+}
+
+/// A small capsule label: "Default", "Active", …
+private struct Badge: View {
+    let text: String
+    let tint: Color
+    init(_ text: String, tint: Color = .secondary) {
+        self.text = text
+        self.tint = tint
+    }
+
+    var body: some View {
+        Text(verbatim: text)
+            .font(.caption2.weight(.medium))
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .foregroundStyle(tint)
+            .background(tint.opacity(0.15), in: Capsule())
+    }
+}
+
+/// A 0…1 slider for a live level. While dragging it shows where the thumb is, not the device's read-back: hardware
+/// that rounds to its own steps would otherwise make the thumb jitter under the mouse. Every move is sent, so you hear
+/// the change as you drag.
+private struct LevelSlider: View {
+    let level: Double
+    let dimmed: Bool
+    let onChange: (Double) -> Void
+    /// After the last change of a drag (or click on the track).
+    let onEnd: () -> Void
+    @State private var dragged: Double?
+
+    var body: some View {
+        Slider(
+            value: Binding(get: { dragged ?? level }, set: { dragged = $0; onChange($0) }),
+            in: 0...1,
+            onEditingChanged: { editing in
+                guard !editing, dragged != nil else { return }
+                dragged = nil
+                onEnd()
             }
-            let playing = processMonitor.playingApps
-            if playing.isEmpty {
-                Text("Nothing playing")
+        )
+        .controlSize(.small)
+        .opacity(dimmed ? 0.5 : 1)
+    }
+}
+
+/// A level's controls: mute button (the speaker shows the level, slashed when muted), slider, percentage. A level
+/// without a volume control (a device the screen sets) gets "No volume control" instead of a slider; one that can't
+/// mute (`muted` nil) gets a disabled button.
+private struct LevelControls: View {
+    let volume: Double?
+    let muted: Bool?
+    let onToggleMute: () -> Void
+    let onChange: (Double) -> Void
+    var onEnd: () -> Void = {}
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button(action: onToggleMute) {
+                Image(systemName: VolumeHUDView.symbol(volume: volume, muted: muted))
+                    .frame(width: 20)
+                    .contentTransition(.symbolEffect(.replace))
             }
-            ForEach(playing) { app in
-                Menu(title(for: app)) { appDetails(app) }
+            .buttonStyle(.borderless)
+            .disabled(muted == nil)
+            .help(muted == true ? "Unmute" : "Mute")
+
+            if let volume {
+                LevelSlider(level: volume, dimmed: muted == true, onChange: onChange, onEnd: onEnd)
+                Text(verbatim: "\(Int((volume * 100).rounded()))%")
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .frame(width: 38, alignment: .trailing)
+            } else {
+                Text("No volume control").font(.caption).foregroundStyle(.secondary)
+                Spacer(minLength: 0)
             }
-            let silent = processMonitor.apps.filter { !$0.isPlaying }
-            if !silent.isEmpty {
-                Menu("Other Audio Clients (\(silent.count))") {
-                    ForEach(silent) { app in
-                        Menu(app.name) { appDetails(app) }
-                    }
+        }
+    }
+}
+
+/// Something that needs the user, with what to do about it.
+private struct Notice<Actions: View>: View {
+    let title: String
+    let detail: String?
+    @ViewBuilder let actions: Actions
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: title).font(.callout.weight(.medium))
+                if let detail {
+                    Text(verbatim: detail)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
+                HStack { actions }.controlSize(.small)
             }
         }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
+}
 
-    @ViewBuilder private func appDetails(_ app: AudioApp) -> some View {
-        Text(verbatim: app.bundleID)
-        Text(verbatim: "Owned helpers (bundle tap): \(list(app.ownedHelperBundleIDs))")
-        Text(verbatim: "Shared helpers (object tap): \(list(app.sharedHelperObjectIDs.map { "#\($0)" }))")
-        Divider()
-        ForEach(app.members, id: \.process.objectID) { member in
-            Text(verbatim: line(for: member))
+/// The app's own icon, found by bundle ID; a placeholder if it isn't installed.
+private struct AppIcon: View {
+    let bundleID: String
+
+    var body: some View {
+        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
+            Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable()
+        } else {
+            Image(systemName: "app.dashed").resizable().scaledToFit().foregroundStyle(.secondary)
         }
-    }
-
-    private func title(for app: AudioApp) -> String {
-        app.playingVia.isEmpty ? app.name : "\(app.name)  (via \(app.playingVia.joined(separator: ", ")))"
-    }
-
-    private func line(for member: AudioApp.Member) -> String {
-        let role = switch member.role {
-        case .main: "main"
-        case .ownedHelper: "owned"
-        case .sharedHelper: "shared"
-        }
-        let state = member.process.isPlaying ? "▶" : "·"
-        return "\(state) \(member.process.label)  · pid \(member.process.pid) · #\(member.process.objectID) · \(role)"
-    }
-
-    private func list(_ items: [String]) -> String {
-        items.isEmpty ? "none" : items.joined(separator: ", ")
-    }
-
-    private var permissionLine: String {
-        let label = switch permission.status {
-        case .granted: "✓ Granted"
-        case .denied: "✗ Denied"
-        case .notDetermined: "Not asked yet"
-        case .unknown: "Unknown (private API unavailable)"
-        }
-        let raw = permission.lastPreflightResult.map { "preflight=\($0)" } ?? "preflight unavailable"
-        return "\(label)  ·  \(raw)"
-    }
-
-    private func title(for device: AudioDevice) -> String {
-        device.uid == deviceMonitor.defaultOutputUID ? "\(device.name)  (default)" : device.name
     }
 }

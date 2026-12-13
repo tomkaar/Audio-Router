@@ -1,0 +1,136 @@
+import Foundation
+
+/// Changes to a rule's destinations (the devices an app plays on), shared by the API routes and the menu bar panel so
+/// both follow the same rules: an added device must be connected and starts at full volume, a level change works
+/// while a device is unplugged, and removing the last device removes the rule (a rule without destinations is no
+/// rule). Every change is saved, then reconciled at once, so a caller sees the new destination's real status.
+extension AppModel {
+    /// The rule's key in the store for `bundleID`, ignoring case (bundle IDs aren't case-sensitive in practice, and a
+    /// client may spell one differently than the app reported it).
+    func existingRuleKey(for bundleID: String) -> String? {
+        store.rules.keys.first { $0.caseInsensitiveCompare(bundleID) == .orderedSame }
+    }
+
+    /// Also plays the app on `output`, or changes its level there. What's nil keeps its value; a new destination
+    /// starts at full volume, unmuted. The rule must exist ("also" needs something to add to).
+    /// - Returns: the rule as saved.
+    @discardableResult
+    func setDestination(bundleID: String, output: Rule.Output, volume: Double? = nil,
+                        muted: Bool? = nil) throws(RuleChangeError) -> Rule {
+        guard let key = existingRuleKey(for: bundleID), var rule = store.rules[key] else {
+            throw .ruleNotFound(bundleID)
+        }
+        let existing = rule.destination(for: output)
+        // A *new* device must be connected (a typo'd UID would wait forever), while changing the level of one that's
+        // already there also works while it's unplugged.
+        if existing == nil, case .device(let uid) = output, devices.device(withUID: uid) == nil {
+            throw .deviceNotFound(uid)
+        }
+        rule.set(Rule.Destination(output: output,
+                                  volume: volume ?? existing?.volume ?? 1,
+                                  muted: muted ?? existing?.muted ?? false))
+        try save { try store.upsert(rule) }
+        return rule
+    }
+
+    /// Stops playing the app on `output`; the others play on. Removing the last one removes the rule. Removing what
+    /// isn't there does nothing.
+    func removeDestination(bundleID: String, output: Rule.Output) throws(RuleChangeError) {
+        guard let key = existingRuleKey(for: bundleID), var rule = store.rules[key],
+              rule.destination(for: output) != nil else { return }
+        if rule.remove(output) {
+            try save { try store.upsert(rule) }
+        } else {
+            try save { try store.remove(bundleID: key) }  // it was the only one
+        }
+    }
+
+    /// Stops routing the app: it plays where macOS sends it again. Removing a rule that isn't there does nothing.
+    func removeRule(bundleID: String) throws(RuleChangeError) {
+        guard let key = existingRuleKey(for: bundleID) else { return }
+        try save { try store.remove(bundleID: key) }
+    }
+
+    // MARK: Menu bar panel
+
+    /// The panel's "Route an App": plays the app on `output`. A new rule starts at full volume, unmuted, named as the
+    /// running app is; an app that already has a rule gets the device added (as `setDestination`). The device must be
+    /// connected either way.
+    @discardableResult
+    func routeApp(bundleID: String, output: Rule.Output) throws(RuleChangeError) -> Rule {
+        if existingRuleKey(for: bundleID) != nil {
+            return try setDestination(bundleID: bundleID, output: output)
+        }
+        if case .device(let uid) = output, devices.device(withUID: uid) == nil {
+            throw .deviceNotFound(uid)
+        }
+        let rule = Rule(bundleID: bundleID, output: output, appName: processes.app(withBundleID: bundleID)?.name)
+        try save { try store.upsert(rule) }
+        return rule
+    }
+
+    /// The panel's slider for one device of a routed app, while it's dragged: the app plays at the new level at once,
+    /// but rules.json is written only by `store.save()` when the drag ends (see `RulesStore.preview`). Unmutes a muted
+    /// destination, like the device slider.
+    func setDestinationVolume(_ volume: Double, bundleID: String, output: Rule.Output) throws(RuleChangeError) {
+        guard let key = existingRuleKey(for: bundleID), var rule = store.rules[key],
+              var destination = rule.destination(for: output) else {
+            throw .destinationNotFound(bundleID, output)
+        }
+        destination.volume = volume  // clamped to 0…1 by Destination
+        destination.muted = false
+        guard rule.set(destination) else { return }
+        store.preview(rule)
+    }
+
+    /// The panel's mute button for one device of a routed app.
+    func toggleDestinationMute(bundleID: String, output: Rule.Output) throws(RuleChangeError) {
+        guard let key = existingRuleKey(for: bundleID), let destination = store.rules[key]?.destination(for: output) else {
+            throw .destinationNotFound(bundleID, output)
+        }
+        try setDestination(bundleID: bundleID, output: output, muted: !destination.muted)
+    }
+
+    /// The panel's device checklist: a checked device is removed, an unchecked one added (at full volume).
+    func toggleDestination(bundleID: String, output: Rule.Output) throws(RuleChangeError) {
+        guard let key = existingRuleKey(for: bundleID), let rule = store.rules[key] else {
+            throw .ruleNotFound(bundleID)
+        }
+        if rule.destination(for: output) != nil {
+            try removeDestination(bundleID: bundleID, output: output)
+        } else {
+            try setDestination(bundleID: bundleID, output: output)
+        }
+    }
+
+    // MARK: Private
+
+    private func save(_ change: () throws -> Void) throws(RuleChangeError) {
+        do {
+            try change()
+        } catch {
+            throw .saveFailed(error.localizedDescription)
+        }
+        reconcileNow()
+    }
+}
+
+/// Why a change to a rule's destinations didn't happen. The API turns each into its error code.
+enum RuleChangeError: Error, Equatable, CustomStringConvertible {
+    /// No rule for this app (removed from elsewhere, or never made).
+    case ruleNotFound(String)
+    /// The rule doesn't play on that device (removed from elsewhere while the panel was open).
+    case destinationNotFound(String, Rule.Output)
+    /// Adding a device that isn't connected.
+    case deviceNotFound(String)
+    case saveFailed(String)
+
+    var description: String {
+        switch self {
+        case .ruleNotFound(let bundleID): "No rule for \(bundleID)"
+        case .destinationNotFound(let bundleID, let output): "\(bundleID) doesn't play on \(output.description)"
+        case .deviceNotFound(let uid): "No connected output device with UID \(uid)"
+        case .saveFailed(let message): "Couldn't save rules.json: \(message)"
+        }
+    }
+}

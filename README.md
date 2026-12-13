@@ -58,7 +58,11 @@ The source is commented for learning: start at [`AppModel.swift`](AudioRouter/Au
 2. **Allow System Audio Recording** when macOS asks (or in System Settings ▸ Privacy & Security ▸ Screen & System
    Audio Recording ▸ *System Audio Recording Only*). AudioRouter routes nothing until it's granted. The purple dot in
    the menu bar while routing is the system's recording indicator, as expected for taps.
-3. **Launch at Login**: turn it on in AudioRouter's menu (the speaker icon in the menu bar).
+3. **Launch at Login**: turn it on in AudioRouter's panel (the speaker icon in the menu bar). The panel also has a
+   slider per output device, and per device of each routed app (how loud the app is there; saved when you let go).
+   Each app's speaker menu adds or removes devices it plays on, or stops routing it, and + next to Routed Apps routes
+   an app that's playing (or has played) sound. The keyboard menu next to Output Devices picks the device the volume
+   keys control (as Active Audio Device does).
 4. **Raycast extension**
    ```sh
    cd raycast-extension
