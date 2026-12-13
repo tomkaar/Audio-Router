@@ -76,7 +76,7 @@ interface Target {
  *   Applications   every installed app, only while searching (otherwise it would be hundreds of rows)
  *
  * Every row has: Route to ▸ System Default (Follows Changes) / <device> (a checklist: ✓ where the app plays, a pick
- * adds or removes that one device), Volume ▸ <preset>, Louder (⌘⇧↑), Quieter (⌘⇧↓), Mute/Unmute (⌘⇧M), Copy
+ * adds or removes that one device), Volume ▸ <preset>, Louder (⌥→), Quieter (⌥←), Mute/Unmute (⌘⇧M), Copy
  * Bundle ID, Refresh; rows with a rule also Remove Rule (⌃X). On a rule's rows the volume actions change that row's
  * device. Changing the
  * volume or mute of an app without a rule gives it a rule that follows the system default: a volume needs a tap, the
@@ -309,14 +309,15 @@ export default function Command() {
           <Action
             title="Louder"
             icon={Icon.SpeakerUp}
-            // ⌘⇧↑. Not ⌘↑/⌘↓: Raycast keeps those for jumping to the top/bottom of the list, they never reach an action.
-            shortcut={Keyboard.Shortcut.Common.MoveUp}
+            // ⌥→, like a slider: right is louder. (Not ⌘↑/⌘↓: Raycast keeps those for jumping to the top/bottom of
+            // the list, they never reach an action.)
+            shortcut={{ modifiers: ["opt"], key: "arrowRight" }}
             onAction={() => setVolume(stepVolume(volume, "up"))}
           />
           <Action
             title="Quieter"
             icon={Icon.SpeakerDown}
-            shortcut={Keyboard.Shortcut.Common.MoveDown} // ⌘⇧↓
+            shortcut={{ modifiers: ["opt"], key: "arrowLeft" }} // ⌥←
             onAction={() => setVolume(stepVolume(volume, "down"))}
           />
         </>

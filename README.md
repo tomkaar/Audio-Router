@@ -86,7 +86,7 @@ Actions on every app:
   plays on. Picking an unticked one adds it, so the app plays there **too**, at the same time, with its own volume;
   picking a ticked one takes it away (the last one going removes the rule). A device pins the app there; the default
   follows whatever you select in System Settings ▸ Sound. To move an app, tick the new device, then untick the old.
-- **Volume ▸** 100/75/50/25/10/0 %, **⌘⇧↑ Louder** and **⌘⇧↓ Quieter** (10 % steps), **⌘⇧M Mute/Unmute**.
+- **Volume ▸** 100/75/50/25/10/0 %, **⌥→ Louder** and **⌥← Quieter** (10 % steps), **⌘⇧M Mute/Unmute**.
   Unmuting brings back the volume it had; changing the volume of a muted app unmutes it. Doing either to an app
   without a rule gives it a rule that follows the system default, so it keeps playing where it was.
 - An app on several devices has a row per device (*Main*, *Also*): there the volume actions change that device
