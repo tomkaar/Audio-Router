@@ -34,9 +34,17 @@
       "mode": "no-view"
     }
   ],
+  "widgets": [
+    {
+      "name": "output-levels",
+      "title": "Output Levels",
+      "description": "The volume of each output device at a glance",
+      "interval": "5m"
+    }
+  ],
   "tools": [],
   "dependencies": {
-    "@raycast/api": "^2.15.1",
+    "@raycast/api": "^2.16.2",
     "@raycast/utils": "^2.2.7"
   },
   "devDependencies": {
