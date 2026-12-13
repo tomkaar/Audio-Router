@@ -20,8 +20,8 @@ import { playingFirst, withoutRule } from "../state-updates";
 import { helperEmptyState, isLoadingState, useLiveState } from "../widget-state";
 
 /**
- * Routed Apps: one row per rule, playing apps first: the app's icon and name, the devices it plays on, and its status
- * in Route App Audio's colors. Live while the card is visible, like Output Levels.
+ * Routed Apps: one row per rule, playing apps first: the app's icon (its name on hover), the devices it plays on, and
+ * its status in Route App Audio's colors. Live while the card is visible, like Output Levels.
  *
  * Clicking a row opens Route App Audio (its first action): a click is too easy to make by accident for something
  * that moves an app's sound. Stop Routing is the row's second action.
@@ -73,9 +73,9 @@ export default function RoutedApps() {
           <Widget.List.Item
             key={rule.bundleId}
             id={rule.bundleId}
-            icon={iconFor(rule.bundleId)}
-            title={rule.appName ?? rule.bundleId}
-            subtitle={rule.destinations.map(destinationName).join(" + ")}
+            // The icon says which app it is (its name on hover); the row's text is where it plays.
+            icon={{ value: iconFor(rule.bundleId), tooltip: rule.appName ?? rule.bundleId }}
+            title={rule.destinations.map(destinationName).join(" + ")}
             accessories={[
               ...(rule.muted ? [{ icon: Icon.SpeakerOff, tooltip: "Muted" }] : []),
               {
