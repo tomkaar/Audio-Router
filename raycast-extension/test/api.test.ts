@@ -20,6 +20,8 @@ import {
   putRule,
   putSystemVolume,
   putDeviceVolume,
+  hideDevice,
+  showDevice,
   type State,
   subscribeToState,
 } from "../src/api.ts";
@@ -109,6 +111,22 @@ test("putDeviceVolume sends PUT /v1/devices/{uid}/volume with the UID encoded", 
   assert.equal(received.method, "PUT");
   assert.equal(received.url, "/v1/devices/AppleUSBAudioEngine%3AApple%2C%20Inc.%3AEarPods%3A1/volume");
   assert.deepEqual(JSON.parse(received.body), { muted: true });
+});
+
+// One fake helper per test: afterEach closes it, so a second one in the same test would keep the run open.
+test("hideDevice sends PUT /v1/hidden-devices/{uid} with the UID encoded", async () => {
+  const hidden = { deviceUID: "LG, Inc.:1", deviceName: "LG", isConnected: true };
+  const received = await fakeHelper(200, hidden);
+  assert.deepEqual(await hideDevice("LG, Inc.:1", { socketPath }), hidden);
+  assert.equal(received.method, "PUT");
+  assert.equal(received.url, "/v1/hidden-devices/LG%2C%20Inc.%3A1");
+});
+
+test("showDevice sends DELETE /v1/hidden-devices/{uid} and resolves on 204", async () => {
+  const received = await fakeHelper(204);
+  assert.equal(await showDevice("LG, Inc.:1", { socketPath }), undefined);
+  assert.equal(received.method, "DELETE");
+  assert.equal(received.url, "/v1/hidden-devices/LG%2C%20Inc.%3A1");
 });
 
 test("putActiveAudioDevice sends PUT /v1/active-device with the UID", async () => {

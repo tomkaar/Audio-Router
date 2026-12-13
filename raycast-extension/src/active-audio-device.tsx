@@ -1,8 +1,8 @@
 import { Action, ActionPanel, Color, Icon, Keyboard, List, open, showHUD, showToast, Toast } from "@raycast/api";
 
-import { deleteActiveAudioDevice, Device, putActiveAudioDevice } from "./api";
+import { deleteActiveAudioDevice, Device, hideDevice, putActiveAudioDevice, showDevice } from "./api";
 import { HelperUnavailable, isHelperUnavailable, messageOf, useHelperState } from "./helper-state";
-import { defaultFirst, formatVolume, volumeBar, withActiveAudioDevice } from "./state-updates";
+import { defaultFirst, formatVolume, pickable, volumeBar, withActiveAudioDevice, withHidden } from "./state-updates";
 
 /**
  * Active Audio Device: pick the device the volume keys (F10/F11/F12) control instead of the system default output.
@@ -13,6 +13,10 @@ import { defaultFirst, formatVolume, volumeBar, withActiveAudioDevice } from "./
  *
  * An active device that's unplugged stays set: it gets its own row on top (under its remembered name), since it
  * isn't in the device list, and the keys work as usual until it's back.
+ *
+ * Hide Device (⌃H) takes a device you never use out of this list, Route to ▸ and the Output Levels widget; Hidden
+ * Devices at the bottom lists them (unplugged ones too) with Show Device. A hidden device still in use (the default
+ * output, the active device) stays in the list, tagged Hidden.
  *
  * Taking the keys needs Accessibility. Until it's granted (or when macOS refuses the tap anyway) a warning row on top
  * says so, with "Open Accessibility Settings"; picking a device then keeps the list open instead of closing with a
@@ -26,8 +30,10 @@ export default function Command() {
   }
 
   // The system default on top: it's what the keys control without an active device, the usual starting point.
-  const devices = defaultFirst(state?.devices ?? []);
   const active = state?.activeAudioDevice;
+  const devices = defaultFirst(pickable(state?.devices ?? [], [active?.deviceUID]));
+  const listed = new Set(devices.map((d) => d.uid));
+  const hidden = (state?.hiddenDevices ?? []).filter((h) => !listed.has(h.deviceUID));
 
   async function makeActive(device: Device) {
     if (device.uid === active?.deviceUID) {
@@ -73,6 +79,37 @@ export default function Command() {
       await showToast({ style: Toast.Style.Failure, title: "Couldn't reset", message: messageOf(error) });
     }
   }
+
+  async function setHidden(deviceUID: string, name: string, hide: boolean) {
+    try {
+      await mutate(hide ? hideDevice(deviceUID) : showDevice(deviceUID), {
+        optimisticUpdate: (current) => current && withHidden(current, deviceUID, name, hide),
+      });
+      await showToast(
+        hide
+          ? { style: Toast.Style.Success, title: `${name} hidden`, message: "Show it again from Hidden Devices" }
+          : { style: Toast.Style.Success, title: `${name} shown again` },
+      );
+    } catch (error) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: `Couldn't ${hide ? "hide" : "show"} ${name}`,
+        message: messageOf(error),
+      });
+    }
+  }
+
+  const hideAction = (device: Device) =>
+    device.isHidden ? (
+      <Action title="Show Device" icon={Icon.Eye} onAction={() => setHidden(device.uid, device.name, false)} />
+    ) : (
+      <Action
+        title="Hide Device"
+        icon={Icon.EyeDisabled}
+        shortcut={{ modifiers: ["ctrl"], key: "h" }}
+        onAction={() => setHidden(device.uid, device.name, true)}
+      />
+    );
 
   const sharedActions = (
     <ActionPanel.Section>
@@ -142,6 +179,9 @@ export default function Command() {
                 ...(device.isDefault
                   ? [{ tag: "Default", tooltip: "The output selected in System Settings ▸ Sound" }]
                   : []),
+                ...(device.isHidden
+                  ? [{ tag: { value: "Hidden", color: Color.SecondaryText }, tooltip: "Listed while it's in use" }]
+                  : []),
               ]}
               actions={
                 <ActionPanel>
@@ -151,6 +191,7 @@ export default function Command() {
                       icon={Icon.CheckCircle}
                       onAction={() => makeActive(device)}
                     />
+                    {hideAction(device)}
                   </ActionPanel.Section>
                   {sharedActions}
                 </ActionPanel>
@@ -159,6 +200,33 @@ export default function Command() {
           );
         })}
       </List.Section>
+
+      {hidden.length > 0 && (
+        <List.Section title="Hidden Devices" subtitle="Left out of the lists and widgets">
+          {hidden.map((device) => {
+            const name = device.deviceName ?? device.deviceUID;
+            return (
+              <List.Item
+                key={device.deviceUID}
+                icon={{ source: Icon.EyeDisabled, tintColor: Color.SecondaryText }}
+                title={name}
+                subtitle={device.isConnected ? undefined : "Not connected"}
+                keywords={[device.deviceUID, "hidden"]}
+                actions={
+                  <ActionPanel>
+                    <Action
+                      title="Show Device"
+                      icon={Icon.Eye}
+                      onAction={() => setHidden(device.deviceUID, name, false)}
+                    />
+                    {sharedActions}
+                  </ActionPanel>
+                }
+              />
+            );
+          })}
+        </List.Section>
+      )}
     </List>
   );
 }

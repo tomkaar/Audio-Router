@@ -223,6 +223,28 @@ export function overview(state: State): Overview {
   };
 }
 
+/**
+ * The devices to pick from: hidden ones left out, except where they're in use. The default output always stays (it's
+ * what plays everything else), and so does every UID in `inUse` (the active audio device, an app's devices).
+ */
+export function pickable(devices: Device[], inUse: (string | undefined)[] = []): Device[] {
+  return devices.filter((d) => !d.isHidden || d.isDefault || inUse.includes(d.uid));
+}
+
+/** The state with a device hidden or shown, as the helper will save it: `devices[].isHidden` and `hiddenDevices`. */
+export function withHidden(state: State, deviceUID: string, deviceName: string | undefined, hidden: boolean): State {
+  const devices = state.devices.map((d) => (d.uid === deviceUID ? { ...d, isHidden: hidden } : d));
+  const others = (state.hiddenDevices ?? []).filter((h) => h.deviceUID !== deviceUID);
+  const existing = state.hiddenDevices?.find((h) => h.deviceUID === deviceUID);
+  const isConnected = state.devices.some((d) => d.uid === deviceUID);
+  const hiddenDevices = hidden
+    ? existing
+      ? state.hiddenDevices! // already hidden: keeps its place
+      : [...others, { deviceUID, deviceName, isConnected }]
+    : others;
+  return { ...state, devices, hiddenDevices };
+}
+
 /** The default output first, the others in their order (the helper sends them by name). Doesn't change `devices`. */
 export function defaultFirst(devices: Device[]): Device[] {
   return [...devices.filter((d) => d.isDefault), ...devices.filter((d) => !d.isDefault)];

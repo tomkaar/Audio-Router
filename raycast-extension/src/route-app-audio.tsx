@@ -32,6 +32,7 @@ import {
   formatVolume,
   isSameDestination,
   Output,
+  pickable,
   refOf,
   refOfOutput,
   stepVolume,
@@ -378,7 +379,7 @@ export default function Command() {
   /**
    * Route to ▸: a checklist of where the app plays (✓), the same on every row of the app. Picking toggles one device;
    * Raycast closes the panel after each pick, so several devices take several picks. "(Main)" marks the main device
-   * while there are several.
+   * while there are several. Hidden devices are left out, unless the app plays on one (so its ✓ can be taken off).
    */
   const routeToMenu = (target: Target) => {
     const rule = target.rule;
@@ -399,7 +400,9 @@ export default function Command() {
       <ActionPanel.Submenu title="Route to" icon={Icon.Speaker}>
         {item("system-default", "System Default (Follows Changes)")}
         {/* "Current": routing here pins the device, it won't follow a later change of the default. */}
-        {devices.map((device) => item(device, device.isDefault ? `${device.name} (Current Default)` : device.name))}
+        {pickable(devices, rule?.destinations.map((d) => d.deviceUID) ?? []).map((device) =>
+          item(device, device.isDefault ? `${device.name} (Current Default)` : device.name),
+        )}
       </ActionPanel.Submenu>
     );
   };

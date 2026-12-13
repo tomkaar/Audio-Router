@@ -22,6 +22,18 @@ enum API {
         /// The device the volume keys control instead of the default output. Absent when not set (the keys do what
         /// macOS does).
         let activeAudioDevice: ActiveAudioDevice?
+        /// Devices left out of the device pickers, connected or not, in the order they were hidden. Always present
+        /// (empty when nothing is hidden).
+        let hiddenDevices: [HiddenDevice]
+    }
+
+    /// A device hidden from the pickers. Hidden only from lists: rules routed to it, the system volume and the volume
+    /// keys keep working on it.
+    struct HiddenDevice: Codable, Equatable, Sendable {
+        let deviceUID: String
+        /// The connected device's name, or the remembered one while it's unplugged. Absent if neither is known.
+        let deviceName: String?
+        let isConnected: Bool
     }
 
     struct ActiveAudioDevice: Codable, Equatable, Sendable {
@@ -74,6 +86,9 @@ enum API {
         let volume: Double?
         /// The device's own mute. Absent if it can't mute.
         let muted: Bool?
+        /// Hidden from the device pickers (also listed in `hiddenDevices`). Still a device: clients leave it out of
+        /// lists to pick from, not out of what already uses it.
+        let isHidden: Bool
     }
 
     struct App: Codable, Equatable, Sendable {

@@ -278,6 +278,66 @@ struct RulesStoreTests {
         #expect(store.activeAudioDevice == ActiveAudioDevice(deviceUID: "earpods", deviceName: nil))
     }
 
+    // MARK: Hidden devices
+
+    @Test func hiddenDevicesLoadBackInOrderAndAreEmptyByDefault() throws {
+        let store = RulesStore(fileURL: fileURL)
+        #expect(store.hiddenDevices.isEmpty)
+
+        try store.hide(HiddenDevice(deviceUID: "lg", deviceName: "LG ULTRAGEAR"))
+        try store.hide(HiddenDevice(deviceUID: "hdmi", deviceName: "TV"))
+        #expect(store.isHidden(deviceUID: "lg"))
+        #expect(!store.isHidden(deviceUID: "earpods"))
+        #expect(RulesStore(fileURL: fileURL).hiddenDevices == [
+            HiddenDevice(deviceUID: "lg", deviceName: "LG ULTRAGEAR"),
+            HiddenDevice(deviceUID: "hdmi", deviceName: "TV"),
+        ])
+    }
+
+    /// Hiding again keeps one entry in its place: a new name replaces the old one, no name keeps the known one.
+    @Test func hidingAgainUpdatesTheNameInPlace() throws {
+        let store = RulesStore(fileURL: fileURL)
+        try store.hide(HiddenDevice(deviceUID: "lg", deviceName: "LG"))
+        try store.hide(HiddenDevice(deviceUID: "tv", deviceName: "TV"))
+        try store.hide(HiddenDevice(deviceUID: "lg", deviceName: "LG ULTRAGEAR"))
+        try store.hide(HiddenDevice(deviceUID: "lg", deviceName: nil))
+        #expect(store.hiddenDevices == [HiddenDevice(deviceUID: "lg", deviceName: "LG ULTRAGEAR"),
+                                        HiddenDevice(deviceUID: "tv", deviceName: "TV")])
+    }
+
+    /// Showing the last one again leaves the key out of the file; showing one that isn't hidden is fine.
+    @Test func unhidingRemovesItAndAnEmptyListIsLeftOutOfTheFile() throws {
+        let store = RulesStore(fileURL: fileURL)
+        try store.hide(HiddenDevice(deviceUID: "lg", deviceName: "LG ULTRAGEAR"))
+        #expect(try String(contentsOf: fileURL, encoding: .utf8).contains("hiddenDevices"))
+
+        try store.unhide(deviceUID: "not-hidden")
+        try store.unhide(deviceUID: "lg")
+        #expect(store.hiddenDevices.isEmpty)
+        #expect(try !String(contentsOf: fileURL, encoding: .utf8).contains("hiddenDevices"))
+        #expect(RulesStore(fileURL: fileURL).hiddenDevices.isEmpty)
+    }
+
+    @Test func rulesActiveDeviceAndHiddenDevicesNeverOverwriteEachOther() throws {
+        let store = RulesStore(fileURL: fileURL)
+        try store.hide(HiddenDevice(deviceUID: "lg"))
+        try store.upsert(Rule(bundleID: "com.apple.Music", deviceUID: "speakers"))
+        try store.setActiveAudioDevice(ActiveAudioDevice(deviceUID: "earpods"))
+        try store.hide(HiddenDevice(deviceUID: "tv"))
+
+        let reloaded = RulesStore(fileURL: fileURL)
+        #expect(reloaded.hiddenDevices.map(\.deviceUID) == ["lg", "tv"])
+        #expect(reloaded.rules.keys.sorted() == ["com.apple.Music"])
+        #expect(reloaded.activeAudioDevice == ActiveAudioDevice(deviceUID: "earpods"))
+    }
+
+    @Test func handWrittenHiddenDevicesLoadWithoutNamesAndWithoutDuplicates() throws {
+        try write(#"{ "version": 1, "rules": [], "hiddenDevices": [ { "deviceUID": "lg" }, { "deviceUID": "tv" }, { "deviceUID": "lg", "deviceName": "Again" } ] }"#)
+        let store = RulesStore(fileURL: fileURL)
+        #expect(store.loadError == nil)
+        #expect(store.hiddenDevices == [HiddenDevice(deviceUID: "lg"), HiddenDevice(deviceUID: "tv")])
+    }
+
     @Test func corruptFileIsMovedAsideAndWeStartEmpty() throws {
         try write("{ this is not json")
         let store = RulesStore(fileURL: fileURL)

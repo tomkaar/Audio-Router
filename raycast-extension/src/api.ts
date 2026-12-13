@@ -37,6 +37,19 @@ export interface Device {
   volume?: number;
   /** The device's own mute; absent if it can't mute. */
   muted?: boolean;
+  /**
+   * Hidden from the device pickers (also in `State.hiddenDevices`). Leave it out of lists to pick from, not out of
+   * what already uses it. Absent from a helper older than hidden devices: treat as false.
+   */
+  isHidden?: boolean;
+}
+
+/** A device hidden from the pickers, connected or not. */
+export interface HiddenDevice {
+  deviceUID: string;
+  /** The connected device's name, or the remembered one while it's unplugged. */
+  deviceName?: string;
+  isConnected: boolean;
 }
 
 export interface App {
@@ -128,6 +141,8 @@ export interface State {
   systemVolume?: SystemVolume;
   /** Absent when not set: the volume keys do what macOS does. */
   activeAudioDevice?: ActiveAudioDevice;
+  /** Every hidden device, connected or not, in the order hidden. Absent from a helper older than hidden devices. */
+  hiddenDevices?: HiddenDevice[];
 }
 
 /**
@@ -255,6 +270,16 @@ export function putActiveAudioDevice(deviceUID: string, options: ClientOptions =
 /** Back to normal: the volume keys control the default output. Fine to call when none is set. */
 export async function deleteActiveAudioDevice(options: ClientOptions = {}): Promise<void> {
   await request<undefined>("DELETE", "/v1/active-device", undefined, options);
+}
+
+/** Leaves a device out of the device pickers (saved by the helper). Any UID; hiding it again changes nothing. */
+export function hideDevice(deviceUID: string, options: ClientOptions = {}): Promise<HiddenDevice> {
+  return request<HiddenDevice>("PUT", `/v1/hidden-devices/${encodeURIComponent(deviceUID)}`, undefined, options);
+}
+
+/** Shows a hidden device in the pickers again. Fine to call for one that isn't hidden. */
+export async function showDevice(deviceUID: string, options: ClientOptions = {}): Promise<void> {
+  await request<undefined>("DELETE", `/v1/hidden-devices/${encodeURIComponent(deviceUID)}`, undefined, options);
 }
 
 /** Where scripts/install.sh puts the helper. */

@@ -11,12 +11,13 @@ import Observation
 ///     { "appName" : "Safari", "bundleID" : "com.apple.Safari", "followsSystemDefault" : true, "helperBundleIDs" : [ ], "volume" : 0.4 }
 ///   ],
 ///   "activeAudioDevice" : { "deviceName" : "EarPods", "deviceUID" : "AppleUSBAudioEngine:…" },
+///   "hiddenDevices" : [ { "deviceName" : "LG ULTRAGEAR", "deviceUID" : "1E6DD35B-…_0C80D020" } ],
 ///   "version" : 1
 /// }
 /// ```
 ///
-/// `activeAudioDevice` (phase 10) is optional and left out when not set, so files from before it load unchanged and
-/// the version stays 1.
+/// `activeAudioDevice` (phase 10) and `hiddenDevices` are optional and left out when not set (or empty), so files from
+/// before them load unchanged and the version stays 1.
 ///
 /// Guarantees:
 /// - **Atomic writes**: `.atomic` writes to a temporary file and renames it over the old one, so a crash mid-write
@@ -31,6 +32,8 @@ final class RulesStore {
     private(set) var rules: [String: Rule] = [:]
     /// The device the volume keys control instead of the default output; nil = the keys do what macOS does.
     private(set) var activeAudioDevice: ActiveAudioDevice?
+    /// Devices left out of the device pickers, in the order they were hidden.
+    private(set) var hiddenDevices: [HiddenDevice] = []
     /// Why the last load failed, if it did (shown in the menu).
     private(set) var loadError: String?
 
@@ -93,6 +96,32 @@ final class RulesStore {
         }
     }
 
+    func isHidden(deviceUID: String) -> Bool {
+        hiddenDevices.contains { $0.deviceUID == deviceUID }
+    }
+
+    /// Hides a device, or updates the name it's remembered by. Hiding it again under the same name doesn't write.
+    func hide(_ device: HiddenDevice) throws {
+        var updated = hiddenDevices
+        if let index = updated.firstIndex(where: { $0.deviceUID == device.deviceUID }) {
+            // Keep a known name if this call has none (e.g. hidden again while unplugged).
+            let named = HiddenDevice(deviceUID: device.deviceUID, deviceName: device.deviceName ?? updated[index].deviceName)
+            guard named != updated[index] else { return }
+            updated[index] = named
+        } else {
+            updated.append(device)
+        }
+        try commit(hiddenDevices: updated)
+        Log.rules.info("Device hidden: \(device.deviceUID, privacy: .public)")
+    }
+
+    /// Shows a device again. Showing one that isn't hidden is not an error and doesn't write.
+    func unhide(deviceUID: String) throws {
+        guard isHidden(deviceUID: deviceUID) else { return }
+        try commit(hiddenDevices: hiddenDevices.filter { $0.deviceUID != deviceUID })
+        Log.rules.info("Device shown again: \(deviceUID, privacy: .public)")
+    }
+
     // MARK: - Persistence
 
     private struct FileContents: Codable {
@@ -101,21 +130,26 @@ final class RulesStore {
         /// Synthesized Codable uses `decodeIfPresent`/`encodeIfPresent` for optionals: missing loads as nil, nil is
         /// left out of the file.
         var activeAudioDevice: ActiveAudioDevice?
+        /// nil when nothing is hidden, so the key is left out of the file.
+        var hiddenDevices: [HiddenDevice]?
     }
 
     /// Writes the whole file, then publishes it. Throws without publishing if the write fails.
     ///
     /// Every change goes through here and the file always holds *everything*: each parameter defaults to the current
-    /// value, so saving a rule can never drop the active device, and the other way round.
+    /// value, so saving a rule can never drop the active device or the hidden devices, and the other way round.
     /// `activeAudioDevice` is a double optional: `nil` = keep the current one, `.some(nil)` = clear it.
     private func commit(rules updatedRules: [String: Rule]? = nil,
-                        activeAudioDevice updatedDevice: ActiveAudioDevice?? = nil) throws {
+                        activeAudioDevice updatedDevice: ActiveAudioDevice?? = nil,
+                        hiddenDevices updatedHidden: [HiddenDevice]? = nil) throws {
         let newRules = updatedRules ?? rules
         let newDevice = updatedDevice ?? activeAudioDevice
+        let newHidden = updatedHidden ?? hiddenDevices
         let contents = FileContents(
             version: Self.currentVersion,
             rules: newRules.values.sorted { $0.bundleID < $1.bundleID },
-            activeAudioDevice: newDevice
+            activeAudioDevice: newDevice,
+            hiddenDevices: newHidden.isEmpty ? nil : newHidden
         )
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -128,6 +162,7 @@ final class RulesStore {
         // Assign only what changed: each assignment to an observed property notifies (a reconcile, an SSE event).
         if updatedRules != nil { rules = newRules }
         if updatedDevice != nil { activeAudioDevice = newDevice }
+        if updatedHidden != nil { hiddenDevices = newHidden }
     }
 
     private func load() {
@@ -150,6 +185,9 @@ final class RulesStore {
             // If a hand-edited file lists an app twice, the last entry wins.
             rules = Dictionary(contents.rules.map { ($0.bundleID, $0) }, uniquingKeysWith: { _, last in last })
             activeAudioDevice = contents.activeAudioDevice
+            // A hand-edited file may list a device twice: the first entry wins, keeping the order.
+            var seen = Set<String>()
+            hiddenDevices = (contents.hiddenDevices ?? []).filter { seen.insert($0.deviceUID).inserted }
             loadError = nil
             Log.rules.info("Loaded \(self.rules.count) rule(s) from \(self.fileURL.path, privacy: .public)")
             if let device = activeAudioDevice {
@@ -163,6 +201,7 @@ final class RulesStore {
     private func fail(_ message: String, moveAside: Bool) {
         rules = [:]
         activeAudioDevice = nil
+        hiddenDevices = []
         loadError = message
         Log.rules.error("\(message, privacy: .public)")
         guard moveAside else { return }

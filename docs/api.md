@@ -61,7 +61,7 @@ Every non-2xx response has this body:
 | 400 | `invalid_bundle_id` | the `{bundleId}` path segment isn't a bundle ID |
 | 400 | `device_not_found` | `deviceUID` isn't a connected output device right now (rules, a new destination, active device) |
 | 404 | `device_not_found` | `PUT /v1/devices/{deviceUID}/volume` for a device that isn't connected (the path names it, hence 404) |
-| 400 | `invalid_device` | the `{device}` path segment of a destination is empty |
+| 400 | `invalid_device` | the `{device}` path segment of a destination, or the `{deviceUID}` of a hidden device, is empty |
 | 404 | `rule_not_found` | `PUT /v1/rules/{bundleId}/destinations/…` for an app without a rule |
 | 400 | `bad_request` | malformed HTTP (request line, header, `Content-Length`, percent-encoding) |
 | 404 | `not_found` | no such path |
@@ -85,8 +85,9 @@ Everything a client shows, in one response.
   "version": "0.1.0",
   "permission": "granted",
   "devices": [
-    { "uid": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1", "name": "EarPods", "transport": "usb", "isDefault": false, "volume": 0.5, "muted": false },
-    { "uid": "BuiltInSpeakerDevice", "name": "MacBook Pro Speakers", "transport": "built-in", "isDefault": true, "volume": 0.6, "muted": false }
+    { "uid": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1", "name": "EarPods", "transport": "usb", "isDefault": false, "volume": 0.5, "muted": false, "isHidden": false },
+    { "uid": "1E6DD35B-0000-0000-0220-0104B5462778_0C80D020", "name": "LG ULTRAGEAR", "transport": "displayport", "isDefault": false, "isHidden": true },
+    { "uid": "BuiltInSpeakerDevice", "name": "MacBook Pro Speakers", "transport": "built-in", "isDefault": true, "volume": 0.6, "muted": false, "isHidden": false }
   ],
   "apps": [
     { "bundleId": "com.apple.Music", "name": "Music", "isPlaying": true },
@@ -121,7 +122,10 @@ Everything a client shows, in one response.
     }
   ],
   "systemVolume": { "deviceUID": "BuiltInSpeakerDevice", "deviceName": "MacBook Pro Speakers", "volume": 0.6, "muted": false },
-  "activeAudioDevice": { "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1", "deviceName": "EarPods", "isConnected": true, "volume": 0.5, "muted": false, "volumeKeys": "active" }
+  "activeAudioDevice": { "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1", "deviceName": "EarPods", "isConnected": true, "volume": 0.5, "muted": false, "volumeKeys": "active" },
+  "hiddenDevices": [
+    { "deviceUID": "1E6DD35B-0000-0000-0220-0104B5462778_0C80D020", "deviceName": "LG ULTRAGEAR", "isConnected": true }
+  ]
 }
 ```
 
@@ -129,12 +133,13 @@ Everything a client shows, in one response.
 |---|---|
 | `version` | helper version (`CFBundleShortVersionString`) |
 | `permission` | see [Permission](#permission). Anything but `granted` means nothing is routed |
-| `devices` | connected output devices, sorted by name. Excludes input-only, hidden and AudioRouter's own internal devices |
+| `devices` | connected output devices, sorted by name. Excludes input-only devices, devices CoreAudio itself hides, and AudioRouter's own internal devices. Includes devices hidden with `PUT /v1/hidden-devices/…`, marked `isHidden` |
 | `devices[].uid` | stable identifier; survives reconnects and reboots. Use it in `PUT` |
 | `devices[].transport` | see [Transport](#transport) |
 | `devices[].isDefault` | the output selected in System Settings ▸ Sound. At most one device |
 | `devices[].volume` | optional: the device's **own** volume, 0…1 (what Control Center or the volume keys change for it), read live. Absent if it has no volume control (often HDMI/DisplayPort), or for a moment after it's plugged in |
 | `devices[].muted` | optional: the device's own mute. Absent if it can't mute |
+| `devices[].isHidden` | hidden from the device pickers (see [Hidden devices](#hidden-devices)): leave it out of lists to pick or browse devices, not out of what already uses it |
 | `apps` | apps with audio processes right now (connected to the audio system, playing or not), sorted by name. Helper processes (Safari's WebKit GPU process, Chrome's helpers) are folded into their app. Excludes AudioRouter itself |
 | `apps[].isPlaying` | the app, or one of its helpers, is sending audio to an output |
 | `rules` | every saved rule, sorted by app name |
@@ -156,6 +161,7 @@ Everything a client shows, in one response.
 | `activeAudioDevice.isConnected` | `false` while it's unplugged; the keys then work as usual until it's back |
 | `activeAudioDevice.volume` | optional: the device's own volume, 0…1, read live. Absent while unplugged, or if the device has no volume control (the up/down keys then go to macOS) |
 | `activeAudioDevice.muted` | optional: absent while unplugged, or if the device can't mute (the mute key then goes to macOS) |
+| `hiddenDevices` | every hidden device, connected or not, in the order they were hidden; empty when none is. Each has `deviceUID`, `deviceName` (optional: the connected name, else the remembered one) and `isConnected`. Lists the unplugged ones too, so they can be shown again |
 | `activeAudioDevice.volumeKeys` | whether AudioRouter has the keys: `active`; `needs-accessibility` (not granted: the keys still change the default output; open `x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility`); `tap-failed` (granted, but macOS refused the tap: usually a stale grant, remove AudioRouter from the list and add it again) |
 
 ### `PUT /v1/rules/{bundleId}`
@@ -242,6 +248,20 @@ Back to normal: the volume keys control the default output again (the key tap is
 device's volume is changed. Response `204`, also when none was set.
 
 Errors: `save_failed`.
+
+### `PUT /v1/hidden-devices/{deviceUID}`
+
+Hide a device from the device pickers (see [Hidden devices](#hidden-devices)). No body. Percent-encode the UID. Any
+UID is accepted, connected or not; a connected device's name is remembered so it can be named while unplugged. Hiding
+it again changes nothing. Response `200`: the `hiddenDevices[]` entry.
+
+Errors: `invalid_device`, `save_failed`.
+
+### `DELETE /v1/hidden-devices/{deviceUID}`
+
+Show it in the pickers again. Response `204`, also when it wasn't hidden.
+
+Errors: `invalid_device`, `save_failed`.
 
 ### `GET /v1/events`
 
@@ -394,6 +414,16 @@ any press with ⌘, ⌃ or ⌥ alone (⌥ + a volume key opens Sound settings).
 Taking the keys needs Accessibility (System Settings ▸ Privacy & Security ▸ Accessibility); the helper only installs
 its event tap while an active device is set and the permission is granted. Granting is noticed within about 5 s.
 
+### Hidden devices
+
+A device you never use (a monitor's DisplayPort or HDMI audio, a virtual device) can be hidden, so it doesn't crowd
+the lists. Saved in rules.json. The helper still lists it in `devices` (with `isHidden: true`) and treats it like any
+other device; hiding is for clients:
+
+- **Leave it out** of lists to pick or browse devices: where to route an app, the active audio device, device widgets.
+- **Keep it** where it's already in use: a rule routed to it (it keeps playing there, and its row names it), the system
+  volume if macOS makes it the default output, the active audio device if it is one.
+
 ### Transport
 
 `built-in`, `usb`, `bluetooth`, `bluetooth-le`, `hdmi`, `displayport`, `airplay`, `thunderbolt`, `virtual`,
@@ -418,7 +448,9 @@ export interface Device {
   isDefault: boolean;
   volume?: number;
   muted?: boolean;
+  isHidden: boolean;
 }
+export interface HiddenDevice { deviceUID: string; deviceName?: string; isConnected: boolean }
 export interface App { bundleId: string; name: string; isPlaying: boolean }
 export interface Rule {
   bundleId: string;
@@ -458,6 +490,7 @@ export interface State {
   rules: Rule[];
   systemVolume?: SystemVolume;
   activeAudioDevice?: ActiveAudioDevice;
+  hiddenDevices: HiddenDevice[];
 }
 export interface PutActiveAudioDeviceBody { deviceUID: string }
 export interface PutSystemVolumeBody { volume?: number; muted?: boolean }
@@ -500,6 +533,10 @@ curl -s --unix-socket "$S" -X PUT -H 'Content-Type: application/json' \
 curl -s --unix-socket "$S" -X PUT -H 'Content-Type: application/json' \
   -d "{\"deviceUID\":\"$DEVICE\"}" http://localhost/v1/active-device          # volume keys → EarPods
 curl -si --unix-socket "$S" -X DELETE http://localhost/v1/active-device      # volume keys → default again (204)
+curl -s --unix-socket "$S" -X PUT \
+  http://localhost/v1/hidden-devices/1E6DD35B-0000-0000-0220-0104B5462778_0C80D020    # hide the LG monitor's audio
+curl -si --unix-socket "$S" -X DELETE \
+  http://localhost/v1/hidden-devices/1E6DD35B-0000-0000-0220-0104B5462778_0C80D020    # show it again (204)
 curl -si --unix-socket "$S" -X DELETE http://localhost/v1/rules/com.apple.Music   # back to default (204)
 ```
 

@@ -21,6 +21,8 @@ import {
   withDevice,
   playingFirst,
   overview,
+  pickable,
+  withHidden,
 } from "../src/state-updates.ts";
 
 const earpods: Device = { uid: "earpods-uid", name: "EarPods", transport: "usb", isDefault: false };
@@ -356,4 +358,26 @@ test("overview counts apps, and routes per device, playing or not", () => {
     playing: ["Music → EarPods", "Music → Speakers"],
   });
   assert.deepEqual(overview({ ...state, rules: [] }), { appsRouted: 0, routes: 0, routesActive: 0, playing: [] });
+});
+
+test("pickable leaves hidden devices out unless they're the default or in use", () => {
+  const lg: Device = { uid: "lg", name: "LG ULTRAGEAR", transport: "displayport", isDefault: false, isHidden: true };
+  const hiddenDefault = { ...speakers, isHidden: true };
+  assert.deepEqual(pickable([earpods, lg, hiddenDefault]), [earpods, hiddenDefault]);
+  assert.deepEqual(pickable([earpods, lg], ["lg"]), [earpods, lg]);
+  assert.deepEqual(pickable([earpods, lg], [undefined]), [earpods]);
+});
+
+test("withHidden marks the device and keeps hiddenDevices in step", () => {
+  const hidden = withHidden(state, earpods.uid, "EarPods", true);
+  assert.equal(hidden.devices.find((d) => d.uid === earpods.uid)?.isHidden, true);
+  assert.deepEqual(hidden.hiddenDevices, [{ deviceUID: earpods.uid, deviceName: "EarPods", isConnected: true }]);
+  assert.deepEqual(withHidden(hidden, earpods.uid, "EarPods", true).hiddenDevices, hidden.hiddenDevices); // once
+
+  const gone = withHidden(hidden, "unplugged", "Old TV", true);
+  assert.deepEqual(gone.hiddenDevices?.[1], { deviceUID: "unplugged", deviceName: "Old TV", isConnected: false });
+
+  const shown = withHidden(gone, earpods.uid, "EarPods", false);
+  assert.equal(shown.devices.find((d) => d.uid === earpods.uid)?.isHidden, false);
+  assert.deepEqual(shown.hiddenDevices?.map((h) => h.deviceUID), ["unplugged"]);
 });

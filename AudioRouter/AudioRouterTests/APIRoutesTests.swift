@@ -100,12 +100,12 @@ struct APIRoutesTests {
     @Test func jsonFieldNamesAreTheContract() throws {
         _ = try call("PUT", "/v1/rules/com.example.app", body: putBody(speakers.uid, appName: "Example"))
         let json = try #require(try JSONSerialization.jsonObject(with: call("GET", "/v1/state").body) as? [String: Any])
-        #expect(Set(json.keys) == ["version", "permission", "devices", "apps", "rules", "systemVolume"])
+        #expect(Set(json.keys) == ["version", "permission", "devices", "apps", "rules", "systemVolume", "hiddenDevices"])
         let system = try #require(json["systemVolume"] as? [String: Any])
         #expect(Set(system.keys) == ["deviceUID", "deviceName", "volume", "muted"])
 
         let device = try #require((json["devices"] as? [[String: Any]])?.first)
-        #expect(Set(device.keys) == ["uid", "name", "transport", "isDefault", "volume", "muted"])
+        #expect(Set(device.keys) == ["uid", "name", "transport", "isDefault", "volume", "muted", "isHidden"])
         let rule = try #require((json["rules"] as? [[String: Any]])?.first)
         #expect(Set(rule.keys) == ["bundleId", "appName", "deviceUID", "followsSystemDefault", "deviceName", "volume",
                                    "muted", "status", "destinations"])  // no "error" unless failed
@@ -392,6 +392,50 @@ struct APIRoutesTests {
         #expect(errorCode(try call("PUT", "/v1/system-volume", body: #"{"volume":0.5}"#)) == "volume_unsupported")
         systemVolume.current = nil
         #expect(errorCode(try call("PUT", "/v1/system-volume", body: #"{"muted":true}"#)) == "no_default_output")
+    }
+
+    // MARK: Hidden devices
+
+    private func hiddenPath(_ uid: String) -> String {
+        let unreserved = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_.!~*'()"))
+        return "/v1/hidden-devices/" + uid.addingPercentEncoding(withAllowedCharacters: unreserved)!
+    }
+
+    /// Hiding a connected device remembers its name, marks it in `devices`, and lists it; showing it undoes both.
+    @Test func hideAndShowADevice() throws {
+        let hidden = try decode(API.HiddenDevice.self, try call("PUT", hiddenPath(speakers.uid)))
+        #expect(hidden == API.HiddenDevice(deviceUID: speakers.uid, deviceName: speakers.name, isConnected: true))
+        #expect(model.store.hiddenDevices == [HiddenDevice(deviceUID: speakers.uid, deviceName: speakers.name)])
+
+        var state = try decode(API.State.self, try call("GET", "/v1/state"))
+        #expect(state.hiddenDevices == [hidden])
+        #expect(state.devices.first { $0.uid == speakers.uid }?.isHidden == true)
+        #expect(state.devices.filter { $0.uid != speakers.uid }.allSatisfy { !$0.isHidden })
+        _ = try call("PUT", hiddenPath(speakers.uid))  // again: still one entry
+        #expect(model.store.hiddenDevices.count == 1)
+
+        let shown = try call("DELETE", hiddenPath(speakers.uid))
+        #expect(shown.status == .noContent)
+        state = try decode(API.State.self, try call("GET", "/v1/state"))
+        #expect(state.hiddenDevices.isEmpty)
+        #expect(state.devices.allSatisfy { !$0.isHidden })
+        #expect(try call("DELETE", hiddenPath(speakers.uid)).status == .noContent)  // not hidden: still 204
+    }
+
+    /// An unplugged device can be hidden too (no name known); one hidden while connected keeps its name when it goes.
+    @Test func hiddenDevicesThatArentConnected() throws {
+        let uid = "Unplugged:Monitor, Inc.:1"  // made up: the tests see the Mac's real devices
+        let response = try decode(API.HiddenDevice.self, try call("PUT", hiddenPath(uid)))
+        #expect(response == API.HiddenDevice(deviceUID: uid, deviceName: nil, isConnected: false))
+
+        try model.store.hide(HiddenDevice(deviceUID: "Gone", deviceName: "Old TV"))
+        let state = try decode(API.State.self, try call("GET", "/v1/state"))
+        #expect(state.hiddenDevices.last == API.HiddenDevice(deviceUID: "Gone", deviceName: "Old TV", isConnected: false))
+    }
+
+    @Test func hiddenDeviceErrors() throws {
+        #expect(try call("GET", hiddenPath(speakers.uid)).status == .methodNotAllowed)
+        #expect(errorCode(try call("PUT", "/v1/hidden-devices/")) != nil)  // no UID: refused, whatever the code
     }
 
     // MARK: PUT /v1/devices/{deviceUID}/volume

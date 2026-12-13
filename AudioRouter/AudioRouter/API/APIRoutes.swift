@@ -16,6 +16,10 @@ import Foundation
 ///                                  any connected output's own volume/mute: body {"volume"?, "muted"?}
 ///   PUT    /v1/active-device       the device the volume keys control: body {"deviceUID"}
 ///   DELETE /v1/active-device       back to normal: the keys control the default output
+///   PUT    /v1/hidden-devices/{deviceUID}
+///                                  leave that device out of the pickers (no body)
+///   DELETE /v1/hidden-devices/{deviceUID}
+///                                  show it again
 ///   GET    /v1/events              Server-Sent Events: `state` (the /v1/state JSON) on connect and on every change
 extension AppModel {
     func handleAPI(_ request: HTTPRequest) -> HTTPResponse {
@@ -42,6 +46,18 @@ extension AppModel {
             switch request.method {
             case "PUT": return putActiveAudioDevice(body: request.body)
             case "DELETE": return deleteActiveAudioDevice()
+            default: return .methodNotAllowed(allow: ["PUT", "DELETE"])
+            }
+
+        case _ where segments.count == 3 && segments[0] == "v1" && segments[1] == "hidden-devices":
+            // Percent-decoded, like the other device paths: the client encodes the UID.
+            let uid = segments[2]
+            guard !uid.isEmpty else {
+                return .error(.badRequest, code: "invalid_device", message: "Give a device UID")
+            }
+            switch request.method {
+            case "PUT": return hideDevice(uid: uid)
+            case "DELETE": return showDevice(uid: uid)
             default: return .methodNotAllowed(allow: ["PUT", "DELETE"])
             }
 
@@ -98,7 +114,8 @@ extension AppModel {
                 .map(ruleForAPI)
                 .sorted { ($0.appName ?? $0.bundleId).lowercased() < ($1.appName ?? $1.bundleId).lowercased() },
             systemVolume: systemVolumeForAPI(),
-            activeAudioDevice: activeAudioDeviceForAPI()
+            activeAudioDevice: activeAudioDeviceForAPI(),
+            hiddenDevices: store.hiddenDevices.map(hiddenDeviceForAPI)
         )
     }
 
@@ -107,7 +124,14 @@ extension AppModel {
         let level = deviceVolumes[device.uid]?.current.flatMap { $0.deviceUID == device.uid ? $0 : nil }
         return API.Device(uid: device.uid, name: device.name, transport: device.transport.apiCode,
                           isDefault: device.uid == devices.defaultOutputUID,
-                          volume: level?.volume, muted: level?.muted)
+                          volume: level?.volume, muted: level?.muted,
+                          isHidden: store.isHidden(deviceUID: device.uid))
+    }
+
+    private func hiddenDeviceForAPI(_ hidden: HiddenDevice) -> API.HiddenDevice {
+        let connected = devices.device(withUID: hidden.deviceUID)
+        return API.HiddenDevice(deviceUID: hidden.deviceUID, deviceName: connected?.name ?? hidden.deviceName,
+                                isConnected: connected != nil)
     }
 
     private func activeAudioDeviceForAPI() -> API.ActiveAudioDevice? {
@@ -241,6 +265,33 @@ extension AppModel {
         }
         applyActiveAudioDeviceNow()
         applyVolumeKeysNow()  // the keys are macOS's again before the 204 goes out
+        return HTTPResponse(status: .noContent)
+    }
+
+    // MARK: - PUT / DELETE /v1/hidden-devices/{deviceUID}
+
+    /// Any UID can be hidden, connected or not (hiding is harmless: it only takes a device out of lists); a connected
+    /// device's name is remembered so it can be shown again by name while unplugged. Answers with the hidden device.
+    private func hideDevice(uid: String) -> HTTPResponse {
+        let name = devices.device(withUID: uid)?.name
+        do {
+            try store.hide(HiddenDevice(deviceUID: uid, deviceName: name))
+        } catch {
+            return .error(.internalServerError, code: "save_failed", message: "Couldn't save rules.json: \(error.localizedDescription)")
+        }
+        guard let hidden = store.hiddenDevices.first(where: { $0.deviceUID == uid }) else {
+            return .error(.internalServerError, code: "save_failed", message: "The hidden device didn't stick")
+        }
+        return Self.respond(json: hiddenDeviceForAPI(hidden))
+    }
+
+    /// 204 whether or not it was hidden, like the other DELETEs.
+    private func showDevice(uid: String) -> HTTPResponse {
+        do {
+            try store.unhide(deviceUID: uid)
+        } catch {
+            return .error(.internalServerError, code: "save_failed", message: "Couldn't save rules.json: \(error.localizedDescription)")
+        }
         return HTTPResponse(status: .noContent)
     }
 

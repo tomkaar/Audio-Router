@@ -10,16 +10,18 @@ import {
   Toast,
   Widget,
 } from "@raycast/api";
-import { Device, putActiveAudioDevice, putDeviceVolume, PutDeviceVolumeBody, Transport } from "../api";
+import { Device, hideDevice, putActiveAudioDevice, putDeviceVolume, PutDeviceVolumeBody, Transport } from "../api";
 import { messageOf } from "../helper-state";
 import {
   defaultFirst,
   deviceGauge,
   formatVolume,
+  pickable,
   stepVolume,
   VOLUME_PRESETS,
   volumeChange,
   withDevice,
+  withHidden,
 } from "../state-updates";
 import { helperEmptyState, isLoadingState, useLiveState } from "../widget-state";
 
@@ -29,14 +31,16 @@ import { helperEmptyState, isLoadingState, useLiveState } from "../widget-state"
  * hidden card refreshes (every 5 minutes, see package.json).
  *
  * Each ring has its own actions: clicking it mutes or unmutes the device (its first action), and the action panel
- * has Louder/Quieter, a Volume submenu and Make Active Audio Device. The card's own action opens Active Audio Device.
+ * has Louder/Quieter, a Volume submenu, Make Active Audio Device and Hide Device. The card's own action opens Active
+ * Audio Device, where hidden devices are shown again. A hidden device stays on the card while it's the default output
+ * or the active device.
  */
 export default function OutputLevels() {
   const live = useLiveState();
   const { state, error, update } = live;
 
-  const devices = defaultFirst(state?.devices ?? []);
   const activeUID = state?.activeAudioDevice?.deviceUID;
+  const devices = defaultFirst(pickable(state?.devices ?? [], [activeUID]));
 
   /** Sends a level change; the answer shows at once, and the event stream confirms it a moment later. */
   async function changeLevel(device: Device, body: PutDeviceVolumeBody, failure: string) {
@@ -77,6 +81,20 @@ export default function OutputLevels() {
         title: `Couldn't make ${device.name} the active audio device`,
         message: messageOf(error),
       });
+    }
+  }
+
+  async function hide(device: Device) {
+    try {
+      await hideDevice(device.uid);
+      update((state) => withHidden(state, device.uid, device.name, true));
+      await showToast({
+        style: Toast.Style.Success,
+        title: `${device.name} hidden`,
+        message: "Show it again from Active Audio Device",
+      });
+    } catch (error) {
+      await showToast({ style: Toast.Style.Failure, title: `Couldn't hide ${device.name}`, message: messageOf(error) });
     }
   }
 
@@ -140,6 +158,9 @@ export default function OutputLevels() {
                 <ActionPanel.Section>
                   {device.uid !== activeUID && (
                     <Action title="Make Active Audio Device" icon={Icon.Keyboard} onAction={() => makeActive(device)} />
+                  )}
+                  {!device.isHidden && (
+                    <Action title="Hide Device" icon={Icon.EyeDisabled} onAction={() => hide(device)} />
                   )}
                   {openActiveAudioDevice}
                 </ActionPanel.Section>

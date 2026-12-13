@@ -108,6 +108,12 @@ first time you pick a device, and only uses it while one is set. ⌥⇧ + a volu
 macOS doesn't show its volume overlay for keys AudioRouter takes, so AudioRouter shows its own (top right: the
 device's name and level).
 
+**Hide Device** (⌃H in Active Audio Device, or a ring's actions in Output Levels) takes a device you never use, such as
+a monitor's DisplayPort audio, out of Active Audio Device, Route to ▸ and Output Levels. It's saved in rules.json
+(`hiddenDevices`). **Hidden Devices** at the bottom of Active Audio Device lists them, unplugged ones too, with **Show
+Device**. Hiding never breaks anything in use: a rule routed to a hidden device keeps playing there, and a hidden
+device that's the default output or the active device stays listed, tagged Hidden.
+
 The **Output Levels** widget (Raycast ▸ Manage Widgets ▸ Audio Router) shows every output device as a ring filled to
 its own volume, live, the default first. Clicking a ring mutes or unmutes that device; its actions also have
 Louder/Quieter, Volume ▸ and Make Active Audio Device. The **Routed Apps** widget lists the routed apps, playing ones
