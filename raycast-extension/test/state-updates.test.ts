@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { Device, State } from "../src/api.ts";
+import type { Device, Rule, State } from "../src/api.ts";
 import {
   findRule,
   volumeBar,
@@ -18,6 +18,8 @@ import {
   withoutDestination,
   refOf,
   deviceGauge,
+  withDevice,
+  playingFirst,
 } from "../src/state-updates.ts";
 
 const earpods: Device = { uid: "earpods-uid", name: "EarPods", transport: "usb", isDefault: false };
@@ -309,4 +311,22 @@ test("deviceGauge without a volume control has no ring and says why", () => {
   assert.equal(gauge.fraction, undefined);
   assert.equal(gauge.value, "–");
   assert.equal(gauge.tooltip, "LG Monitor: no volume control, its level is set on the device itself");
+});
+
+test("withDevice replaces only that device", () => {
+  const quieter = { ...earpods, volume: 0.3, muted: true };
+  const next = withDevice(state, quieter);
+  assert.deepEqual(next.devices, [quieter, speakers]);
+  assert.deepEqual(state.devices, [earpods, speakers]); // not changed in place
+});
+
+test("playingFirst puts active rules on top and keeps the name order within each group", () => {
+  const rule = (bundleId: string, status: Rule["status"]) => ({ ...state.rules[0], bundleId, status });
+  const order = playingFirst([
+    rule("a.music", "waiting-for-app"),
+    rule("b.safari", "active"),
+    rule("c.spotify", "device-missing"),
+    rule("d.zoom", "active"),
+  ]).map((r) => r.bundleId);
+  assert.deepEqual(order, ["b.safari", "d.zoom", "a.music", "c.spotify"]);
 });

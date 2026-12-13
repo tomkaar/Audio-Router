@@ -110,7 +110,9 @@ device's name and level).
 
 The **Output Levels** widget (Raycast ▸ Manage Widgets ▸ Audio Router) shows every output device as a ring filled to
 its own volume, live, the default first. Clicking a ring mutes or unmutes that device; its actions also have
-Louder/Quieter, Volume ▸ and Make Active Audio Device. A new development widget may only show up in Manage Widgets
+Louder/Quieter, Volume ▸ and Make Active Audio Device. The **Routed Apps** widget lists the routed apps, playing ones
+first, with their devices and status; clicking one opens Route App Audio, and Stop Routing is in its actions. A new
+development widget may only show up in Manage Widgets
 after resetting the extension's settings in Raycast.
 
 AudioRouter's menu shows the same rules with their taps, the output devices (with UIDs), what's playing, the API

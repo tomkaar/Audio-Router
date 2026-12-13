@@ -40,6 +40,12 @@
       "title": "Output Levels",
       "description": "The volume of each output device at a glance",
       "interval": "5m"
+    },
+    {
+      "name": "routed-apps",
+      "title": "Routed Apps",
+      "description": "The apps routed to their own output devices, and whether they play there",
+      "interval": "5m"
     }
   ],
   "tools": [],

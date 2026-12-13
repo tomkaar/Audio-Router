@@ -185,6 +185,16 @@ export function withActiveAudioDevice(state: State, device: Device | undefined):
   };
 }
 
+/** The state with `device` replaced by a newer copy of it, such as the helper's answer to a volume change. */
+export function withDevice(state: State, device: Device): State {
+  return { ...state, devices: state.devices.map((d) => (d.uid === device.uid ? device : d)) };
+}
+
+/** Rules whose app is playing ("active") first, the others after; each group keeps its order (the helper's: by name). */
+export function playingFirst(rules: Rule[]): Rule[] {
+  return [...rules.filter((r) => r.status === "active"), ...rules.filter((r) => r.status !== "active")];
+}
+
 /** The default output first, the others in their order (the helper sends them by name). Doesn't change `devices`. */
 export function defaultFirst(devices: Device[]): Device[] {
   return [...devices.filter((d) => d.isDefault), ...devices.filter((d) => !d.isDefault)];
