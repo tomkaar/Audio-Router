@@ -56,8 +56,8 @@ enum API {
         let muted: Bool?
     }
 
-    /// Body of `PUT /v1/system-volume`. Both optional and independent.
-    struct PutSystemVolume: Codable, Equatable, Sendable {
+    /// Body of `PUT /v1/system-volume` and `PUT /v1/devices/{deviceUID}/volume`. Both optional and independent.
+    struct PutVolume: Codable, Equatable, Sendable {
         let volume: Double?
         let muted: Bool?
     }

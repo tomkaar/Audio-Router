@@ -150,6 +150,12 @@ export interface PutSystemVolumeBody {
   muted?: boolean;
 }
 
+/** Both optional and independent, as for the system volume. */
+export interface PutDeviceVolumeBody {
+  volume?: number;
+  muted?: boolean;
+}
+
 // MARK: - Errors
 
 /** The helper isn't running: no socket file (ENOENT) or nobody listening on it (ECONNREFUSED, a stale file). */
@@ -227,6 +233,18 @@ function destinationPath(bundleId: string, destination: DestinationRef): string 
 
 export function putSystemVolume(body: PutSystemVolumeBody, options: ClientOptions = {}): Promise<SystemVolume> {
   return request<SystemVolume>("PUT", "/v1/system-volume", body, options);
+}
+
+/**
+ * Sets any connected output device's own volume and/or mute, default or not. Resolves with the device as `devices[]`
+ * lists it, with its new level.
+ */
+export function putDeviceVolume(
+  deviceUID: string,
+  body: PutDeviceVolumeBody,
+  options: ClientOptions = {},
+): Promise<Device> {
+  return request<Device>("PUT", `/v1/devices/${encodeURIComponent(deviceUID)}/volume`, body, options);
 }
 
 /** Makes the volume keys control this (connected) device instead of the default output. */

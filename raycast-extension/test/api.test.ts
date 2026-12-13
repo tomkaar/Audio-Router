@@ -19,6 +19,7 @@ import {
   putDestination,
   putRule,
   putSystemVolume,
+  putDeviceVolume,
   type State,
   subscribeToState,
 } from "../src/api.ts";
@@ -98,6 +99,16 @@ test("putSystemVolume sends PUT /v1/system-volume with only what's given", async
   assert.equal(received.method, "PUT");
   assert.equal(received.url, "/v1/system-volume");
   assert.deepEqual(JSON.parse(received.body), { volume: 0.3 });
+});
+
+test("putDeviceVolume sends PUT /v1/devices/{uid}/volume with the UID encoded", async () => {
+  const uid = "AppleUSBAudioEngine:Apple, Inc.:EarPods:1";
+  const device = { uid, name: "EarPods", transport: "usb", isDefault: false, volume: 0.3, muted: true };
+  const received = await fakeHelper(200, device);
+  assert.deepEqual(await putDeviceVolume(uid, { muted: true }, { socketPath }), device);
+  assert.equal(received.method, "PUT");
+  assert.equal(received.url, "/v1/devices/AppleUSBAudioEngine%3AApple%2C%20Inc.%3AEarPods%3A1/volume");
+  assert.deepEqual(JSON.parse(received.body), { muted: true });
 });
 
 test("putActiveAudioDevice sends PUT /v1/active-device with the UID", async () => {

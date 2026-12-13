@@ -108,6 +108,11 @@ first time you pick a device, and only uses it while one is set. ⌥⇧ + a volu
 macOS doesn't show its volume overlay for keys AudioRouter takes, so AudioRouter shows its own (top right: the
 device's name and level).
 
+The **Output Levels** widget (Raycast ▸ Manage Widgets ▸ Audio Router) shows every output device as a ring filled to
+its own volume, live, the default first. Clicking a ring mutes or unmutes that device; its actions also have
+Louder/Quieter, Volume ▸ and Make Active Audio Device. A new development widget may only show up in Manage Widgets
+after resetting the extension's settings in Raycast.
+
 AudioRouter's menu shows the same rules with their taps, the output devices (with UIDs), what's playing, the API
 status and Launch at Login.
 
@@ -145,6 +150,7 @@ curl -s --unix-socket "$S" -X PUT -d '{"deviceUID":"BuiltInSpeakerDevice"}' http
 curl -s --unix-socket "$S" -X PUT -d '{"volume":0.3}' http://localhost/v1/rules/com.apple.Music
 curl -s --unix-socket "$S" -X PUT -d '{"volume":0.5}' http://localhost/v1/rules/com.apple.Music/destinations/default   # also on the default output
 curl -s --unix-socket "$S" -X DELETE http://localhost/v1/rules/com.apple.Music
+curl -s --unix-socket "$S" -X PUT -d '{"muted":true}' http://localhost/v1/devices/BuiltInSpeakerDevice/volume   # any device's own level
 curl -s --unix-socket "$S" -X PUT -d '{"deviceUID":"BuiltInSpeakerDevice"}' http://localhost/v1/active-device
 curl -s --unix-socket "$S" -X DELETE http://localhost/v1/active-device
 ```

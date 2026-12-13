@@ -220,3 +220,38 @@ export function volumeChange(
 export function formatVolume(volume: number): string {
   return `${Math.round(volume * 100)}%`;
 }
+
+/** What the Output Levels widget shows for one device; the widget adds the icon and color. */
+export interface DeviceGauge {
+  /** How full the ring is: the device's level, kept while muted (it's what unmuting goes back to). */
+  fraction?: number;
+  /** The reading beside the ring: "40%", "Muted", or "–" without a volume control. */
+  value: string;
+  /** After the reading: "Default" and/or "Volume keys", the roles the device has. */
+  subtitle?: string;
+  /** Shown on hover. */
+  tooltip: string;
+  muted: boolean;
+}
+
+/** The gauge for `device`; `activeDeviceUID` is the Active Audio Device, if one is set. */
+export function deviceGauge(device: Device, activeDeviceUID?: string): DeviceGauge {
+  const roles = [device.isDefault && "Default", device.uid === activeDeviceUID && "Volume keys"].filter(Boolean);
+  const subtitle = roles.length ? roles.join(" · ") : undefined;
+  if (device.volume === undefined) {
+    return {
+      value: "–",
+      subtitle,
+      tooltip: `${device.name}: no volume control, its level is set on the device itself`,
+      muted: device.muted === true,
+    };
+  }
+  const muted = device.muted === true;
+  return {
+    fraction: device.volume,
+    value: muted ? "Muted" : formatVolume(device.volume),
+    subtitle,
+    tooltip: muted ? `${device.name}: muted, unmutes at ${formatVolume(device.volume)}` : device.name,
+    muted,
+  };
+}

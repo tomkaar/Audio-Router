@@ -394,6 +394,49 @@ struct APIRoutesTests {
         #expect(errorCode(try call("PUT", "/v1/system-volume", body: #"{"muted":true}"#)) == "no_default_output")
     }
 
+    // MARK: PUT /v1/devices/{deviceUID}/volume
+
+    /// The path for a device's volume, the UID percent-encoded like JavaScript's `encodeURIComponent`.
+    private func deviceVolumePath(_ uid: String) -> String {
+        let unreserved = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_.!~*'()"))
+        return "/v1/devices/" + uid.addingPercentEncoding(withAllowedCharacters: unreserved)! + "/volume"
+    }
+
+    /// Goes to the device's own watcher (not the system volume), and the answer and the state show the new level.
+    @Test func putDeviceVolumeSetsThatDevicesOwnLevel() throws {
+        let path = deviceVolumePath(speakers.uid)
+        let quieter = try decode(API.Device.self, try call("PUT", path, body: #"{"volume":0.3}"#))
+        #expect(quieter.uid == speakers.uid)
+        #expect(quieter.volume == 0.3)
+        #expect(quieter.muted == false)
+        let muted = try decode(API.Device.self, try call("PUT", path, body: #"{"muted":true}"#))
+        #expect(muted.volume == 0.3)  // mute leaves the level alone
+        #expect(muted.muted == true)
+
+        let watcher = try #require(model.deviceVolumes[speakers.uid] as? FakeDeviceVolume)
+        #expect(watcher.log == ["volume 0.3", "mute"])
+        #expect(systemVolume.log.isEmpty)
+        let listed = try decode(API.State.self, try call("GET", "/v1/state")).devices.first { $0.uid == speakers.uid }
+        #expect(listed?.volume == 0.3)
+        #expect(listed?.muted == true)
+    }
+
+    @Test func putDeviceVolumeErrors() throws {
+        let path = deviceVolumePath(speakers.uid)
+        #expect(errorCode(try call("PUT", path, body: #"{"volume":-0.1}"#)) == "invalid_volume")
+        #expect(errorCode(try call("PUT", path, body: "nope")) == "invalid_body")
+        #expect(try call("GET", path).status == .methodNotAllowed)
+
+        let missing = try call("PUT", deviceVolumePath("Unplugged:Device, Inc.:1"), body: #"{"volume":0.5}"#)
+        #expect(missing.status == .notFound)
+        #expect(errorCode(missing) == "device_not_found")
+
+        let watcher = try #require(model.deviceVolumes[speakers.uid] as? FakeDeviceVolume)
+        watcher.current?.volume = nil  // e.g. an HDMI display
+        #expect(errorCode(try call("PUT", path, body: #"{"volume":0.5}"#)) == "volume_unsupported")
+        #expect(watcher.log.isEmpty)  // nothing was set, a bad body included
+    }
+
     // MARK: Active audio device
 
     @Test func putActiveDeviceSavesItWithItsNameAndStateShowsIt() throws {

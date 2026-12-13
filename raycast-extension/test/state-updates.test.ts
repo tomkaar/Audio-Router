@@ -17,6 +17,7 @@ import {
   withDestination,
   withoutDestination,
   refOf,
+  deviceGauge,
 } from "../src/state-updates.ts";
 
 const earpods: Device = { uid: "earpods-uid", name: "EarPods", transport: "usb", isDefault: false };
@@ -285,4 +286,27 @@ test("defaultFirst puts the default output on top and keeps the others in order"
     ["MacBook Pro Speakers", "EarPods", "Another"],
   );
   assert.deepEqual(defaultFirst([earpods]), [earpods], "no default: unchanged");
+});
+
+test("deviceGauge shows the level, keeps it while muted, and names the device's roles", () => {
+  assert.deepEqual(deviceGauge({ ...earpods, volume: 0.4, muted: false }), {
+    fraction: 0.4,
+    value: "40%",
+    subtitle: undefined,
+    tooltip: "EarPods",
+    muted: false,
+  });
+  const muted = deviceGauge({ ...speakers, volume: 0.25, muted: true }, speakers.uid);
+  assert.equal(muted.fraction, 0.25);
+  assert.equal(muted.value, "Muted");
+  assert.equal(muted.subtitle, "Default · Volume keys");
+  assert.equal(muted.tooltip, "MacBook Pro Speakers: muted, unmutes at 25%");
+  assert.equal(deviceGauge({ ...earpods, volume: 1 }, earpods.uid).subtitle, "Volume keys");
+});
+
+test("deviceGauge without a volume control has no ring and says why", () => {
+  const gauge = deviceGauge({ uid: "lg", name: "LG Monitor", transport: "displayport", isDefault: false });
+  assert.equal(gauge.fraction, undefined);
+  assert.equal(gauge.value, "–");
+  assert.equal(gauge.tooltip, "LG Monitor: no volume control, its level is set on the device itself");
 });

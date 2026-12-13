@@ -12,6 +12,8 @@ import Foundation
 ///   DELETE /v1/rules/{bundleId}/destinations/{deviceUID | default}
 ///                                  stop playing it there (the last one removes the rule)
 ///   PUT    /v1/system-volume       the default output's own volume/mute: body {"volume"?, "muted"?}
+///   PUT    /v1/devices/{deviceUID}/volume
+///                                  any connected output's own volume/mute: body {"volume"?, "muted"?}
 ///   PUT    /v1/active-device       the device the volume keys control: body {"deviceUID"}
 ///   DELETE /v1/active-device       back to normal: the keys control the default output
 ///   GET    /v1/events              Server-Sent Events: `state` (the /v1/state JSON) on connect and on every change
@@ -30,6 +32,11 @@ extension AppModel {
         case ["v1", "system-volume"]:
             guard request.method == "PUT" else { return .methodNotAllowed(allow: ["PUT"]) }
             return putSystemVolume(body: request.body)
+
+        case _ where segments.count == 4 && segments[0] == "v1" && segments[1] == "devices" && segments[3] == "volume":
+            guard request.method == "PUT" else { return .methodNotAllowed(allow: ["PUT"]) }
+            // Percent-decoded like a destination's device, so the client encodes the UID (encodeURIComponent).
+            return putDeviceVolume(uid: segments[2], body: request.body)
 
         case ["v1", "active-device"]:
             switch request.method {
@@ -85,13 +92,7 @@ extension AppModel {
         API.State(
             version: AudioRouterApp.version,
             permission: permission.status.rawValue,
-            devices: devices.devices.map { device in
-                // Only a level that's really this device's (a watcher still resolving reads nothing).
-                let level = deviceVolumes[device.uid]?.current.flatMap { $0.deviceUID == device.uid ? $0 : nil }
-                return API.Device(uid: device.uid, name: device.name, transport: device.transport.apiCode,
-                                  isDefault: device.uid == devices.defaultOutputUID,
-                                  volume: level?.volume, muted: level?.muted)
-            },
+            devices: devices.devices.map(deviceForAPI),
             apps: processes.apps.map { API.App(bundleId: $0.bundleID, name: $0.name, isPlaying: $0.isPlaying) },
             rules: store.rules.values
                 .map(ruleForAPI)
@@ -99,6 +100,14 @@ extension AppModel {
             systemVolume: systemVolumeForAPI(),
             activeAudioDevice: activeAudioDeviceForAPI()
         )
+    }
+
+    private func deviceForAPI(_ device: AudioDevice) -> API.Device {
+        // Only a level that's really this device's (a watcher still resolving reads nothing).
+        let level = deviceVolumes[device.uid]?.current.flatMap { $0.deviceUID == device.uid ? $0 : nil }
+        return API.Device(uid: device.uid, name: device.name, transport: device.transport.apiCode,
+                          isDefault: device.uid == devices.defaultOutputUID,
+                          volume: level?.volume, muted: level?.muted)
     }
 
     private func activeAudioDeviceForAPI() -> API.ActiveAudioDevice? {
@@ -119,31 +128,81 @@ extension AppModel {
 
     // MARK: - PUT /v1/system-volume
 
-    /// Sets what's given. Volume and mute stay independent, like on the rules: the client decides whether changing the
-    /// volume should also unmute. Volume first, then mute: if the mute fails, the volume has still changed, and the
-    /// error says what didn't happen.
+    /// Sets what's given (see `apply`) on the default output, and answers with its level.
     private func putSystemVolume(body: Data) -> HTTPResponse {
-        guard let put = try? JSONDecoder().decode(API.PutSystemVolume.self, from: body) else {
-            return .error(.badRequest, code: "invalid_body", message: #"Expected a JSON body like {"volume": 0.5, "muted": false}"#)
+        let put: API.PutVolume
+        switch Self.decodeVolume(body) {
+        case .success(let decoded): put = decoded
+        case .failure(let refusal): return refusal.response
         }
-        if let volume = put.volume, !(0...1).contains(volume) {
-            return .error(.badRequest, code: "invalid_volume", message: "volume must be between 0 and 1, got \(volume)")
-        }
-        do throws(DeviceVolumeError) {
-            if let volume = put.volume { try systemVolume.setVolume(volume) }
-            if let muted = put.muted { try systemVolume.setMuted(muted) }
-        } catch {
-            let (status, code): (HTTPStatus, String) = switch error {
-            case .noDevice: (.badRequest, "no_default_output")
-            case .unsupported: (.badRequest, "volume_unsupported")
-            case .failed: (.internalServerError, "coreaudio_error")
-            }
-            return .error(status, code: code, message: error.description)
+        if let error = Self.apply(put, to: systemVolume) {
+            return Self.volumeError(error, noDevice: (.badRequest, "no_default_output"))
         }
         guard let current = systemVolumeForAPI() else {
             return .error(.badRequest, code: "no_default_output", message: "There's no default output device")
         }
         return Self.respond(json: current)
+    }
+
+    // MARK: - PUT /v1/devices/{deviceUID}/volume
+
+    /// Like `PUT /v1/system-volume`, for any connected output: through the device's own watcher (the one that gives
+    /// `devices[].volume`), so the answer and the next event show the new level. Answers with the device as `GET
+    /// /v1/state` lists it.
+    private func putDeviceVolume(uid: String, body: Data) -> HTTPResponse {
+        let put: API.PutVolume
+        switch Self.decodeVolume(body) {
+        case .success(let decoded): put = decoded
+        case .failure(let refusal): return refusal.response
+        }
+        // A watcher exists for every connected device; none means it isn't (or has only just been) plugged in.
+        guard let device = devices.device(withUID: uid), let watcher = deviceVolumes[uid] else {
+            return .error(.notFound, code: "device_not_found", message: "No connected output device with UID \(uid)")
+        }
+        if let error = Self.apply(put, to: watcher) {
+            return Self.volumeError(error, noDevice: (.notFound, "device_not_found"))
+        }
+        return Self.respond(json: deviceForAPI(device))
+    }
+
+    // MARK: Volume bodies, shared by both volume routes
+
+    /// A refused body, as the response to send.
+    private struct VolumeBodyError: Error { let response: HTTPResponse }
+
+    /// The body, or the response refusing it: not JSON like {"volume"?, "muted"?}, or a volume outside 0…1.
+    private static func decodeVolume(_ body: Data) -> Swift.Result<API.PutVolume, VolumeBodyError> {
+        guard let put = try? JSONDecoder().decode(API.PutVolume.self, from: body) else {
+            return .failure(VolumeBodyError(response: .error(.badRequest, code: "invalid_body",
+                                   message: #"Expected a JSON body like {"volume": 0.5, "muted": false}"#)))
+        }
+        if let volume = put.volume, !(0...1).contains(volume) {
+            return .failure(VolumeBodyError(response: .error(.badRequest, code: "invalid_volume",
+                                   message: "volume must be between 0 and 1, got \(volume)")))
+        }
+        return .success(put)
+    }
+
+    /// Sets what's given: volume first, then mute. If the mute fails, the volume has still changed, and the error says
+    /// what didn't happen. Volume and mute stay independent: the client decides whether a volume change also unmutes.
+    private static func apply(_ put: API.PutVolume, to control: any DeviceVolumeControl) -> DeviceVolumeError? {
+        do throws(DeviceVolumeError) {
+            if let volume = put.volume { try control.setVolume(volume) }
+            if let muted = put.muted { try control.setMuted(muted) }
+            return nil
+        } catch {
+            return error
+        }
+    }
+
+    /// `noDevice` differs per route: no default output at all, or a device that's gone.
+    private static func volumeError(_ error: DeviceVolumeError, noDevice: (HTTPStatus, String)) -> HTTPResponse {
+        let (status, code): (HTTPStatus, String) = switch error {
+        case .noDevice: noDevice
+        case .unsupported: (.badRequest, "volume_unsupported")
+        case .failed: (.internalServerError, "coreaudio_error")
+        }
+        return .error(status, code: code, message: error.description)
     }
 
     // MARK: - PUT / DELETE /v1/active-device

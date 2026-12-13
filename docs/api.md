@@ -56,10 +56,11 @@ Every non-2xx response has this body:
 | 400 | `invalid_body` | `PUT` body isn't JSON or has a field of the wrong type; `deviceUID` is empty; both `deviceUID` and `followsSystemDefault: true`; `followsSystemDefault: false` without `deviceUID`; a new rule without either |
 | 400 | `invalid_volume` | `volume` is outside 0…1 |
 | 400 | `no_default_output` | `PUT /v1/system-volume` while there's no default output device |
-| 400 | `volume_unsupported` | `PUT /v1/system-volume`: the default output has no (settable) volume or mute control |
-| 500 | `coreaudio_error` | the system volume couldn't be set (the message has the CoreAudio error) |
+| 400 | `volume_unsupported` | `PUT /v1/system-volume` or `/v1/devices/{deviceUID}/volume`: the device has no (settable) volume or mute control |
+| 500 | `coreaudio_error` | a device's volume couldn't be set (the message has the CoreAudio error) |
 | 400 | `invalid_bundle_id` | the `{bundleId}` path segment isn't a bundle ID |
 | 400 | `device_not_found` | `deviceUID` isn't a connected output device right now (rules, a new destination, active device) |
+| 404 | `device_not_found` | `PUT /v1/devices/{deviceUID}/volume` for a device that isn't connected (the path names it, hence 404) |
 | 400 | `invalid_device` | the `{device}` path segment of a destination is empty |
 | 404 | `rule_not_found` | `PUT /v1/rules/{bundleId}/destinations/…` for an app without a rule |
 | 400 | `bad_request` | malformed HTTP (request line, header, `Content-Length`, percent-encoding) |
@@ -206,6 +207,20 @@ Both fields optional and independent (setting the volume doesn't unmute; a clien
 Response `200`: the new `systemVolume` object, as in `/v1/state`.
 
 Errors: `invalid_body`, `invalid_volume`, `no_default_output`, `volume_unsupported`, `coreaudio_error`.
+
+### `PUT /v1/devices/{deviceUID}/volume`
+
+The same for **any** connected output device, default or not: its own volume and/or mute, as Control Center or Audio
+MIDI Setup would set them. Percent-encode the UID (`encodeURIComponent`); UIDs often contain `:` `,` and spaces.
+
+```json
+{ "volume": 0.5, "muted": false }
+```
+
+Both fields optional and independent, as above. Response `200`: the device as listed in `/v1/state` `devices[]`,
+with its new `volume` and `muted`. The change also reaches `GET /v1/events`, like any other change to a device's level.
+
+Errors: `invalid_body`, `invalid_volume`, `device_not_found` (404), `volume_unsupported`, `coreaudio_error`.
 
 ### `PUT /v1/active-device`
 
@@ -446,6 +461,7 @@ export interface State {
 }
 export interface PutActiveAudioDeviceBody { deviceUID: string }
 export interface PutSystemVolumeBody { volume?: number; muted?: boolean }
+export interface PutDeviceVolumeBody { volume?: number; muted?: boolean }
 export interface PutRuleBody {
   deviceUID?: string;
   followsSystemDefault?: boolean;
@@ -479,6 +495,8 @@ curl -s --unix-socket "$S" -X PUT -H 'Content-Type: application/json' \
   -d '{"followsSystemDefault":true}' http://localhost/v1/rules/com.apple.Music   # follow the default, keep 30%
 curl -s --unix-socket "$S" -X PUT -H 'Content-Type: application/json' \
   -d '{"volume":0.5}' http://localhost/v1/system-volume                    # the macOS volume to 50%
+curl -s --unix-socket "$S" -X PUT -H 'Content-Type: application/json' \
+  -d '{"muted":true}' http://localhost/v1/devices/BuiltInSpeakerDevice/volume   # mute the speakers, default or not
 curl -s --unix-socket "$S" -X PUT -H 'Content-Type: application/json' \
   -d "{\"deviceUID\":\"$DEVICE\"}" http://localhost/v1/active-device          # volume keys → EarPods
 curl -si --unix-socket "$S" -X DELETE http://localhost/v1/active-device      # volume keys → default again (204)
