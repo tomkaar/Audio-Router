@@ -1,0 +1,96 @@
+# Using AudioRouter
+
+AudioRouter is controlled from its menu bar panel or from the Audio Router Raycast extension. Both show the same
+state, live: a change in one shows up in the other at once.
+
+## Menu bar panel
+
+Click the speaker icon in the menu bar.
+
+| Part | What it does |
+|---|---|
+| Notices | Only when something needs you: System Audio Recording not allowed, the volume keys needing Accessibility, a `rules.json` that couldn't be read. Each has a button to fix it |
+| **Output Devices** | Every output device, the default first, with a slider and a mute button for the device's own volume. Badges show *Default*, *Volume Keys* (the device the keys control) and *Hidden*. Devices without a volume control (often HDMI or DisplayPort) say so |
+| ⌨ next to Output Devices | **Volume Keys Control**: pick the device the volume keys control, or *System Default* to give them back to macOS. Green while a device is set |
+| **Routed Apps** | Each routed app with its status (*Active*, *Waiting for App*, *Device Missing*, *No Permission*, *Error*) and ▶ while it plays. Under it, every device it plays on, with a slider and mute button for the app's level there. Dragging plays the new level at once; it's saved when you let go |
+| 🔈 on an app | The devices it plays on, as a checklist: check one to add it at 100 %, uncheck to remove it (the last one stops routing the app). **Stop Routing** at the bottom |
+| ⊕ next to Routed Apps | **Route an App**: apps that are playing (or have played) sound and have no rule yet, each with the devices to route it to. **More Apps in Raycast…** opens Route App Audio, which lists every installed app |
+| ⋯ | Details for checking how routing works: the API socket, the permission's raw result, each rule's taps and learned helpers, every device's UID (with Copy UID), and how playing apps' processes were classified |
+| Bottom | Launch at Login, Show rules.json, Quit (⌘Q) |
+
+Hidden devices are left out of the panel's lists, unless one is in use (the default output, or the device the volume
+keys control).
+
+## Raycast: Route App Audio
+
+| Section | Shows |
+|---|---|
+| System | the default output's own volume (the macOS slider) as a bar, with the same volume keys as the apps |
+| Permission | only when System Audio Recording isn't granted; ↵ opens the settings |
+| Saved Rules | each routed app with its volume, device and status. An app on several devices gets a row per device, marked *Main* and *Also*, each with its own volume and status |
+| Playing Now | apps making sound that have no rule |
+| Applications | every installed app, while you type |
+
+Actions on every app:
+
+- **↵ Route to ▸** *System Default (Follows Changes)* or a device, as a checklist: ✓ marks every device the app
+  plays on. Picking an unticked one adds it, so the app plays there **too**, at the same time, with its own volume;
+  picking a ticked one takes it away (the last one going removes the rule). A device pins the app there; the default
+  follows whatever you select in System Settings ▸ Sound. To move an app, tick the new device, then untick the old.
+- **Volume ▸** 100/75/50/25/10/0 %, **⌥→ Louder** and **⌥← Quieter** (5 % steps), **⌘⇧M Mute/Unmute**.
+  Unmuting brings back the volume it had; changing the volume of a muted app unmutes it. Doing either to an app
+  without a rule gives it a rule that follows the system default, so it keeps playing where it was.
+- An app on several devices has a row per device (*Main*, *Also*): there the volume actions change that device
+  only. Each device is its own route: unplugging one leaves the others playing. Bluetooth plays about 0.2 s behind
+  wired devices, so mixing them in one room echoes.
+- **⌃X Remove Rule**: the app plays normally again (default output, full volume), on every device it was routed to.
+- **⌘⇧C Copy Bundle ID**, **⌘R Refresh**. If AudioRouter isn't running, ↵ starts it.
+
+The list updates by itself while it's open: volume keys, devices plugged in, apps starting to play and changes from
+elsewhere show up without ⌘R.
+
+An app's volume only ever turns it down (100 % = as the app plays it), and comes on top of the device's own volume.
+
+## Raycast: Active Audio Device and Reset Audio Device
+
+**Active Audio Device** lists the output devices, the system default first, each with its own volume bar. ↵ makes one
+the device the volume keys (F10/F11/F12) control instead of the system default output. **⌥→ Louder** and **⌥←
+Quieter** change any listed device's own volume in 5 % steps. **Reset Audio Device** (also ⌃X in that list) hands the
+keys back to macOS. The panel's ⌨ menu does the same.
+
+- The choice is saved and survives unplugging: while the device is missing, the keys work as usual.
+- Taking the keys needs **Accessibility** (System Settings ▸ Privacy & Security ▸ Accessibility). AudioRouter asks
+  the first time you pick a device, and only uses it while one is set.
+- ⌥⇧ + a volume key gives quarter steps, as on macOS.
+
+## Volume overlay
+
+macOS doesn't show its volume overlay for keys AudioRouter takes, so AudioRouter shows its own: the device's name
+and level, under the menu bar of the screen with the mouse. In Raycast Settings ▸ Extensions ▸ Audio Router:
+
+- **Volume Overlay** turns it off or on.
+- **Volume Overlay Position** puts it top left, top middle or top right (the default).
+
+The extension sends them to the app the next time a command or widget runs, and the app saves them in
+[rules.json](rules-json.md). The Raycast settings win: a hand-edit of rules.json is undone at that next run.
+
+## Hidden devices
+
+**Hide Device** (⌃H in Active Audio Device, or a ring's actions in Output Levels) takes a device you never use, such as
+a monitor's DisplayPort audio, out of the device lists: Active Audio Device, Route to ▸, Output Levels and the
+panel. **Hidden Devices** at the bottom of Active Audio Device lists them, unplugged ones too, with **Show Device**.
+
+Hiding never breaks anything in use: a rule routed to a hidden device keeps playing there, and a hidden device that's
+the default output or the active device stays listed, tagged Hidden.
+
+## Raycast widgets
+
+Add them in Raycast ▸ Manage Widgets ▸ Audio Router.
+
+- **Output Levels** shows every output device as a ring filled to its own volume, live, the default first. Clicking a
+  ring mutes or unmutes that device; its actions also have Louder/Quieter, Volume ▸, Make Active Audio Device and Hide
+  Device.
+- **Routed Apps** lists the routed apps, playing ones first: each app's icon (its name on hover) with its devices and
+  status. Clicking one opens Route App Audio; Stop Routing is in its actions.
+- **Audio Overview** shows three numbers: the system volume (click to mute or unmute; Louder/Quieter in its actions),
+  how many apps are routed, and how many of their routes (one app on one device) are playing.
