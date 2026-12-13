@@ -195,6 +195,30 @@ export function playingFirst(rules: Rule[]): Rule[] {
   return [...rules.filter((r) => r.status === "active"), ...rules.filter((r) => r.status !== "active")];
 }
 
+/** The numbers on the Overview widget. A route is one app on one device: a rule has one per destination. */
+export interface Overview {
+  appsRouted: number;
+  routes: number;
+  /** Routes playing right now (status "active"). */
+  routesActive: number;
+  /** "Music → EarPods", one per playing route, for the tooltip. */
+  playing: string[];
+}
+
+export function overview(state: State): Overview {
+  const routes = state.rules.flatMap((rule) => rule.destinations.map((destination) => ({ rule, destination })));
+  const active = routes.filter(({ destination }) => destination.status === "active");
+  return {
+    appsRouted: state.rules.length,
+    routes: routes.length,
+    routesActive: active.length,
+    playing: active.map(
+      ({ rule, destination }) =>
+        `${rule.appName ?? rule.bundleId} → ${destination.deviceName ?? destination.deviceUID ?? "default"}`,
+    ),
+  };
+}
+
 /** The default output first, the others in their order (the helper sends them by name). Doesn't change `devices`. */
 export function defaultFirst(devices: Device[]): Device[] {
   return [...devices.filter((d) => d.isDefault), ...devices.filter((d) => !d.isDefault)];

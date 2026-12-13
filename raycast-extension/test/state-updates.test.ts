@@ -20,6 +20,7 @@ import {
   deviceGauge,
   withDevice,
   playingFirst,
+  overview,
 } from "../src/state-updates.ts";
 
 const earpods: Device = { uid: "earpods-uid", name: "EarPods", transport: "usb", isDefault: false };
@@ -329,4 +330,27 @@ test("playingFirst puts active rules on top and keeps the name order within each
     rule("d.zoom", "active"),
   ]).map((r) => r.bundleId);
   assert.deepEqual(order, ["b.safari", "d.zoom", "a.music", "c.spotify"]);
+});
+
+test("overview counts apps, and routes per device, playing or not", () => {
+  const destination = (deviceName: string, status: "active" | "waiting-for-app" | "device-missing") => ({
+    deviceUID: deviceName.toLowerCase(),
+    followsSystemDefault: false,
+    deviceName,
+    volume: 1,
+    muted: false,
+    status,
+  });
+  const rules: Rule[] = [
+    { ...state.rules[0], appName: "Music", destinations: [destination("EarPods", "active"), destination("Speakers", "active")] },
+    { ...state.rules[0], appName: "Zoom", destinations: [destination("Sony", "device-missing")] },
+    { ...state.rules[0], appName: "Safari", destinations: [destination("EarPods", "waiting-for-app")] },
+  ];
+  assert.deepEqual(overview({ ...state, rules }), {
+    appsRouted: 3,
+    routes: 4,
+    routesActive: 2,
+    playing: ["Music → EarPods", "Music → Speakers"],
+  });
+  assert.deepEqual(overview({ ...state, rules: [] }), { appsRouted: 0, routes: 0, routesActive: 0, playing: [] });
 });
