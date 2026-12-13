@@ -185,6 +185,11 @@ export function withActiveAudioDevice(state: State, device: Device | undefined):
   };
 }
 
+/** The default output first, the others in their order (the helper sends them by name). Doesn't change `devices`. */
+export function defaultFirst(devices: Device[]): Device[] {
+  return [...devices.filter((d) => d.isDefault), ...devices.filter((d) => !d.isDefault)];
+}
+
 /** A text "slider" for a list row, which can't show a real one: 0.6 → "▰▰▰▰▰▰▱▱▱▱". Rounds to the nearest segment. */
 export function volumeBar(volume: number, segments = 10): string {
   const filled = Math.min(segments, Math.max(0, Math.round(volume * segments)));

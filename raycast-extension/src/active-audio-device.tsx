@@ -2,7 +2,7 @@ import { Action, ActionPanel, Color, Icon, Keyboard, List, open, showHUD, showTo
 
 import { ActiveAudioDevice, deleteActiveAudioDevice, Device, putActiveAudioDevice } from "./api";
 import { HelperUnavailable, isHelperUnavailable, messageOf, useHelperState } from "./helper-state";
-import { formatVolume, volumeBar, withActiveAudioDevice } from "./state-updates";
+import { defaultFirst, formatVolume, volumeBar, withActiveAudioDevice } from "./state-updates";
 
 /**
  * Active Audio Device: pick the device the volume keys (F10/F11/F12) control instead of the system default output.
@@ -25,7 +25,8 @@ export default function Command() {
     return <HelperUnavailable error={error} mutate={mutate} revalidate={revalidate} />;
   }
 
-  const devices = state?.devices ?? [];
+  // The system default on top: it's what the keys control without an active device, the usual starting point.
+  const devices = defaultFirst(state?.devices ?? []);
   const active = state?.activeAudioDevice;
 
   async function makeActive(device: Device) {
