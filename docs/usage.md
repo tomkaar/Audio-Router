@@ -5,7 +5,7 @@ state, live: a change in one shows up in the other at once.
 
 ## Menu bar panel
 
-Click the speaker icon in the menu bar.
+Click the AudioRouter icon in the menu bar, a line splitting into two arrows.
 
 | Part | What it does |
 |---|---|

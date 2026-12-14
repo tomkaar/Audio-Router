@@ -26,7 +26,8 @@ struct AudioRouterApp: App {
     }
 
     var body: some Scene {
-        MenuBarExtra("AudioRouter", systemImage: "hifispeaker.2") {
+        // MenuBarIcon (Assets.xcassets) is a template image: macOS tints it for light and dark menu bars.
+        MenuBarExtra("AudioRouter", image: "MenuBarIcon") {
             StatusMenu(model: model)
         }
         // A panel, not a menu: real views, so levels update live and can be dragged (see StatusMenu).

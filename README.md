@@ -1,4 +1,4 @@
-# AudioRouter
+# <img src="assets/icon-app.png" alt="" width="48" align="middle"> AudioRouter
 
 Per-app audio output for macOS: Music in the EarPods while Safari plays on the speakers, each app at its own volume.
 macOS has no setting for this. AudioRouter adds one, with a small menu bar app that does the routing and a Raycast

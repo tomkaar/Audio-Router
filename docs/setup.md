@@ -19,7 +19,7 @@ The purple dot in the menu bar while routing is the system's recording indicator
 
 ## 3. Launch at Login
 
-Turn it on in AudioRouter's panel (the speaker icon in the menu bar).
+Turn it on in AudioRouter's panel (the AudioRouter icon in the menu bar, a line splitting into two arrows).
 
 ## 4. Install the Raycast extension
 
