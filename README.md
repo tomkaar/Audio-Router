@@ -4,6 +4,12 @@ Per-app audio output for macOS: Music in the EarPods while Safari plays on the s
 macOS has no setting for this. AudioRouter adds one, with a small menu bar app that does the routing and a Raycast
 extension to control it.
 
+- [What it does](#what-it-does)
+- [What's in this repository](#whats-in-this-repository)
+- [Requirements](#requirements)
+- [Permissions](#permissions)
+- [Documentation](#documentation)
+
 ## What it does
 
 - **Route any app to any output device**, or to several at once, each with its own volume and mute. Apps you don't
