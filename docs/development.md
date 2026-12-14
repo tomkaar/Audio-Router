@@ -18,3 +18,37 @@ cd raycast-extension && npm test && npm run lint && npm run build
   changing the `preferences` in `package.json`.
 
 The API both sides use is specified in [api.md](api.md). How the routing works is in [How it works](how-it-works.md).
+
+## Releases
+
+The [Release workflow](../.github/workflows/release.yml) builds the app and the extension, tags the commit and
+publishes a GitHub release. Run it from the Actions tab: **Release ▸ Run workflow**, enter a version like `v0.2.0`.
+Tick *dry run* to only build: the zips then stay on the run page as artifacts.
+
+How the app is signed depends on the certificate in the secrets:
+
+| `SIGNING_CERT_P12_BASE64` holds | The app is | Who can open it |
+|---|---|---|
+| a **Developer ID Application** certificate | signed for distribution, **notarized** by Apple and stapled | anyone: download, unzip, drag to Applications |
+| an Apple Development certificate | signed as local builds are | you, when downloaded without the quarantine flag (the release notes show how) |
+| nothing | signed ad hoc | the same, but macOS asks for the permissions again after every update |
+
+### Secrets for a notarized release
+
+Set them in the repository's Settings ▸ Secrets and variables ▸ Actions. A Developer ID certificate needs a paid
+Apple Developer Program membership.
+
+| Secret | What, and how to make it |
+|---|---|
+| `SIGNING_CERT_P12_BASE64` | The **Developer ID Application** certificate with its private key. Create it in Xcode ▸ Settings ▸ Accounts ▸ Manage Certificates ▸ + (the team's Account Holder can). Export it from Keychain Access (the certificate *with* its key ▸ Export ▸ .p12), then `base64 -i AudioRouter.p12 \| pbcopy` |
+| `SIGNING_CERT_PASSWORD` | The password you gave the .p12 when exporting |
+| `NOTARY_KEY_P8_BASE64` | An App Store Connect API key for `notarytool`: App Store Connect ▸ Users and Access ▸ Integrations ▸ App Store Connect API ▸ Team Keys ▸ +, access *Developer*. Download the `.p8` (only possible once), then `base64 -i AuthKey_XXXXXXXXXX.p8 \| pbcopy` |
+| `NOTARY_KEY_ID` | That key's Key ID (10 characters, also in the file name) |
+| `NOTARY_ISSUER_ID` | The Issuer ID shown above the keys list (a UUID) |
+
+The certificate must belong to the project's team (`DEVELOPMENT_TEAM` in the Xcode project), and the app keeps the
+Hardened Runtime on, which notarization requires.
+
+When notarization fails, the workflow prints Apple's log for the submission, which names the file and the problem.
+Switching from Apple Development to Developer ID changes the app's signature, so macOS asks once more for System
+Audio Recording and Accessibility; after that, updates signed by the same team keep them.

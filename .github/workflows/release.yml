@@ -3,8 +3,13 @@
 # Run it from the Actions tab: "Release" → "Run workflow" → pick the branch → enter a version like v0.1.0.
 # Tick "dry run" to only build: the zips then stay on the run page as artifacts, and no tag or release is made.
 #
-# Signing: with the two SIGNING_CERT_* secrets set, the app is signed with the same Apple Development certificate
-# as local builds (stable signature, so the audio permission survives updates). Without them it is signed ad hoc.
+# Signing follows the certificate in the SIGNING_CERT_* secrets:
+# - Developer ID Application: signed for distribution, then notarized by Apple (needs the three NOTARY_* secrets) and
+#   stapled. Anyone can download and open it; no Gatekeeper warning. This is the proper way to publish.
+# - Apple Development: the same certificate as local builds. Opens without a warning only when downloaded without
+#   the quarantine flag (the release notes show how). Stable signature, so permissions survive updates.
+# - No secrets: signed ad hoc. macOS asks for the permissions again after every update.
+# How to make the secrets: docs/development.md ▸ Releases.
 
 name: Release
 
@@ -58,6 +63,8 @@ jobs:
   app:
     needs: prepare
     runs-on: macos-latest
+    outputs:
+      notarized: ${{ steps.notarize.outputs.notarized }} # "true", or empty when not signed with Developer ID
     env:
       VERSION: ${{ needs.prepare.outputs.number }}
     steps:
@@ -109,53 +116,119 @@ jobs:
           security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" -P "$P12_PASSWORD" -f pkcs12 -T /usr/bin/codesign
           rm "$RUNNER_TEMP/cert.p12"
 
-          # The intermediate that issued the certificate (WWDR G3): codesign needs the whole chain up to Apple's root.
-          # Keychain Access may already have put it in the .p12 along with the leaf; then this import reports
+          # The intermediates that issue the certificates: codesign needs the whole chain up to Apple's root. WWDR G3
+          # issues Apple Development certificates, Developer ID G2 issues Developer ID ones; importing both covers
+          # either. Keychain Access may already have put one in the .p12 along with the leaf; then that import reports
           # "already exists", which is fine. Any other error still fails the step.
-          curl -fsSL -o "$RUNNER_TEMP/AppleWWDRCAG3.cer" https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer
-          if ! out=$(security import "$RUNNER_TEMP/AppleWWDRCAG3.cer" -k "$KEYCHAIN" 2>&1); then
-            if [[ "$out" == *"already exists"* ]]; then
-              echo "WWDR G3 intermediate already in the keychain (came with the .p12)"
-            else
-              echo "$out"
-              exit 1
+          for CA in AppleWWDRCAG3 DeveloperIDG2CA; do
+            curl -fsSL -o "$RUNNER_TEMP/$CA.cer" "https://www.apple.com/certificateauthority/$CA.cer"
+            if ! out=$(security import "$RUNNER_TEMP/$CA.cer" -k "$KEYCHAIN" 2>&1); then
+              if [[ "$out" == *"already exists"* ]]; then
+                echo "$CA intermediate already in the keychain (came with the .p12)"
+              else
+                echo "$out"
+                exit 1
+              fi
             fi
-          fi
+          done
 
           # Let codesign use the private key without a "codesign wants to access key" dialog (no one to click it).
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
 
           # Put the keychain on the search list so codesign finds the identity.
           security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
-          security find-identity -v -p codesigning "$KEYCHAIN"
-
-          echo "identity=Apple Development" >> "$GITHUB_OUTPUT"
+          # Which kind of certificate the .p12 holds decides how the app is signed, and whether it's notarized.
+          IDENTITIES="$(security find-identity -v -p codesigning "$KEYCHAIN")"
+          echo "$IDENTITIES"
+          if grep -q '"Developer ID Application' <<<"$IDENTITIES"; then
+            echo "identity=Developer ID Application" >> "$GITHUB_OUTPUT"
+          elif grep -q '"Apple Development' <<<"$IDENTITIES"; then
+            echo "identity=Apple Development" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::The .p12 holds neither a Developer ID Application nor an Apple Development identity"
+            exit 1
+          fi
 
       - name: Build
         env:
           IDENTITY: ${{ steps.signing.outputs.identity }}
         run: |
           xcodebuild -version
+          # A secure timestamp: notarization requires one. An ad hoc signature can't have one.
+          SIGN_FLAGS=""
+          [ "$IDENTITY" != "-" ] && SIGN_FLAGS="--timestamp"
           # Command-line build settings beat the project's, so the version comes from the tag without editing
           # project.pbxproj. The build number is the run number: it only ever goes up.
+          # CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO keeps Xcode from adding get-task-allow (lets a debugger attach),
+          # which a release shouldn't have and notarization rejects. The Hardened Runtime is on in the project.
           xcodebuild -project AudioRouter/AudioRouter.xcodeproj -scheme AudioRouter -configuration Release \
             -destination 'generic/platform=macOS' -derivedDataPath build \
             MARKETING_VERSION="$VERSION" \
             CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
             CODE_SIGN_IDENTITY="$IDENTITY" \
+            OTHER_CODE_SIGN_FLAGS="$SIGN_FLAGS" \
+            CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
             build
 
       - name: Verify signature
         run: |
           APP=build/Build/Products/Release/AudioRouter.app
           codesign --verify --strict --verbose=2 "$APP"
-          codesign -dvv "$APP" 2>&1 | grep -E '^(Identifier|Authority|TeamIdentifier|Signature)'
+          codesign -dvv "$APP" 2>&1 | grep -E '^(Identifier|Authority|TeamIdentifier|Signature|Timestamp)'
           lipo -archs "$APP/Contents/MacOS/AudioRouter"
+          ENTITLEMENTS="$(codesign -d --entitlements - --xml "$APP" 2>/dev/null)"
+          echo "$ENTITLEMENTS"
+          if [[ "$ENTITLEMENTS" == *get-task-allow* ]]; then
+            echo "::error::The app has the get-task-allow entitlement: notarization would reject it"
+            exit 1
+          fi
+
+      # Apple checks the app for malware and signing problems and, if it passes, issues a ticket. Stapling attaches
+      # the ticket to the app, so Gatekeeper accepts it even offline. Only for Developer ID: Apple Development
+      # signatures can't be notarized.
+      - name: Notarize
+        id: notarize
+        if: steps.signing.outputs.identity == 'Developer ID Application'
+        env:
+          KEY_P8_BASE64: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
+          KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: |
+          if [ -z "$KEY_P8_BASE64" ] || [ -z "$KEY_ID" ] || [ -z "$ISSUER_ID" ]; then
+            echo "::error::Signed with Developer ID, but the NOTARY_KEY_P8_BASE64, NOTARY_KEY_ID and NOTARY_ISSUER_ID secrets aren't all set. Without notarization Gatekeeper blocks the app."
+            exit 1
+          fi
+          APP=build/Build/Products/Release/AudioRouter.app
+          KEY="$RUNNER_TEMP/AuthKey.p8"
+          echo "$KEY_P8_BASE64" | base64 --decode > "$KEY"
+
+          # notarytool takes a zip (or dmg/pkg), not the .app itself.
+          ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/notarize.zip"
+          # Usually a few minutes. The JSON says Accepted, Invalid or Rejected; on anything but Accepted, Apple's log
+          # says exactly what's wrong (an unsigned binary, a missing timestamp, an entitlement, …).
+          xcrun notarytool submit "$RUNNER_TEMP/notarize.zip" --key "$KEY" --key-id "$KEY_ID" --issuer "$ISSUER_ID" \
+            --wait --timeout 30m --output-format json > "$RUNNER_TEMP/notary.json" || true
+          cat "$RUNNER_TEMP/notary.json"; echo
+          STATUS="$(plutil -extract status raw -o - "$RUNNER_TEMP/notary.json" 2>/dev/null || echo unknown)"
+          SUBMISSION="$(plutil -extract id raw -o - "$RUNNER_TEMP/notary.json" 2>/dev/null || true)"
+          if [ "$STATUS" != "Accepted" ]; then
+            echo "::error::Notarization: $STATUS"
+            [ -n "$SUBMISSION" ] && xcrun notarytool log "$SUBMISSION" --key "$KEY" --key-id "$KEY_ID" --issuer "$ISSUER_ID"
+            rm -f "$KEY"
+            exit 1
+          fi
+          rm -f "$KEY"
+
+          xcrun stapler staple "$APP"
+          xcrun stapler validate "$APP"
+          # What a user's Mac will decide: "accepted, source=Notarized Developer ID".
+          spctl --assess --type execute --verbose=4 "$APP"
+          echo "notarized=true" >> "$GITHUB_OUTPUT"
 
       - name: Package
         run: |
           mkdir -p out
-          # ditto, not zip: it keeps the bundle's symlinks and code signature intact.
+          # ditto, not zip: it keeps the bundle's symlinks, code signature and stapled ticket intact.
           ditto -c -k --keepParent build/Build/Products/Release/AudioRouter.app "out/AudioRouter-$VERSION.zip"
 
       - uses: actions/upload-artifact@v4
@@ -216,6 +289,7 @@ jobs:
     runs-on: macos-latest
     env:
       TAG: ${{ needs.prepare.outputs.tag }}
+      NOTARIZED: ${{ needs.app.outputs.notarized }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v5
@@ -237,7 +311,18 @@ jobs:
         run: |
           cd out
           shasum -a 256 *.zip > SHA256SUMS.txt
-          cat > "$RUNNER_TEMP/notes.md" <<'EOF'
+          # Quoted heredocs (no $ or ` expansion in the Markdown), so the real URL goes in afterwards.
+          if [ "$NOTARIZED" = "true" ]; then
+            cat > "$RUNNER_TEMP/notes.md" <<'EOF'
+          ## Install
+
+          **App:** download `AudioRouter-@VERSION@.zip`, open it, and drag **AudioRouter** to Applications. Signed with
+          Developer ID and notarized by Apple, so it opens like any downloaded app. Updating: quit AudioRouter first.
+
+          **Raycast extension:** unzip the source zip, then run `npm ci && npm run dev` inside it once.
+          EOF
+          else
+            cat > "$RUNNER_TEMP/notes.md" <<'EOF'
           ## Install
 
           **App:** download with `curl` (no quarantine flag, so Gatekeeper doesn't block a development-signed app):
@@ -251,6 +336,7 @@ jobs:
 
           **Raycast extension:** unzip the source zip, then run `npm ci && npm run dev` inside it once.
           EOF
-          # Quoted heredoc (no $ or ` expansion in the Markdown), so the real URL goes in afterwards.
-          sed -i '' "s|@APP_URL@|https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/AudioRouter-${TAG#v}.zip|" "$RUNNER_TEMP/notes.md"
+          fi
+          sed -i '' -e "s|@APP_URL@|https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/AudioRouter-${TAG#v}.zip|" \
+            -e "s|@VERSION@|${TAG#v}|" "$RUNNER_TEMP/notes.md"
           gh release create "$TAG" ./* --verify-tag --title "AudioRouter $TAG" --notes-file "$RUNNER_TEMP/notes.md" --generate-notes

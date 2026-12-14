@@ -17,15 +17,75 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		8A957DD730D07C6600A09BF1 /* AudioRouter Prd.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "AudioRouter Prd.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		8A957DD830D07C6600A09BF1 /* AudioRouter copy-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "AudioRouter copy-Info.plist"; path = "/Users/tommykarnstrom/git/private/raycast-audio-poc/AudioRouter/AudioRouter copy-Info.plist"; sourceTree = "<absolute>"; };
 		AA0000000000000000000007 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		AA0000000000000000000008 /* AudioRouter.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = AudioRouter.entitlements; sourceTree = "<group>"; };
 		AA0000000000000000000009 /* AudioRouter.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AudioRouter.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AA000000000000000000000A /* AudioRouterTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AudioRouterTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		8A957DD930D07C6700A09BF1 /* Exceptions for "AudioRouter" folder in "AudioRouter Prd" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				API/APIError.swift,
+				API/APIModels.swift,
+				API/APIRoutes.swift,
+				API/HTTPMessage.swift,
+				API/HTTPRequestParser.swift,
+				API/SocketServer.swift,
+				API/StateEvents.swift,
+				AppModel.swift,
+				"AppModel+Rules.swift",
+				Apps/AudioApp.swift,
+				Apps/ProcessLookup.swift,
+				Apps/ProcessMonitor.swift,
+				AudioRouterApp.swift,
+				"CoreAudio/AudioDeviceID+Info.swift",
+				"CoreAudio/AudioObjectID+Properties.swift",
+				"CoreAudio/AudioProcessID+Info.swift",
+				CoreAudio/CoreAudioError.swift,
+				CoreAudio/PropertyListener.swift,
+				Devices/AudioDevice.swift,
+				Devices/DeviceMonitor.swift,
+				Devices/DeviceVolume.swift,
+				Devices/VolumeKey.swift,
+				Devices/VolumeKeyTap.swift,
+				HUD/VolumeHUD.swift,
+				Permission/AccessibilityPermission.swift,
+				Permission/AudioCapturePermission.swift,
+				Routing/AudioBackend.swift,
+				Routing/AudioCopy.swift,
+				Routing/IOStats.swift,
+				Routing/OrphanCleanup.swift,
+				Routing/RoutePlan.swift,
+				Routing/Router.swift,
+				Routing/RouteSession.swift,
+				Routing/VolumeControl.swift,
+				Rules/ActiveAudioDevice.swift,
+				Rules/HiddenDevice.swift,
+				Rules/Rule.swift,
+				Rules/RulesStore.swift,
+				Rules/Settings.swift,
+				StatusDetailsMenu.swift,
+				StatusMenu.swift,
+				Support/AppEnvironment.swift,
+				Support/Debouncer.swift,
+				Support/LaunchAtLogin.swift,
+				Support/Log.swift,
+				Support/Shutdown.swift,
+			);
+			target = 8A957DD030D07C6600A09BF1 /* AudioRouter Prd */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		AA0000000000000000000005 /* AudioRouter */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				8A957DD930D07C6700A09BF1 /* Exceptions for "AudioRouter" folder in "AudioRouter Prd" target */,
+			);
 			path = AudioRouter;
 			sourceTree = "<group>";
 		};
@@ -37,6 +97,13 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		8A957DD230D07C6600A09BF1 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		AA000000000000000000000E /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -60,6 +127,7 @@
 				AA0000000000000000000005 /* AudioRouter */,
 				AA0000000000000000000006 /* AudioRouterTests */,
 				AA0000000000000000000003 /* Config */,
+				8A957DD830D07C6600A09BF1 /* AudioRouter copy-Info.plist */,
 				AA0000000000000000000004 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -78,6 +146,7 @@
 			children = (
 				AA0000000000000000000009 /* AudioRouter.app */,
 				AA000000000000000000000A /* AudioRouterTests.xctest */,
+				8A957DD730D07C6600A09BF1 /* AudioRouter Prd.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -85,6 +154,28 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		8A957DD030D07C6600A09BF1 /* AudioRouter Prd */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 8A957DD430D07C6600A09BF1 /* Build configuration list for PBXNativeTarget "AudioRouter Prd" */;
+			buildPhases = (
+				8A957DD130D07C6600A09BF1 /* Sources */,
+				8A957DD230D07C6600A09BF1 /* Frameworks */,
+				8A957DD330D07C6600A09BF1 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				AA0000000000000000000005 /* AudioRouter */,
+			);
+			name = "AudioRouter Prd";
+			packageProductDependencies = (
+			);
+			productName = AudioRouter;
+			productReference = 8A957DD730D07C6600A09BF1 /* AudioRouter Prd.app */;
+			productType = "com.apple.product-type.application";
+		};
 		AA000000000000000000000B /* AudioRouter */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = AA0000000000000000000018 /* Build configuration list for PBXNativeTarget "AudioRouter" */;
@@ -164,12 +255,20 @@
 			projectRoot = "";
 			targets = (
 				AA000000000000000000000B /* AudioRouter */,
+				8A957DD030D07C6600A09BF1 /* AudioRouter Prd */,
 				AA000000000000000000000C /* AudioRouterTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		8A957DD330D07C6600A09BF1 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		AA000000000000000000000F /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -187,6 +286,13 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		8A957DD130D07C6600A09BF1 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		AA000000000000000000000D /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -212,6 +318,64 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		8A957DD530D07C6600A09BF1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Config/AudioRouter.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Developer ID Application";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 2ZDR8KK9U5;
+				"DEVELOPMENT_TEAM[sdk=macosx*]" = 2ZDR8KK9U5;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "AudioRouter copy-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = AudioRouter;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.tommyk.AudioRouter;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				"PROVISIONING_PROFILE_SPECIFIER[sdk=macosx*]" = "";
+			};
+			name = Debug;
+		};
+		8A957DD630D07C6600A09BF1 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Config/AudioRouter.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Developer ID Application";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 2ZDR8KK9U5;
+				"DEVELOPMENT_TEAM[sdk=macosx*]" = 2ZDR8KK9U5;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "AudioRouter copy-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = AudioRouter;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.tommyk.AudioRouter;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				"PROVISIONING_PROFILE_SPECIFIER[sdk=macosx*]" = "";
+			};
+			name = Release;
+		};
 		AA0000000000000000000016 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -346,6 +510,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		8A957DD430D07C6600A09BF1 /* Build configuration list for PBXNativeTarget "AudioRouter Prd" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8A957DD530D07C6600A09BF1 /* Debug */,
+				8A957DD630D07C6600A09BF1 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		AA0000000000000000000015 /* Build configuration list for PBXProject "AudioRouter" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
