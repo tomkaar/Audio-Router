@@ -1,4 +1,4 @@
-# <img src="assets/icon-app.png" alt="" width="48" align="middle"> AudioRouter
+# <img src="assets/icon-app.png" alt="" width="48" align="absmiddle"> AudioRouter
 
 Per-app audio output for macOS: Music in the EarPods while Safari plays on the speakers, each app at its own volume.
 macOS has no setting for this. AudioRouter adds one, with a small menu bar app that does the routing and a Raycast
@@ -57,9 +57,53 @@ use the [API](docs/api.md) too.
   prebuilt; a stable signature keeps its permissions across rebuilds.
 - **Raycast**, and **Node 23.6 or later** for the extension (it runs in Raycast's development mode; it isn't in the
   Raycast Store).
-- **Permissions**, asked for on first use:
-  - *System Audio Recording*, to route apps.
-  - *Accessibility*, only if you let AudioRouter take the volume keys.
+- **Permissions:** System Audio Recording, and Accessibility if you use the volume keys feature. See below.
+
+## Permissions
+
+AudioRouter asks for two macOS permissions. Each is asked for when it's first needed, and the menu bar panel shows a
+notice with a button while one is missing.
+
+| Permission | Needed for | Asked for |
+|---|---|---|
+| **System Audio Recording** | Routing any app | When AudioRouter starts |
+| **Accessibility** | Letting the volume keys control a device you choose | The first time you pick that device |
+
+### System Audio Recording
+
+To play an app on a different device, AudioRouter has to take the app's audio before macOS sends it to the default
+output. macOS treats that as recording another app's audio, so it needs this permission, the same one screen
+recorders use to record system sound. Without it, AudioRouter can't route anything; apps keep playing as usual.
+
+- **Only the apps you route** are captured. Every other app is left alone.
+- **Nothing is recorded or kept.** The audio is copied straight to the output device as it plays, and never saved,
+  analysed or sent anywhere. AudioRouter makes no internet connections.
+- The **purple dot** in the menu bar while an app is routed is macOS showing that audio is being captured. It's
+  expected while routing.
+
+Allow it in System Settings ▸ Privacy & Security ▸ Screen & System Audio Recording ▸ *System Audio Recording Only*.
+
+### Accessibility (optional)
+
+Only needed if you choose a device for the volume keys (F10/F11/F12) in Raycast's *Active Audio Device* or the
+panel's ⌨ menu. macOS sends those keys to the system's default output. To make them change another device instead,
+AudioRouter has to catch them before macOS does, which needs Accessibility.
+
+- **Only the volume and mute keys.** AudioRouter listens only for the special events media keys send, never for
+  ordinary key presses, so it can't see what you type.
+- **Only while a device is chosen.** Pick *System Default* (or run *Reset Audio Device*) and AudioRouter stops
+  listening; the keys are macOS's again.
+- Not granted? Everything else works; the volume keys just keep changing the default output.
+
+Allow it in System Settings ▸ Privacy & Security ▸ Accessibility.
+
+### Not needed
+
+No microphone, camera, contacts, access to your files, or network access. AudioRouter only writes its own settings
+(`rules.json`), and the Raycast extension talks to it over a local socket that only your own user account can open.
+
+*Launch at Login* isn't a permission, but macOS may ask you to approve AudioRouter in System Settings ▸ General ▸
+Login Items the first time you turn it on.
 
 ## Documentation
 
