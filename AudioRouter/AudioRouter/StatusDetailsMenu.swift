@@ -20,6 +20,9 @@ struct StatusDetailsMenu: View {
             if let active = model.store.activeAudioDevice {
                 Text(verbatim: "Volume keys: \(active.deviceName ?? active.deviceUID) · \(volumeKeysLine)")
             }
+            Text(verbatim: "Updates: \(updatesLine)")
+            Button("Check for Updates Now") { Task { await model.updates.checkNow(userInitiated: true) } }
+                .disabled(model.updates.isChecking)
 
             Divider()
 
@@ -54,6 +57,20 @@ struct StatusDetailsMenu: View {
         .menuIndicator(.hidden)
         .fixedSize()
         .help("Details")
+    }
+
+    /// "up to date (checked 14:02)", "0.4.0 available", "checking…", or why the last check failed.
+    private var updatesLine: String {
+        let updates = model.updates
+        if updates.isChecking { return "checking…" }
+        guard let checked = updates.lastChecked else { return "not checked yet" }
+        let time = checked.formatted(date: .omitted, time: .shortened)
+        if let error = updates.lastError { return "\(error) (\(time))" }
+        if let available = updates.available {
+            let skipped = available.version == updates.skippedVersion ? ", skipped" : ""
+            return "\(available.version) available\(skipped) (checked \(time))"
+        }
+        return "up to date (checked \(time))"
     }
 
     /// A rule's bundle ID, status, one line per destination (main first), learned helpers and running taps.

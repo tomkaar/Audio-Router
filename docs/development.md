@@ -25,6 +25,11 @@ The [Release workflow](../.github/workflows/release.yml) builds the app and the 
 publishes a GitHub release. Run it from the Actions tab: **Release ▸ Run workflow**, enter a version like `v0.2.0`.
 Tick *dry run* to only build: the zips then stay on the run page as artifacts.
 
+Running apps notice a new release within a day: each asks GitHub for the repository's latest release
+(`releases/latest`) and compares its tag with its own version, number by number (`Support/UpdateChecker.swift`). So
+keep tags as `vMAJOR.MINOR.PATCH`, as the workflow requires. A release marked *pre-release* on GitHub isn't offered,
+which is a way to publish a test build without telling everyone.
+
 How the app is signed depends on the certificate in the secrets:
 
 | `SIGNING_CERT_P12_BASE64` holds | The app is | Who can open it |

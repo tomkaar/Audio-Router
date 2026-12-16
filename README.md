@@ -118,8 +118,8 @@ AudioRouter asks each player over AppleScript. macOS calls that controlling anot
   position, and uses play/pause, previous, next and seek. Nothing else in the app: not your library or playlists.
 - **Only while the panel is open, and only apps that are running.** AudioRouter asks once a second while the panel
   is open and not at all while it's closed. It never asks an app that isn't running, so it never launches one.
-- **Spotify's cover art is downloaded** from Spotify's image server: Spotify gives only a web address for it. That's
-  the only internet connection AudioRouter makes. Music hands over its cover art directly.
+- **Spotify's cover art is downloaded** from Spotify's image server: Spotify gives only a web address for it. Music
+  hands over its cover art directly.
 - Not granted? Everything else works; that player just isn't shown in the panel.
 
 Allow it in System Settings ▸ Privacy & Security ▸ Automation ▸ AudioRouter. If you clicked *Don't Allow*, macOS
@@ -129,6 +129,10 @@ doesn't ask again: switch the app on there (the panel's notice has a button that
 
 No microphone, camera, contacts or access to your files. AudioRouter only writes its own settings
 (`rules.json`), and the Raycast extension talks to it over a local socket that only your own user account can open.
+
+AudioRouter goes on the internet for two things only: Spotify's cover art (above), and checking for updates. Once a
+day it asks GitHub's public API for the latest release, with no account and nothing about you, and shows a notice in
+the panel when there's a newer version. It never downloads or installs anything itself.
 
 *Launch at Login* isn't a permission, but macOS may ask you to approve AudioRouter in System Settings ▸ General ▸
 Login Items the first time you turn it on.

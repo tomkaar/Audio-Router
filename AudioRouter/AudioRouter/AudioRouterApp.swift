@@ -22,6 +22,7 @@ struct AudioRouterApp: App {
         // Before any route exists: afterwards the sweep would destroy our own live aggregates.
         OrphanCleanup.destroyLeftoverAggregates()
         model.start()
+        model.updates.start()  // here, not in model.start(): tests start models too, and must never ask GitHub
         shutdown.onTerminate { model.stop() }
     }
 

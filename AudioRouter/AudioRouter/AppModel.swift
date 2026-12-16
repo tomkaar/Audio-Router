@@ -48,6 +48,8 @@ final class AppModel {
     /// What Spotify and Music are playing, for the panel's "Currently Playing" section. Not part of routing; the
     /// panel starts and stops its polling.
     let media: MediaSessionManager
+    /// Whether a newer AudioRouter is on GitHub, for the panel's notice. Started by the app (not under tests).
+    let updates: UpdateChecker
     /// The HTTP API on the Unix socket (routes in API/APIRoutes.swift). nil when disabled (tests).
     @ObservationIgnored private(set) var server: SocketServer?
     /// One line for the menu: where the API listens, or why it doesn't.
@@ -68,11 +70,13 @@ final class AppModel {
         keyTap: any VolumeKeyTapping = CGEventVolumeKeyTap(),
         hud: any VolumeHUDPresenting = VolumeHUDController(),
         media: MediaSessionManager = MediaSessionManager(),
+        updates: UpdateChecker = UpdateChecker(),
         deviceVolume: @escaping @MainActor (DeviceVolumeTarget) -> any DeviceVolumeControl = { CoreAudioDeviceVolume(target: $0) },
         socketURL: URL? = SocketServer.defaultSocketURL
     ) {
         self.hud = hud
         self.media = media
+        self.updates = updates
         self.makeDeviceVolume = deviceVolume
         self.permission = permission
         self.accessibility = accessibility
@@ -138,6 +142,7 @@ final class AppModel {
         permissionPolling = nil
         keyTap.stop()             // first: the keys must never stay taken by a quitting app
         media.stopPolling()
+        updates.stop()
         stateEvents.finishAll()   // end open event streams cleanly before the server closes their connections
         server?.stop()
         router.stopAll()

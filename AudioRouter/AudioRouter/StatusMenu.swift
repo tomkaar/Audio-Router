@@ -21,6 +21,7 @@ struct StatusMenu: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             header
+            updateNotice
             NowPlayingSection(media: model.media)
             notices
             devicesSection
@@ -56,6 +57,19 @@ struct StatusMenu: View {
             Text(verbatim: AudioRouterApp.version).font(.caption).foregroundStyle(.secondary)
             Spacer()
             StatusDetailsMenu(model: model)
+        }
+    }
+
+    /// A newer AudioRouter on GitHub (see `UpdateChecker`): first thing under the header, in blue, not with the
+    /// warnings below.
+    @ViewBuilder private var updateNotice: some View {
+        if let update = model.updates.notice {
+            Notice(title: "AudioRouter \(update.version) is available",
+                   detail: "You have \(model.updates.currentVersion). Download it from GitHub and replace the app in Applications.",
+                   symbol: "arrow.down.circle.fill", tint: .blue) {
+                Button("Download…") { NSWorkspace.shared.open(update.pageURL) }
+                Button("Skip This Version") { model.updates.skip(update.version) }
+            }
         }
     }
 
@@ -663,11 +677,14 @@ private struct LevelControls: View {
 struct Notice<Actions: View>: View {
     let title: String
     let detail: String?
+    /// A warning by default; news (an update) uses its own symbol and colour.
+    var symbol = "exclamationmark.triangle.fill"
+    var tint: Color = .orange
     @ViewBuilder let actions: Actions
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            Image(systemName: symbol).foregroundStyle(tint)
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: title).font(.callout.weight(.medium))
                 if let detail {
@@ -681,7 +698,7 @@ struct Notice<Actions: View>: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 }
 
