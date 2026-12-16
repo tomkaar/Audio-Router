@@ -20,9 +20,11 @@ extension to control it.
   of the system output, with an on-screen volume overlay.
 - **Volume per device** from the menu bar panel or Raycast, and a way to hide devices you never use (a monitor's
   audio, say).
+- **A small player for Spotify and Music** at the top of the menu bar panel: cover art, title and artist, previous,
+  play/pause and next, and a progress bar you can click or drag to jump within the track.
 
-**The menu bar panel.** Each output device with its own volume, the device the volume keys control, and every routed
-app with its level on each device it plays on.
+**The menu bar panel.** What Spotify and Music are playing, each output device with its own volume, the device the
+volume keys control, and every routed app with its level on each device it plays on.
 
 <img src="docs/audio-router-menu.png" alt="AudioRouter's menu bar panel: output devices with volume sliders, and routed apps (Music, Safari, Spotify) with a slider per device and their status" width="346">
 
@@ -63,17 +65,19 @@ use the [API](docs/api.md) too.
   prebuilt; a stable signature keeps its permissions across rebuilds.
 - **Raycast**, and **Node 23.6 or later** for the extension (it runs in Raycast's development mode; it isn't in the
   Raycast Store).
-- **Permissions:** System Audio Recording, and Accessibility if you use the volume keys feature. See below.
+- **Permissions:** System Audio Recording, Accessibility if you use the volume keys feature, and Automation for
+  Spotify and Music to show what they're playing. See below.
 
 ## Permissions
 
-AudioRouter asks for two macOS permissions. Each is asked for when it's first needed, and the menu bar panel shows a
-notice with a button while one is missing.
+AudioRouter asks for up to three macOS permissions. Each is asked for when it's first needed, and the menu bar panel
+shows a notice with a button while one is missing.
 
 | Permission | Needed for | Asked for |
 |---|---|---|
 | **System Audio Recording** | Routing any app | When AudioRouter starts |
 | **Accessibility** | Letting the volume keys control a device you choose | The first time you pick that device |
+| **Automation** (Spotify, Music) | Showing and controlling what they play, in the panel | The first time the panel opens while that app is running, once per app |
 
 ### System Audio Recording
 
@@ -83,7 +87,7 @@ recorders use to record system sound. Without it, AudioRouter can't route anythi
 
 - **Only the apps you route** are captured. Every other app is left alone.
 - **Nothing is recorded or kept.** The audio is copied straight to the output device as it plays, and never saved,
-  analysed or sent anywhere. AudioRouter makes no internet connections.
+  analysed or sent anywhere.
 - The **purple dot** in the menu bar while an app is routed is macOS showing that audio is being captured. It's
   expected while routing.
 
@@ -103,9 +107,27 @@ AudioRouter has to catch them before macOS does, which needs Accessibility.
 
 Allow it in System Settings ▸ Privacy & Security ▸ Accessibility.
 
+### Automation: Spotify and Music (optional)
+
+The panel's *Currently Playing* section shows what Spotify and Music are playing, with previous, play/pause and next
+buttons and a progress bar you can click or drag. macOS has no way for one app to read what another is playing, so
+AudioRouter asks each player over AppleScript. macOS calls that controlling another app, and asks once per app:
+*"AudioRouter" wants access to control "Spotify"*.
+
+- **Only what's playing and the playback controls.** AudioRouter reads the track, artist, album, cover art and
+  position, and uses play/pause, previous, next and seek. Nothing else in the app: not your library or playlists.
+- **Only while the panel is open, and only apps that are running.** AudioRouter asks once a second while the panel
+  is open and not at all while it's closed. It never asks an app that isn't running, so it never launches one.
+- **Spotify's cover art is downloaded** from Spotify's image server: Spotify gives only a web address for it. That's
+  the only internet connection AudioRouter makes. Music hands over its cover art directly.
+- Not granted? Everything else works; that player just isn't shown in the panel.
+
+Allow it in System Settings ▸ Privacy & Security ▸ Automation ▸ AudioRouter. If you clicked *Don't Allow*, macOS
+doesn't ask again: switch the app on there (the panel's notice has a button that opens it).
+
 ### Not needed
 
-No microphone, camera, contacts, access to your files, or network access. AudioRouter only writes its own settings
+No microphone, camera, contacts or access to your files. AudioRouter only writes its own settings
 (`rules.json`), and the Raycast extension talks to it over a local socket that only your own user account can open.
 
 *Launch at Login* isn't a permission, but macOS may ask you to approve AudioRouter in System Settings ▸ General ▸

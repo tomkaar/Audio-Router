@@ -14,9 +14,14 @@ struct StatusMenu: View {
 
     private var deviceMonitor: DeviceMonitor { model.devices }
 
+    /// Whether Output Devices and Routed Apps are collapsed (their titles were clicked). Remembered; see `Collapsible`.
+    @State private var devicesCollapsed = Collapsible.isCollapsed(.outputDevices)
+    @State private var rulesCollapsed = Collapsible.isCollapsed(.routedApps)
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             header
+            NowPlayingSection(media: model.media)
             notices
             devicesSection
             rulesSection
@@ -26,11 +31,18 @@ struct StatusMenu: View {
         .padding(14)
         .frame(width: 340)
         .onAppear(perform: refresh)
+        .onChange(of: devicesCollapsed) { Collapsible.save(devicesCollapsed, .outputDevices) }
+        .onChange(of: rulesCollapsed) { Collapsible.save(rulesCollapsed, .routedApps) }
         // The panel is this app's only window that takes focus: it becoming key means it was opened again.
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in refresh() }
+        // And losing key means it closed: stop asking the players what they're playing.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in
+            model.media.stopPolling()
+        }
     }
 
     private func refresh() {
+        model.media.startPolling()
         model.permission.refresh()
         model.accessibility.refresh()
         model.launchAtLogin.refresh()  // the user may have changed it in System Settings
@@ -104,18 +116,21 @@ struct StatusMenu: View {
         return shown.filter { $0.uid == defaultUID } + shown.filter { $0.uid != defaultUID }
     }
 
+    /// Click the title to hide or show the devices (animated, remembered; see `Collapsible`).
     private var devicesSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 0) {
             HStack {
-                SectionTitle("Output Devices")
+                CollapsibleTitle(title: "Output Devices", count: shownDevices.count, isCollapsed: $devicesCollapsed)
                 Spacer()
                 volumeKeysMenu
             }
-            if shownDevices.isEmpty {
-                Text("No output devices").font(.callout).foregroundStyle(.secondary)
-            }
-            ForEach(shownDevices) { device in
-                deviceRow(device)
+            CollapsibleContent(isCollapsed: devicesCollapsed) {
+                if shownDevices.isEmpty {
+                    Text("No output devices").font(.callout).foregroundStyle(.secondary)
+                }
+                ForEach(shownDevices) { device in
+                    deviceRow(device)
+                }
             }
         }
     }
@@ -233,22 +248,25 @@ struct StatusMenu: View {
 
     // MARK: - Routed apps
 
+    /// Click the title to hide or show the apps (animated, remembered; see `Collapsible`).
     private var rulesSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let rules = model.store.rules.values.sorted { ($0.appName ?? $0.bundleID).lowercased() < ($1.appName ?? $1.bundleID).lowercased() }
+        return VStack(alignment: .leading, spacing: 0) {
             HStack {
-                SectionTitle("Routed Apps")
+                CollapsibleTitle(title: "Routed Apps", count: rules.count, isCollapsed: $rulesCollapsed)
                 Spacer()
                 routeAppMenu
             }
-            let rules = model.store.rules.values.sorted { ($0.appName ?? $0.bundleID).lowercased() < ($1.appName ?? $1.bundleID).lowercased() }
-            if rules.isEmpty {
-                Text("No apps routed yet. Route one with + above, or with Raycast ▸ Route App Audio.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            ForEach(rules) { rule in
-                ruleRow(rule)
+            CollapsibleContent(isCollapsed: rulesCollapsed, spacing: 10) {
+                if rules.isEmpty {
+                    Text("No apps routed yet. Route one with + above, or with Raycast ▸ Route App Audio.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                ForEach(rules) { rule in
+                    ruleRow(rule)
+                }
             }
         }
     }
@@ -495,7 +513,7 @@ struct StatusMenu: View {
 
 // MARK: - Small pieces
 
-private struct SectionTitle: View {
+struct SectionTitle: View {
     let title: String
     init(_ title: String) { self.title = title }
 
@@ -505,7 +523,7 @@ private struct SectionTitle: View {
 }
 
 /// A small capsule label: "Default", "Active", …
-private struct Badge: View {
+struct Badge: View {
     let text: String
     let tint: Color
     init(_ text: String, tint: Color = .secondary) {
@@ -587,7 +605,7 @@ private struct LevelControls: View {
 }
 
 /// Something that needs the user, with what to do about it.
-private struct Notice<Actions: View>: View {
+struct Notice<Actions: View>: View {
     let title: String
     let detail: String?
     @ViewBuilder let actions: Actions
@@ -613,7 +631,7 @@ private struct Notice<Actions: View>: View {
 }
 
 /// The app's own icon, found by bundle ID; a placeholder if it isn't installed.
-private struct AppIcon: View {
+struct AppIcon: View {
     let bundleID: String
 
     var body: some View {

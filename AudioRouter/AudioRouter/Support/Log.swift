@@ -29,4 +29,6 @@ enum Log {
     static let routing = Logger(subsystem: subsystem, category: "routing")
     /// Volume keys: Accessibility, the event tap starting/stopping, each key press taken (at debug level).
     static let keys = Logger(subsystem: subsystem, category: "keys")
+    /// Currently Playing: Spotify and Music scripts that fail, artwork that can't be loaded.
+    static let media = Logger(subsystem: subsystem, category: "media")
 }

@@ -6,5 +6,9 @@
 	     aggregate device, and output devices that also have a mic (the EarPods) expose input streams too. -->
 	<key>com.apple.security.device.audio-input</key>
 	<true/>
+	<!-- Hardened Runtime resource access: allows sending Apple Events. The panel's "Currently Playing" section asks
+	     Spotify and Music what they're playing (AppleScript). Without it, every script fails with -1743. -->
+	<key>com.apple.security.automation.apple-events</key>
+	<true/>
 </dict>
 </plist>

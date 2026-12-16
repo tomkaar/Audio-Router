@@ -9,5 +9,9 @@
 	     Without this key, AudioHardwareCreateProcessTap fails or delivers silence. -->
 	<key>NSAudioCaptureUsageDescription</key>
 	<string>AudioRouter captures audio from the apps you choose so it can play them on a different output device.</string>
+	<!-- Shown in the "AudioRouter wants access to control Spotify/Music" prompt (Automation). Without this key,
+	     macOS refuses the Apple Events without asking. -->
+	<key>NSAppleEventsUsageDescription</key>
+	<string>AudioRouter shows what's playing in its menu bar panel and lets you control playback from there.</string>
 </dict>
 </plist>

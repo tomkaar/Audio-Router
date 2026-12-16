@@ -9,6 +9,7 @@ Click the AudioRouter icon in the menu bar, a line splitting into two arrows.
 
 | Part | What it does |
 |---|---|
+| **Currently Playing** | Only while Spotify or Music is playing or paused: a player for each, playing ones first. Cover art with the app's icon on its corner, title and artist (hover for the album; click any of them to bring the app to the front), ⏮ ⏯ ⏭, and a progress bar with the time played and the time left. Click or drag the bar to jump; while dragging only the bar moves, and the player jumps when you let go. In Music, ⏮ goes back to the start of the track first, as Music's own button does. If macOS doesn't allow AudioRouter to control one of them, a notice with a button to the Automation settings shows here instead |
 | Notices | Only when something needs you: System Audio Recording not allowed, the volume keys needing Accessibility, a `rules.json` that couldn't be read. Each has a button to fix it |
 | **Output Devices** | Every output device, the default first, with a slider and a mute button for the device's own volume. Badges show *Default*, *Volume Keys* (the device the keys control) and *Hidden*. Devices without a volume control (often HDMI or DisplayPort) say so |
 | ⌨ next to Output Devices | **Volume Keys Control**: pick the device the volume keys control, or *System Default* to give them back to macOS. Green while a device is set |
@@ -18,8 +19,16 @@ Click the AudioRouter icon in the menu bar, a line splitting into two arrows.
 | ⋯ | Details for checking how routing works: the API socket, the permission's raw result, each rule's taps and learned helpers, every device's UID (with Copy UID), and how playing apps' processes were classified |
 | Bottom | Launch at Login, Show rules.json, Quit (⌘Q) |
 
+Click a section's title (Currently Playing, Output Devices, Routed Apps) to hide or show it. While hidden, a badge
+counts what's in it. The panel remembers which sections are hidden.
+
 Hidden devices are left out of the panel's lists, unless one is in use (the default output, or the device the volume
 keys control).
+
+Currently Playing asks Spotify and Music what they're playing once a second, only while the panel is open, and never
+asks an app that isn't running (that would launch it). The first time, macOS asks whether AudioRouter may control
+each app; see [Permissions](../README.md#automation-spotify-and-music-optional). Other players (browsers, Podcasts)
+aren't shown: macOS has no way for one app to read what another is playing, so each player needs its own support.
 
 ## Raycast: Route App Audio
 
