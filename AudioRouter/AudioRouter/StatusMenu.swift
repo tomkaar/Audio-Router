@@ -122,6 +122,7 @@ struct StatusMenu: View {
             HStack {
                 CollapsibleTitle(title: "Output Devices", count: shownDevices.count, isCollapsed: $devicesCollapsed)
                 Spacer()
+                visibilityMenu
                 volumeKeysMenu
             }
             CollapsibleContent(isCollapsed: devicesCollapsed) {
@@ -160,6 +161,60 @@ struct StatusMenu: View {
             }
         }
         .font(.callout)
+        .contextMenu {
+            let hidden = model.store.isHidden(deviceUID: device.uid)
+            Button(hidden ? "Show Device" : "Hide Device") {
+                perform { try model.setDeviceHidden(!hidden, uid: device.uid) }
+            }
+        }
+    }
+
+    /// Which devices the panel (and Raycast, and the widgets) list: a checklist, checked = shown. Unchecking hides
+    /// one; a hidden device that's in use (the default output, the volume keys' device) still shows, with its
+    /// *Hidden* badge, until it isn't. The eye is crossed out while any device is hidden.
+    private var visibilityMenu: some View {
+        let choices = Self.visibilityChoices(devices: deviceMonitor.devices, defaultOutputUID: deviceMonitor.defaultOutputUID,
+                                             hidden: model.store.hiddenDevices)
+        return Menu {
+            Section("Show in Lists") {
+                ForEach(choices, id: \.deviceUID) { choice in
+                    Toggle(choice.title, isOn: Binding(
+                        get: { choice.isShown },
+                        set: { shown in perform { try model.setDeviceHidden(!shown, uid: choice.deviceUID) } }
+                    ))
+                }
+            }
+        } label: {
+            Image(systemName: model.store.hiddenDevices.isEmpty ? "eye" : "eye.slash")
+                .foregroundStyle(.secondary)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("Which devices are shown")
+    }
+
+    /// One line of the Show in Lists menu.
+    struct VisibilityChoice: Equatable {
+        let deviceUID: String
+        let title: String
+        let isShown: Bool
+    }
+
+    /// Every connected device, the default first (checked unless hidden), then the hidden ones that are unplugged
+    /// (unchecked, named from rules.json), so they can be shown again too.
+    nonisolated static func visibilityChoices(devices: [AudioDevice], defaultOutputUID: String?,
+                                              hidden: [HiddenDevice]) -> [VisibilityChoice] {
+        let hiddenUIDs = Set(hidden.map(\.deviceUID))
+        let defaultFirst = devices.filter { $0.uid == defaultOutputUID } + devices.filter { $0.uid != defaultOutputUID }
+        let connected = defaultFirst.map {
+            VisibilityChoice(deviceUID: $0.uid, title: $0.name, isShown: !hiddenUIDs.contains($0.uid))
+        }
+        let unplugged = hidden.filter { hidden in !devices.contains { $0.uid == hidden.deviceUID } }.map {
+            VisibilityChoice(deviceUID: $0.deviceUID, title: "\($0.deviceName ?? $0.deviceUID) (not connected)",
+                             isShown: false)
+        }
+        return connected + unplugged
     }
 
     /// Volume Keys Control: which device F10/F11/F12 change. The system default (macOS's own behaviour), or one

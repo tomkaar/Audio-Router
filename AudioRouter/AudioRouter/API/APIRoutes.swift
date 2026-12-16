@@ -298,9 +298,8 @@ extension AppModel {
     /// Any UID can be hidden, connected or not (hiding is harmless: it only takes a device out of lists); a connected
     /// device's name is remembered so it can be shown again by name while unplugged. Answers with the hidden device.
     private func hideDevice(uid: String) -> HTTPResponse {
-        let name = devices.device(withUID: uid)?.name
         do {
-            try store.hide(HiddenDevice(deviceUID: uid, deviceName: name))
+            try setDeviceHidden(true, uid: uid)
         } catch {
             return .error(.internalServerError, code: "save_failed", message: "Couldn't save rules.json: \(error.localizedDescription)")
         }
@@ -313,7 +312,7 @@ extension AppModel {
     /// 204 whether or not it was hidden, like the other DELETEs.
     private func showDevice(uid: String) -> HTTPResponse {
         do {
-            try store.unhide(deviceUID: uid)
+            try setDeviceHidden(false, uid: uid)
         } catch {
             return .error(.internalServerError, code: "save_failed", message: "Couldn't save rules.json: \(error.localizedDescription)")
         }

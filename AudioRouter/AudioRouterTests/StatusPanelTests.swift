@@ -259,4 +259,39 @@ struct StatusPanelTests {
         }
         #expect(try watcher.log.isEmpty)
     }
+
+    // MARK: - Hiding devices
+
+    @Test func hideAndShowADevice() throws {
+        try model.setDeviceHidden(true, uid: speakers.uid)
+        #expect(model.store.hiddenDevices == [HiddenDevice(deviceUID: speakers.uid, deviceName: speakers.name)])
+        try model.setDeviceHidden(true, uid: speakers.uid)  // again: no duplicate
+        #expect(model.store.hiddenDevices.count == 1)
+        try model.setDeviceHidden(false, uid: speakers.uid)
+        #expect(model.store.hiddenDevices.isEmpty)
+        try model.setDeviceHidden(false, uid: speakers.uid)  // not hidden: nothing to do, no error
+    }
+
+    /// An unplugged device can be hidden too; it has no name to remember.
+    @Test func hideAnUnpluggedDevice() throws {
+        try model.setDeviceHidden(true, uid: "Unplugged:1")
+        #expect(model.store.hiddenDevices == [HiddenDevice(deviceUID: "Unplugged:1", deviceName: nil)])
+    }
+
+    @Test func visibilityChoices() {
+        func device(_ uid: String) -> AudioDevice {
+            AudioDevice(uid: uid, objectID: 1, name: uid.capitalized, transport: .usb, outputChannels: 2)
+        }
+        let choices = StatusMenu.visibilityChoices(
+            devices: [device("earpods"), device("lg"), device("speakers")],
+            defaultOutputUID: "speakers",
+            hidden: [HiddenDevice(deviceUID: "lg", deviceName: "LG"), HiddenDevice(deviceUID: "tv", deviceName: "TV")]
+        )
+        #expect(choices == [
+            .init(deviceUID: "speakers", title: "Speakers", isShown: true),  // the default first
+            .init(deviceUID: "earpods", title: "Earpods", isShown: true),
+            .init(deviceUID: "lg", title: "Lg", isShown: false),            // connected: its current name
+            .init(deviceUID: "tv", title: "TV (not connected)", isShown: false),
+        ])
+    }
 }

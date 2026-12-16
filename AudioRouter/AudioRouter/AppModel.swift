@@ -286,6 +286,18 @@ final class AppModel {
         applyVolumeKeysNow()  // the keys are macOS's again before the caller goes on
     }
 
+    /// Hides a device from the device lists (the panel, Raycast's pickers, the widgets), or shows it again. Saved.
+    /// Any UID can be hidden, connected or not (hiding is harmless: it only takes a device out of lists); a connected
+    /// device's name is remembered so it can be shown again by name while unplugged. Hiding one that's hidden, or
+    /// showing one that isn't, changes nothing. For the API and the menu bar panel.
+    func setDeviceHidden(_ hidden: Bool, uid: String) throws {
+        if hidden {
+            try store.hide(HiddenDevice(deviceUID: uid, deviceName: devices.device(withUID: uid)?.name))
+        } else {
+            try store.unhide(deviceUID: uid)
+        }
+    }
+
     /// Starts or stops the tap right away, without waiting for the tracked update. For the API, like `reconcileNow`:
     /// a `PUT` should answer with the real `volumeKeys` status.
     func applyVolumeKeysNow() {
