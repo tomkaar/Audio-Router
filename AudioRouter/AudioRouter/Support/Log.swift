@@ -19,7 +19,7 @@ enum Log {
     static let api = Logger(subsystem: subsystem, category: "api")
     /// System Audio Recording status changes and prompts.
     static let permission = Logger(subsystem: subsystem, category: "permission")
-    /// Output devices connected/disconnected, default output changes.
+    /// Output and input devices connected/disconnected, default output and input changes.
     static let devices = Logger(subsystem: subsystem, category: "devices")
     /// Apps starting/stopping playback.
     static let processes = Logger(subsystem: subsystem, category: "processes")

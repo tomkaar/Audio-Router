@@ -96,3 +96,27 @@ Also learned:
   change continuously in the menu; log them.
 
 **Decision: go for option B.** One independent route per device; no limit on the number of devices.
+
+# Spike notes: input devices (phase 12.1, 2026-12-18)
+
+Setup: macOS 26.5.1, MacBook Pro Microphone (built-in) + EarPods Microphone (USB). Temporary ⋯ ▸ Spike: Input Devices
+(InputSpike.swift): set the default input, input gain and input mute, and listen for their change notifications. No
+audio is read.
+
+| # | Question | Result |
+|---|---|---|
+| a | Can the default input be set? | ✅ `kAudioHardwarePropertyDefaultInputDevice` on the system object is settable; System Settings ▸ Sound ▸ Input follows. |
+| b | Input gain | ✅ Both mics: `VirtualMainVolume` ('vmvc', input scope) settable. The built-in mic has a main-element `VolumeScalar`; the **EarPods only a per-channel one (ch1)**, so vmvc is the right property (it covers both), as for outputs. |
+| c | Input mute | ✅ Both mics: `kAudioDevicePropertyMute` (input scope, main element) settable. |
+| d | Hardware rounding | EarPods: gain 50 % reads back **0.490** (their own dB steps), like the EarPods' output volume in phase 10. Stepping (Louder/Quieter, ⌥→/⌥←) must step on until the read-back level moves, as `VolumeKey.press` does. |
+| e | Notifications | ✅ The default-input listener fires on a change, and the gain and mute listeners (input scope) fire too, **several times per change** (default input 2×, mute 2×, gain 4×). Refreshes must stay idempotent and assign only on a real change (as `CoreAudioDeviceVolume.refresh` already does). |
+| f | Microphone permission / orange dot | ✅ **None from AudioRouter.** No prompt. The orange dot appeared only while System Settings ▸ Sound was open (its own input level meter). |
+| g | Bluetooth mic (hands-free mode) | Not tested (no Bluetooth headset at hand). Known macOS behaviour: using a Bluetooth headset's mic lowers its playback quality; the plan keeps the tooltip note. |
+
+## Decisions for 12.2–12.3
+- Same properties as outputs, input scope: `VirtualMainVolume` for gain, `kAudioDevicePropertyMute` for mute. So
+  `CoreAudioDeviceVolume` only needs a scope.
+- **No "soft mute"** for now: both mics have a real mute. A device without one shows no mute button, and Toggle
+  Microphone Mute says it can't (like outputs without a volume control). Revisit if a real device lacks mute.
+- Changes made in System Settings weren't logged separately in this run, but they go through the same HAL properties
+  and listeners as the output volume (verified in phase 10).

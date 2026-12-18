@@ -12,6 +12,7 @@ struct APIRoutesTests {
     let activeVolume = FakeDeviceVolume(target: nil, current: nil)
     let accessibility = FakeAccessibility()
     let keyTap = FakeVolumeKeyTap()
+    let inputWrites = InputWrites()
     let model: AppModel
     let speakers: AudioDevice
 
@@ -31,6 +32,12 @@ struct APIRoutesTests {
                 return FakeDeviceVolume(target: target, current: DeviceVolume(deviceUID: uid, deviceName: uid,
                                                                              volume: 0.25, muted: false))
             },
+            // Every input at 50%, unmuted; a test must never change the real mic or the real default input.
+            inputVolume: { uid in
+                FakeDeviceVolume(target: .device(uid: uid),
+                                 current: DeviceVolume(deviceUID: uid, deviceName: uid, volume: 0.5, muted: false))
+            },
+            writeDefaultInput: { [inputWrites] id in inputWrites.ids.append(id) },
             socketURL: nil
         )
         model.start(requestPermission: false, permissionPollInterval: nil)
@@ -101,7 +108,11 @@ struct APIRoutesTests {
         _ = try call("PUT", "/v1/rules/com.example.app", body: putBody(speakers.uid, appName: "Example"))
         let json = try #require(try JSONSerialization.jsonObject(with: call("GET", "/v1/state").body) as? [String: Any])
         #expect(Set(json.keys) == ["version", "permission", "devices", "apps", "rules", "systemVolume", "hiddenDevices",
-                                   "settings"])
+                                   "settings", "inputDevices", "hiddenInputs"])
+        if let input = (json["inputDevices"] as? [[String: Any]])?.first {  // the same shape as an output
+            #expect(Set(input.keys) == ["uid", "name", "systemName", "transport", "isDefault", "volume", "muted",
+                                        "isHidden"])
+        }
         let system = try #require(json["systemVolume"] as? [String: Any])
         #expect(Set(system.keys) == ["deviceUID", "deviceName", "volume", "muted"])
 
@@ -548,6 +559,108 @@ struct APIRoutesTests {
         #expect(missing.status == .notFound)
         #expect(errorCode(missing) == "device_not_found")
         #expect(model.store.deviceSettings.isEmpty)  // nothing was saved
+    }
+
+    // MARK: Inputs (phase 12)
+
+    /// A connected input (the default one) and its fake watcher. nil on a Mac without any input.
+    private func mic() throws -> (uid: String, watcher: FakeDeviceVolume)? {
+        guard let uid = model.devices.defaultInputUID ?? model.devices.systemInputDevices.first?.uid else { return nil }
+        return (uid, try #require(model.inputVolumes[uid] as? FakeDeviceVolume))
+    }
+
+    private func inputVolumePath(_ uid: String) -> String {
+        let unreserved = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_.!~*'()"))
+        return "/v1/input-devices/" + uid.addingPercentEncoding(withAllowedCharacters: unreserved)! + "/volume"
+    }
+
+    /// Every connected input is listed with its gain and mute; only the default input is marked default.
+    @Test func stateListsTheInputs() throws {
+        let state = try decode(API.State.self, call("GET", "/v1/state"))
+        #expect(Set(state.inputDevices.map(\.uid)) == Set(model.devices.systemInputDevices.map(\.uid)))
+        #expect(state.inputDevices.filter(\.isDefault).map(\.uid) == model.devices.defaultInputUID.map { [$0] } ?? [])
+        #expect(state.inputDevices.allSatisfy { $0.volume == 0.5 && $0.muted == false && !$0.isHidden })
+        #expect(state.hiddenInputs.isEmpty)
+    }
+
+    /// The writer gets the device (a recorder here); the answer is the input as listed.
+    @Test func putDefaultInputWritesItAndAnswersWithTheInput() throws {
+        guard let (uid, _) = try mic() else { return }
+        let input = try decode(API.Device.self, try call("PUT", "/v1/default-input", body: #"{"deviceUID":"\#(uid)"}"#))
+        #expect(input.uid == uid)
+        #expect(inputWrites.ids == [try #require(try AudioObjectID.deviceID(forUID: uid))])
+    }
+
+    @Test func putDefaultInputErrors() throws {
+        #expect(errorCode(try call("PUT", "/v1/default-input", body: "nope")) == "invalid_body")
+        #expect(errorCode(try call("PUT", "/v1/default-input", body: #"{"deviceUID":""}"#)) == "invalid_body")
+        let unknown = try call("PUT", "/v1/default-input", body: #"{"deviceUID":"Unplugged:1"}"#)
+        #expect(unknown.status == .badRequest)
+        #expect(errorCode(unknown) == "device_not_found")
+        if let outputOnly = model.devices.systemDevices.first(where: { $0.inputChannels == 0 }) {
+            #expect(errorCode(try call("PUT", "/v1/default-input", body: #"{"deviceUID":"\#(outputOnly.uid)"}"#))
+                    == "device_not_found")  // the speakers aren't an input
+        }
+        #expect(try call("GET", "/v1/default-input").status == .methodNotAllowed)
+        #expect(inputWrites.ids.isEmpty)
+    }
+
+    /// Goes to the input's own watcher, not the output side of the same device; setting the gain never unmutes.
+    @Test func putInputVolumeSetsThatInputsGainAndMute() throws {
+        guard let (uid, watcher) = try mic() else { return }
+        let muted = try decode(API.Device.self, try call("PUT", inputVolumePath(uid), body: #"{"muted":true}"#))
+        #expect(muted.muted == true)
+        let quieter = try decode(API.Device.self, try call("PUT", inputVolumePath(uid), body: #"{"volume":0.3}"#))
+        #expect(quieter.volume == 0.3)
+        #expect(quieter.muted == true)
+        #expect(watcher.log == ["mute", "volume 0.3"])
+        if let output = model.deviceVolumes[uid] as? FakeDeviceVolume {  // a headset's speaker side: untouched
+            #expect(output.log.isEmpty)
+        }
+    }
+
+    @Test func putInputVolumeErrors() throws {
+        let missing = try call("PUT", inputVolumePath("Unplugged:Device, Inc.:1"), body: #"{"volume":0.5}"#)
+        #expect(missing.status == .notFound)
+        #expect(errorCode(missing) == "device_not_found")
+        guard let (uid, watcher) = try mic() else { return }
+        #expect(errorCode(try call("PUT", inputVolumePath(uid), body: #"{"volume":1.5}"#)) == "invalid_volume")
+        #expect(errorCode(try call("PUT", inputVolumePath(uid), body: "nope")) == "invalid_body")
+        #expect(try call("GET", inputVolumePath(uid)).status == .methodNotAllowed)
+        watcher.current?.muted = nil  // a mic without mute
+        #expect(errorCode(try call("PUT", inputVolumePath(uid), body: #"{"muted":true}"#)) == "volume_unsupported")
+        #expect(watcher.log.isEmpty)
+    }
+
+    /// Hiding an input marks it in `inputDevices` and lists it in `hiddenInputs`, never in the outputs' lists.
+    @Test func hideAndShowAnInput() throws {
+        guard let (uid, _) = try mic() else { return }
+        let path = "/v1/hidden-inputs/" + uid.addingPercentEncoding(withAllowedCharacters: .alphanumerics)!
+        let hidden = try decode(API.HiddenDevice.self, try call("PUT", path))
+        #expect(hidden.deviceUID == uid)
+        #expect(hidden.isConnected)
+
+        let state = try decode(API.State.self, call("GET", "/v1/state"))
+        #expect(state.hiddenInputs.map(\.deviceUID) == [uid])
+        #expect(state.inputDevices.first { $0.uid == uid }?.isHidden == true)
+        #expect(state.hiddenDevices.isEmpty)
+        #expect(state.devices.allSatisfy { !$0.isHidden })
+
+        #expect(try call("DELETE", path).status == .noContent)
+        #expect(try call("DELETE", path).status == .noContent)  // not hidden: still fine
+        #expect(model.store.hiddenInputs.isEmpty)
+    }
+
+    /// An input-only device (the MacBook mic) can be renamed too; the answer is the input.
+    @Test func putDeviceNameRenamesAnInputOnlyDevice() throws {
+        guard let mic = model.devices.systemInputDevices.first(where: { $0.outputChannels == 0 }) else { return }
+        let renamed = try decode(API.Device.self, try call("PUT", deviceNamePath(mic.uid), body: #"{"name":"Desk Mic"}"#))
+        #expect(renamed.name == "Desk Mic")
+        #expect(renamed.systemName == mic.systemName)
+        #expect(model.store.deviceSettings == [DeviceSettings(deviceUID: mic.uid, deviceName: mic.systemName,
+                                                              name: "Desk Mic")])
+        let listed = try decode(API.State.self, call("GET", "/v1/state")).inputDevices.first { $0.uid == mic.uid }
+        #expect(listed?.name == "Desk Mic")
     }
 
     // MARK: Active audio device

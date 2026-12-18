@@ -1,3 +1,4 @@
+import CoreAudio
 import Foundation
 import Observation
 
@@ -33,6 +34,10 @@ final class AppModel {
     /// state event, or the device would show without its level until something else changed.
     private(set) var deviceVolumes: [String: any DeviceVolumeControl] = [:]
     @ObservationIgnored private let makeDeviceVolume: @MainActor (DeviceVolumeTarget) -> any DeviceVolumeControl
+    /// Every connected input device's own gain and mute, by UID (phase 12), like `deviceVolumes` for outputs. A device
+    /// with a mic and a speaker has one watcher in each.
+    private(set) var inputVolumes: [String: any DeviceVolumeControl] = [:]
+    @ObservationIgnored private let makeInputVolume: @MainActor (String) -> any DeviceVolumeControl
     /// Subscribers of `GET /v1/events`. Created lazily: its snapshot closure needs `self`.
     @ObservationIgnored private(set) lazy var stateEvents = StateEvents { [unowned self] in self.encodedStateForAPI() }
     /// Accessibility, which taking over the volume keys needs (phase 10).
@@ -72,19 +77,25 @@ final class AppModel {
         media: MediaSessionManager = MediaSessionManager(),
         updates: UpdateChecker = UpdateChecker(),
         deviceVolume: @escaping @MainActor (DeviceVolumeTarget) -> any DeviceVolumeControl = { CoreAudioDeviceVolume(target: $0) },
+        inputVolume: @escaping @MainActor (String) -> any DeviceVolumeControl = {
+            CoreAudioDeviceVolume(target: .device(uid: $0), scope: .input)
+        },
+        writeDefaultInput: @escaping @MainActor (AudioDeviceID) throws -> Void = DeviceMonitor.writeDefaultInputToHAL,
         socketURL: URL? = SocketServer.defaultSocketURL
     ) {
         self.hud = hud
         self.media = media
         self.updates = updates
         self.makeDeviceVolume = deviceVolume
+        self.makeInputVolume = inputVolume
         self.permission = permission
         self.accessibility = accessibility
         self.keyTap = keyTap
         self.systemVolume = systemVolume
         self.activeDeviceVolume = activeDeviceVolume
         // Devices carry the user's names. Read from the store each time, so observers of `devices` see renames too.
-        self.devices = DeviceMonitor { [store] uid in store.customName(forDeviceUID: uid) }
+        self.devices = DeviceMonitor(customName: { [store] uid in store.customName(forDeviceUID: uid) },
+                                     writeDefaultInput: writeDefaultInput)
         self.processes = ProcessMonitor()
         self.store = store
         // Learned helpers go straight into the rule. Saving changes `store.rules`, which triggers the next reconcile;
@@ -122,6 +133,7 @@ final class AppModel {
         trackActiveAudioDevice()
         trackVolumeKeys()
         trackDeviceVolumes()
+        trackInputVolumes()
         startServer()
 
         if let interval = permissionPollInterval {
@@ -148,6 +160,7 @@ final class AppModel {
         server?.stop()
         router.stopAll()
         deviceVolumes = [:]  // dropping the watchers removes their listeners
+        inputVolumes = [:]
         devices.stop()
         processes.stop()
     }
@@ -215,12 +228,34 @@ final class AppModel {
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in self?.trackDeviceVolumes() }
         }
-        var updated = deviceVolumes.filter { uids.contains($0.key) }
-        for uid in uids where updated[uid] == nil {
-            updated[uid] = makeDeviceVolume(.device(uid: uid))
+        if let updated = Self.watchers(deviceVolumes, for: uids, make: { makeDeviceVolume(.device(uid: $0)) }) {
+            deviceVolumes = updated
         }
-        // The watchers aren't Equatable; the set of devices tells whether anything changed.
-        if Set(updated.keys) != Set(deviceVolumes.keys) { deviceVolumes = updated }
+    }
+
+    /// The same for inputs: one gain-and-mute watcher per connected input device.
+    private func trackInputVolumes() {
+        guard isStarted else { return }
+        let uids = withObservationTracking {
+            devices.systemInputDevices.map(\.uid)
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in self?.trackInputVolumes() }
+        }
+        if let updated = Self.watchers(inputVolumes, for: uids, make: makeInputVolume) {
+            inputVolumes = updated
+        }
+    }
+
+    /// One watcher per UID: the ones still connected are kept (so their listeners aren't rebuilt), new devices get
+    /// one, unplugged ones are dropped. nil if the set of devices didn't change (the watchers aren't Equatable; the
+    /// set tells whether anything changed, and assigning only then saves an event).
+    private static func watchers(_ current: [String: any DeviceVolumeControl], for uids: [String],
+                                 make: (String) -> any DeviceVolumeControl) -> [String: any DeviceVolumeControl]? {
+        var updated = current.filter { uids.contains($0.key) }
+        for uid in uids where updated[uid] == nil {
+            updated[uid] = make(uid)
+        }
+        return Set(updated.keys) == Set(current.keys) ? nil : updated
     }
 
     /// A connected device's own level, live. nil while its watcher is still resolving it (it would read another
@@ -246,6 +281,51 @@ final class AppModel {
         }
         guard let muted = level.muted else { throw .unsupported("\(level.deviceName) can't mute") }
         try watcher.setMuted(!muted)
+    }
+
+    // MARK: - Inputs (phase 12)
+
+    /// A connected input's own gain and mute, live. nil while its watcher is still resolving it, or if it isn't
+    /// connected.
+    func inputLevel(uid: String) -> DeviceVolume? {
+        inputVolumes[uid]?.current.flatMap { $0.deviceUID == uid ? $0 : nil }
+    }
+
+    /// Sets an input's gain. Unlike an output's slider this never unmutes: turning a muted mic up must not start
+    /// sending your voice; unmuting is always its own, deliberate step.
+    func setInputVolume(_ volume: Double, uid: String) throws(DeviceVolumeError) {
+        guard let watcher = inputVolumes[uid], inputLevel(uid: uid) != nil else {
+            throw .noDevice("\(uid) isn't connected")
+        }
+        try watcher.setVolume(min(max(volume, 0), 1))
+    }
+
+    func setInputMuted(_ muted: Bool, uid: String) throws(DeviceVolumeError) {
+        guard let watcher = inputVolumes[uid], let level = inputLevel(uid: uid) else {
+            throw .noDevice("\(uid) isn't connected")
+        }
+        guard level.muted != nil else { throw .unsupported("\(level.deviceName) can't mute") }
+        try watcher.setMuted(muted)
+    }
+
+    func toggleInputMute(uid: String) throws(DeviceVolumeError) {
+        guard let level = inputLevel(uid: uid) else { throw .noDevice("\(uid) isn't connected") }
+        guard let muted = level.muted else { throw .unsupported("\(level.deviceName) can't mute") }
+        try setInputMuted(!muted, uid: uid)
+    }
+
+    /// Makes a connected input the default input (what most apps record from), as System Settings ▸ Sound ▸ Input.
+    func setDefaultInput(uid: String) throws(DefaultInputError) {
+        try devices.setDefaultInput(uid: uid)
+    }
+
+    /// Hides an input from the input lists, or shows it again. Saved. Separate from hiding its output side.
+    func setInputHidden(_ hidden: Bool, uid: String) throws {
+        if hidden {
+            try store.hideInput(HiddenDevice(deviceUID: uid, deviceName: devices.inputDevice(withUID: uid)?.systemName))
+        } else {
+            try store.unhideInput(deviceUID: uid)
+        }
     }
 
     // MARK: Volume keys (phase 10)
@@ -307,19 +387,19 @@ final class AppModel {
     /// Picks the icon the panel shows for a device, or nil for its automatic one (from its transport). Saved in
     /// settings.json with the device's name, when it's connected, so the file says which device it is.
     func setDeviceIcon(_ icon: DeviceIcon?, uid: String) throws {
-        try store.setIcon(icon, deviceUID: uid, deviceName: devices.device(withUID: uid)?.systemName)
+        try store.setIcon(icon, deviceUID: uid, deviceName: devices.anyDevice(withUID: uid)?.systemName)
     }
 
     /// Gives a device AudioRouter's own name, or nil (or blank) for macOS's name again. Saved in settings.json next
     /// to its icon, with macOS's name when it's connected.
     func setDeviceName(_ name: String?, uid: String) throws {
-        try store.setName(name, deviceUID: uid, deviceName: devices.device(withUID: uid)?.systemName)
+        try store.setName(name, deviceUID: uid, deviceName: devices.anyDevice(withUID: uid)?.systemName)
     }
 
     /// The name AudioRouter shows for a device, connected or not: the user's, else macOS's (connected), else
     /// `remembered` (what settings.json or a volume reading knows). nil if none is known: callers fall back to the UID.
     func deviceName(uid: String, remembered: String? = nil) -> String? {
-        store.customName(forDeviceUID: uid) ?? devices.device(withUID: uid)?.name ?? remembered
+        store.customName(forDeviceUID: uid) ?? devices.anyDevice(withUID: uid)?.name ?? remembered
     }
 
     /// A volume reading under the name AudioRouter shows (it comes from CoreAudio with macOS's): for the volume

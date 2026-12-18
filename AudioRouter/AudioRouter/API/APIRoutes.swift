@@ -50,6 +50,25 @@ extension AppModel {
             default: return .methodNotAllowed(allow: ["PUT", "DELETE"])
             }
 
+        case ["v1", "default-input"]:
+            guard request.method == "PUT" else { return .methodNotAllowed(allow: ["PUT"]) }
+            return putDefaultInput(body: request.body)
+
+        case _ where segments.count == 4 && segments[0] == "v1" && segments[1] == "input-devices" && segments[3] == "volume":
+            guard request.method == "PUT" else { return .methodNotAllowed(allow: ["PUT"]) }
+            return putInputVolume(uid: segments[2], body: request.body)  // the UID percent-decoded, as for outputs
+
+        case _ where segments.count == 3 && segments[0] == "v1" && segments[1] == "hidden-inputs":
+            let uid = segments[2]
+            guard !uid.isEmpty else {
+                return .error(.badRequest, code: "invalid_device", message: "Give a device UID")
+            }
+            switch request.method {
+            case "PUT": return hideInput(uid: uid)
+            case "DELETE": return showInput(uid: uid)
+            default: return .methodNotAllowed(allow: ["PUT", "DELETE"])
+            }
+
         case ["v1", "settings"]:
             guard request.method == "PUT" else { return .methodNotAllowed(allow: ["PUT"]) }
             return putSettings(body: request.body)
@@ -128,7 +147,9 @@ extension AppModel {
             systemVolume: systemVolumeForAPI(),
             activeAudioDevice: activeAudioDeviceForAPI(),
             hiddenDevices: store.hiddenDevices.map(hiddenDeviceForAPI),
-            settings: settingsForAPI()
+            settings: settingsForAPI(),
+            inputDevices: devices.inputDevices.map(inputDeviceForAPI),
+            hiddenInputs: store.hiddenInputs.map(hiddenInputForAPI)
         )
     }
 
@@ -139,6 +160,22 @@ extension AppModel {
                           isDefault: device.uid == devices.defaultOutputUID,
                           volume: level?.volume, muted: level?.muted,
                           isHidden: store.isHidden(deviceUID: device.uid))
+    }
+
+    /// An input, the input side of a device: its gain and mute, whether it's the default input, hidden as an input.
+    private func inputDeviceForAPI(_ device: AudioDevice) -> API.Device {
+        let level = inputLevel(uid: device.uid)
+        return API.Device(uid: device.uid, name: device.name, systemName: device.systemName,
+                          transport: device.transport.apiCode,
+                          isDefault: device.uid == devices.defaultInputUID,
+                          volume: level?.volume, muted: level?.muted,
+                          isHidden: store.isInputHidden(deviceUID: device.uid))
+    }
+
+    private func hiddenInputForAPI(_ hidden: HiddenDevice) -> API.HiddenDevice {
+        API.HiddenDevice(deviceUID: hidden.deviceUID,
+                         deviceName: deviceName(uid: hidden.deviceUID, remembered: hidden.deviceName),
+                         isConnected: devices.inputDevice(withUID: hidden.deviceUID) != nil)
     }
 
     private func hiddenDeviceForAPI(_ hidden: HiddenDevice) -> API.HiddenDevice {
@@ -318,24 +355,87 @@ extension AppModel {
             return .error(.badRequest, code: "invalid_name",
                           message: "A device name can be at most \(Self.maxDeviceNameLength) characters")
         }
-        guard devices.device(withUID: uid) != nil else {
-            return .error(.notFound, code: "device_not_found", message: "No connected output device with UID \(uid)")
+        guard devices.anyDevice(withUID: uid) != nil else {
+            return .error(.notFound, code: "device_not_found", message: "No connected audio device with UID \(uid)")
         }
         do {
             try setDeviceName(put.name, uid: uid)
         } catch {
             return .error(.internalServerError, code: "save_failed", message: "Couldn't save settings.json: \(error.localizedDescription)")
         }
-        guard let renamed = devices.device(withUID: uid) else {
-            return .error(.notFound, code: "device_not_found", message: "No connected output device with UID \(uid)")
+        // Answered as an output if it is one (as before inputs), else as the input it is.
+        if let output = devices.device(withUID: uid) { return Self.respond(json: deviceForAPI(output)) }
+        guard let input = devices.inputDevice(withUID: uid) else {
+            return .error(.notFound, code: "device_not_found", message: "No connected audio device with UID \(uid)")
         }
-        return Self.respond(json: deviceForAPI(renamed))
+        return Self.respond(json: inputDeviceForAPI(input))
     }
 
     /// Back to macOS's name. Any UID, connected or not; 204 whether or not it was renamed, like the other DELETEs.
     private func deleteDeviceName(uid: String) -> HTTPResponse {
         do {
             try setDeviceName(nil, uid: uid)
+        } catch {
+            return .error(.internalServerError, code: "save_failed", message: "Couldn't save settings.json: \(error.localizedDescription)")
+        }
+        return HTTPResponse(status: .noContent)
+    }
+
+    // MARK: - Inputs (phase 12)
+
+    /// Makes a connected input the default input. 400 `device_not_found` for anything else, like the active device:
+    /// the UID is in the body. Answers with the input as `inputDevices[]` lists it.
+    private func putDefaultInput(body: Data) -> HTTPResponse {
+        guard let put = try? JSONDecoder().decode(API.PutDefaultInput.self, from: body), !put.deviceUID.isEmpty else {
+            return .error(.badRequest, code: "invalid_body", message: #"Expected a JSON body like {"deviceUID": "…"}"#)
+        }
+        do {
+            try setDefaultInput(uid: put.deviceUID)
+        } catch {
+            switch error {
+            case .notConnected: return .error(.badRequest, code: "device_not_found", message: error.description)
+            case .failed: return .error(.internalServerError, code: "coreaudio_error", message: error.description)
+            }
+        }
+        guard let input = devices.inputDevice(withUID: put.deviceUID) else {
+            return .error(.badRequest, code: "device_not_found", message: "No connected input device with UID \(put.deviceUID)")
+        }
+        return Self.respond(json: inputDeviceForAPI(input))
+    }
+
+    /// An input's own gain and/or mute, as `PUT /v1/devices/{uid}/volume` for outputs. Setting the gain never unmutes.
+    private func putInputVolume(uid: String, body: Data) -> HTTPResponse {
+        let put: API.PutVolume
+        switch Self.decodeVolume(body) {
+        case .success(let decoded): put = decoded
+        case .failure(let refusal): return refusal.response
+        }
+        guard let device = devices.inputDevice(withUID: uid), let watcher = inputVolumes[uid] else {
+            return .error(.notFound, code: "device_not_found", message: "No connected input device with UID \(uid)")
+        }
+        if let error = Self.apply(put, to: watcher) {
+            return Self.volumeError(error, noDevice: (.notFound, "device_not_found"))
+        }
+        return Self.respond(json: inputDeviceForAPI(device))
+    }
+
+    /// Any UID, connected or not, like hiding an output.
+    private func hideInput(uid: String) -> HTTPResponse {
+        do {
+            try setInputHidden(true, uid: uid)
+        } catch {
+            return .error(.internalServerError, code: "save_failed", message: "Couldn't save settings.json: \(error.localizedDescription)")
+        }
+        guard let hidden = store.hiddenInputs.first(where: { $0.deviceUID == uid }) else {
+            return .error(.internalServerError, code: "save_failed", message: "The hidden input didn't stick")
+        }
+        return Self.respond(json: hiddenInputForAPI(hidden))
+    }
+
+    /// 204 whether or not it was hidden.
+    private func showInput(uid: String) -> HTTPResponse {
+        do {
+            try setInputHidden(false, uid: uid)
         } catch {
             return .error(.internalServerError, code: "save_failed", message: "Couldn't save settings.json: \(error.localizedDescription)")
         }

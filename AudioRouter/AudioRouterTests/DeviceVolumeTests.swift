@@ -15,6 +15,16 @@ struct DeviceVolumeTests {
         }
     }
 
+    /// Input scope: `.systemDefault` is the default *input*, read the same way (gain and mute of the mic side).
+    @Test func readsTheDefaultInputInInputScope() throws {
+        guard let id = try? AudioObjectID.readDefaultInputDevice(), id.isValid else { return }  // no input at all
+        let current = try #require(CoreAudioDeviceVolume(target: .systemDefault, scope: .input).current)
+        #expect(current.deviceUID == (try id.readDeviceUID()))
+        if let volume = current.volume {
+            #expect((0...1).contains(volume))
+        }
+    }
+
     /// A `.device` target reads that device by UID: here the default output again, named by its UID.
     @Test func readsADeviceByUIDAndFollowsTargetChanges() throws {
         let uid = try AudioObjectID.readDefaultOutputDevice().readDeviceUID()

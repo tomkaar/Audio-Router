@@ -40,13 +40,11 @@ struct StatusDetailsMenu: View {
                     Menu(title(for: device)) {
                         Text(verbatim: "UID: \(device.uid)")
                         Text(verbatim: "\(device.transport) · \(device.outputChannels) ch · ID \(device.objectID)")
-                        Button("Copy UID") {
-                            NSPasteboard.general.clearContents()
-                            NSPasteboard.general.setString(device.uid, forType: .string)
-                        }
+                        copyUIDButton(device)
                     }
                 }
             }
+            inputDevicesMenu
             playingMenu
         } label: {
             Image(systemName: "ellipsis.circle")
@@ -139,6 +137,41 @@ struct StatusDetailsMenu: View {
         case nil: "…"
         }
         return "\(app) → \(model.displayName(of: rule.output))\(more)  ·  \(status)\(rule.muted ? "  ·  muted" : "")"
+    }
+
+    /// Every input device, the default marked; Use as Input for checking 12.2 by hand (the panel gets its own way
+    /// to pick the input in 12.5).
+    private var inputDevicesMenu: some View {
+        Menu("Input Devices") {
+            if deviceMonitor.inputDevices.isEmpty {
+                Text("No input devices")
+            }
+            ForEach(deviceMonitor.inputDevices) { device in
+                let isDefault = device.uid == deviceMonitor.defaultInputUID
+                Menu(device.name + (isDefault ? "  (default)" : "")) {
+                    Text(verbatim: "UID: \(device.uid)")
+                    Text(verbatim: "\(device.transport) · \(device.inputChannels) ch in · ID \(device.objectID)")
+                    copyUIDButton(device)
+                    Button("Use as Input") { useAsInput(device.uid) }
+                        .disabled(isDefault)
+                }
+            }
+        }
+    }
+
+    private func useAsInput(_ uid: String) {
+        do {
+            try deviceMonitor.setDefaultInput(uid: uid)
+        } catch {
+            Log.devices.error("Use as Input failed: \(error.description, privacy: .public)")
+        }
+    }
+
+    private func copyUIDButton(_ device: AudioDevice) -> some View {
+        Button("Copy UID") {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(device.uid, forType: .string)
+        }
     }
 
     private func title(for device: AudioDevice) -> String {

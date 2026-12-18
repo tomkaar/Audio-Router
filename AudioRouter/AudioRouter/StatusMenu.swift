@@ -27,6 +27,7 @@ struct StatusMenu: View {
             NowPlayingSection(media: model.media)
             notices
             devicesSection
+            InputDevicesSection(model: model)
             rulesSection
             Divider()
             footer
@@ -166,7 +167,7 @@ struct StatusMenu: View {
                     get: { renamingUID == device.uid },
                     set: { if !$0 { renamingUID = nil } }
                 )) { name in
-                    perform { try model.setDeviceName(name, uid: device.uid) }
+                    Self.perform { try model.setDeviceName(name, uid: device.uid) }
                 }
                 if isDefault { Badge("Default") }
                 if isActive { Badge("Volume Keys", tint: .green) }
@@ -175,9 +176,9 @@ struct StatusMenu: View {
             }
             if let level = model.deviceLevel(uid: device.uid) {
                 LevelControls(volume: level.volume, muted: level.muted) {
-                    perform { try model.toggleDeviceMute(uid: level.deviceUID) }
+                    Self.perform { try model.toggleDeviceMute(uid: level.deviceUID) }
                 } onChange: { volume in
-                    perform { try model.setDeviceVolume(volume, uid: level.deviceUID) }
+                    Self.perform { try model.setDeviceVolume(volume, uid: level.deviceUID) }
                 }
             }
         }
@@ -186,50 +187,20 @@ struct StatusMenu: View {
             Button("Rename…") { renamingUID = device.uid }
             if model.store.customName(forDeviceUID: device.uid) != nil {
                 Button("Reset to macOS Name (\(device.systemName))") {
-                    perform { try model.setDeviceName(nil, uid: device.uid) }
+                    Self.perform { try model.setDeviceName(nil, uid: device.uid) }
                 }
             }
             Divider()
             let hidden = model.store.isHidden(deviceUID: device.uid)
             Button(hidden ? "Show Device" : "Hide Device") {
-                perform { try model.setDeviceHidden(!hidden, uid: device.uid) }
+                Self.perform { try model.setDeviceHidden(!hidden, uid: device.uid) }
             }
         }
     }
 
-    /// The device's icon, which is also a menu: click it to pick another one (saved in settings.json), or Automatic for
-    /// the one its transport gives it. A checklist, like the other menus: the current icon is checked.
+    /// The device's icon, which is also a menu (see `DeviceIconMenu`).
     private func iconMenu(_ device: AudioDevice) -> some View {
-        let uid = device.uid
-        let picked = model.store.icon(forDeviceUID: uid)
-        let automatic = Self.symbol(for: device.transport)
-        return Menu {
-            Section("Icon") {
-                Toggle(isOn: Binding(
-                    get: { picked == nil },
-                    set: { _ in perform { try model.setDeviceIcon(nil, uid: uid) } }
-                )) {
-                    Label("Automatic", systemImage: automatic)
-                }
-                Divider()
-                ForEach(DeviceIcon.allCases, id: \.self) { icon in
-                    Toggle(isOn: Binding(
-                        get: { picked == icon },
-                        set: { _ in perform { try model.setDeviceIcon(icon, uid: uid) } }
-                    )) {
-                        Label(icon.title, systemImage: icon.symbol)
-                    }
-                }
-            }
-        } label: {
-            Image(systemName: picked?.symbol ?? automatic)
-                .foregroundStyle(.secondary)
-        }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .frame(width: 20)
-        .help("Change the icon of \(device.name)")
+        DeviceIconMenu(model: model, device: device, automaticSymbol: Self.symbol(for: device.transport))
     }
 
     /// Which devices the panel (and Raycast, and the widgets) list: a checklist, checked = shown. Unchecking hides
@@ -244,7 +215,7 @@ struct StatusMenu: View {
                 ForEach(choices, id: \.deviceUID) { choice in
                     Toggle(choice.title, isOn: Binding(
                         get: { choice.isShown },
-                        set: { shown in perform { try model.setDeviceHidden(!shown, uid: choice.deviceUID) } }
+                        set: { shown in Self.perform { try model.setDeviceHidden(!shown, uid: choice.deviceUID) } }
                     ))
                 }
             }
@@ -295,7 +266,7 @@ struct StatusMenu: View {
                     Toggle(choice.title, isOn: Binding(
                         get: { choice.isChecked },
                         set: { _ in
-                            perform {
+                            Self.perform {
                                 if let uid = choice.deviceUID {
                                     try model.setActiveAudioDevice(uid: uid)
                                 } else {
@@ -350,7 +321,8 @@ struct StatusMenu: View {
 
     /// Runs a change from the panel. A failure (the device was just unplugged, the rule removed from Raycast) is
     /// logged; the panel shows the real state anyway, so a slider springs back and a checkmark stays as it was.
-    private func perform(_ change: () throws -> Void) {
+    /// Static so the panel's other sections (Input Devices) share it.
+    static func perform(_ change: () throws -> Void) {
         do {
             try change()
         } catch {
@@ -432,11 +404,11 @@ struct StatusMenu: View {
                 Spacer(minLength: 0)
             }
             LevelControls(volume: destination.volume, muted: destination.muted) {
-                perform { try model.toggleDestinationMute(bundleID: bundleID, output: output) }
+                Self.perform { try model.toggleDestinationMute(bundleID: bundleID, output: output) }
             } onChange: { volume in
-                perform { try model.setDestinationVolume(volume, bundleID: bundleID, output: output) }
+                Self.perform { try model.setDestinationVolume(volume, bundleID: bundleID, output: output) }
             } onEnd: {
-                perform { try model.store.save() }
+                Self.perform { try model.store.save() }
             }
         }
         .font(.callout)
@@ -456,13 +428,13 @@ struct StatusMenu: View {
                 ForEach(choices, id: \.output) { choice in
                     Toggle(choice.title, isOn: Binding(
                         get: { choice.isChecked },
-                        set: { _ in perform { try model.toggleDestination(bundleID: bundleID, output: choice.output) } }
+                        set: { _ in Self.perform { try model.toggleDestination(bundleID: bundleID, output: choice.output) } }
                     ))
                 }
             }
             Divider()
             Button("Stop Routing \(rule.appName ?? bundleID)", role: .destructive) {
-                perform { try model.removeRule(bundleID: bundleID) }
+                Self.perform { try model.removeRule(bundleID: bundleID) }
             }
         } label: {
             Image(systemName: "hifispeaker.2")
@@ -546,7 +518,7 @@ struct StatusMenu: View {
             Section("Play On") {
                 ForEach(choices, id: \.output) { choice in
                     Button(choice.title) {
-                        perform { try model.routeApp(bundleID: app.bundleID, output: choice.output) }
+                        Self.perform { try model.routeApp(bundleID: app.bundleID, output: choice.output) }
                     }
                 }
             }
@@ -668,6 +640,48 @@ struct Badge: View {
     }
 }
 
+/// A device's icon, which is also a menu: click it to pick another one (saved in settings.json), or Automatic for the
+/// one its transport gives it. A checklist, like the other menus: the current icon is checked. One icon per device:
+/// a headset's output and input rows show the same one.
+struct DeviceIconMenu: View {
+    let model: AppModel
+    let device: AudioDevice
+    /// The icon when none is picked (from the transport; inputs and outputs have their own sets).
+    let automaticSymbol: String
+
+    var body: some View {
+        let uid = device.uid
+        let picked = model.store.icon(forDeviceUID: uid)
+        Menu {
+            Section("Icon") {
+                Toggle(isOn: Binding(
+                    get: { picked == nil },
+                    set: { _ in StatusMenu.perform { try model.setDeviceIcon(nil, uid: uid) } }
+                )) {
+                    Label("Automatic", systemImage: automaticSymbol)
+                }
+                Divider()
+                ForEach(DeviceIcon.allCases, id: \.self) { icon in
+                    Toggle(isOn: Binding(
+                        get: { picked == icon },
+                        set: { _ in StatusMenu.perform { try model.setDeviceIcon(icon, uid: uid) } }
+                    )) {
+                        Label(icon.title, systemImage: icon.symbol)
+                    }
+                }
+            }
+        } label: {
+            Image(systemName: picked?.symbol ?? automaticSymbol)
+                .foregroundStyle(.secondary)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .frame(width: 20)
+        .help("Change the icon of \(device.name)")
+    }
+}
+
 /// A 0…1 slider for a live level. While dragging it shows where the thumb is, not the device's read-back: hardware
 /// that rounds to its own steps would otherwise make the thumb jitter under the mouse. Every move is sent, so you hear
 /// the change as you drag.
@@ -696,24 +710,31 @@ private struct LevelSlider: View {
 
 /// A level's controls: mute button (the speaker shows the level, slashed when muted), slider, percentage. A level
 /// without a volume control (a device the screen sets) gets "No volume control" instead of a slider; one that can't
-/// mute (`muted` nil) gets a disabled button.
-private struct LevelControls: View {
+/// mute (`muted` nil) gets a disabled button. For an input (`isInput`) the button is a microphone, slashed when
+/// muted, and the level is its gain.
+struct LevelControls: View {
     let volume: Double?
     let muted: Bool?
+    var isInput = false
     let onToggleMute: () -> Void
     let onChange: (Double) -> Void
     var onEnd: () -> Void = {}
 
+    private var symbol: String {
+        guard isInput else { return VolumeHUDView.symbol(volume: volume, muted: muted) }
+        return muted == true ? "mic.slash" : "mic"
+    }
+
     var body: some View {
         HStack(spacing: 8) {
             Button(action: onToggleMute) {
-                Image(systemName: VolumeHUDView.symbol(volume: volume, muted: muted))
+                Image(systemName: symbol)
                     .frame(width: 20)
                     .contentTransition(.symbolEffect(.replace))
             }
             .buttonStyle(.borderless)
             .disabled(muted == nil)
-            .help(muted == true ? "Unmute" : "Mute")
+            .help(muted == true ? (isInput ? "Unmute Microphone" : "Unmute") : (isInput ? "Mute Microphone" : "Mute"))
 
             if let volume {
                 LevelSlider(level: volume, dimmed: muted == true, onChange: onChange, onEnd: onEnd)
@@ -722,7 +743,7 @@ private struct LevelControls: View {
                     .foregroundStyle(.secondary)
                     .frame(width: 38, alignment: .trailing)
             } else {
-                Text("No volume control").font(.caption).foregroundStyle(.secondary)
+                Text(isInput ? "No input volume control" : "No volume control").font(.caption).foregroundStyle(.secondary)
                 Spacer(minLength: 0)
             }
         }

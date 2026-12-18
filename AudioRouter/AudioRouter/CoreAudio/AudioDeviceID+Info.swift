@@ -17,6 +17,11 @@ extension AudioObjectID {
         try AudioObjectID.system.read(kAudioHardwarePropertyDefaultOutputDevice)
     }
 
+    /// The input selected in System Settings ▸ Sound ▸ Input: the microphone most apps record from.
+    static func readDefaultInputDevice() throws -> AudioDeviceID {
+        try AudioObjectID.system.read(kAudioHardwarePropertyDefaultInputDevice)
+    }
+
     /// The device's *current* runtime ID for a UID, or nil if no such device is connected.
     /// The UID is the stable identity; the ID can change when a device reconnects, so always resolve again right
     /// before using it.
@@ -88,10 +93,11 @@ extension AudioObjectID {
         return (Int(channels[0]) - 1, Int(channels[1]) - 1)
     }
 
-    /// Total channels across the device's output streams (2 for the speakers and the EarPods).
+    /// Total channels across the device's streams in one direction (output: 2 for the speakers and the EarPods;
+    /// input: 1 for the EarPods' mic, often 3 for the MacBook's microphone array).
     /// Each stream reports its format as an `AudioStreamBasicDescription`; we sum `mChannelsPerFrame`.
-    func readOutputChannelCount() throws -> Int {
-        try readStreams(scope: .output).reduce(0) { total, stream in
+    func readChannelCount(scope: AudioScope) throws -> Int {
+        try readStreams(scope: scope).reduce(0) { total, stream in
             let format: AudioStreamBasicDescription = try stream.read(kAudioStreamPropertyVirtualFormat)
             return total + Int(format.mChannelsPerFrame)
         }

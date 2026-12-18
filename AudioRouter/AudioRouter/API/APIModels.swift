@@ -27,6 +27,13 @@ enum API {
         let hiddenDevices: [HiddenDevice]
         /// The user's preferences for the helper, saved in settings.json.
         let settings: Settings
+        /// Connected input devices (microphones), sorted by `name` (phase 12). The same shape as `devices`, for the
+        /// input side: `isDefault` is the default input, `volume`/`muted` its gain and mute, `isHidden` hidden as an
+        /// input. A device with a mic and a speaker (EarPods) is in both lists, under one UID and one name.
+        let inputDevices: [Device]
+        /// Inputs left out of the input lists, connected or not, in the order they were hidden. Separate from
+        /// `hiddenDevices`. Always present (empty when none is).
+        let hiddenInputs: [HiddenDevice]
     }
 
     /// Also the body of `PUT /v1/settings`, where every field is optional (what's left out keeps its value).
@@ -77,6 +84,11 @@ enum API {
 
     /// Body of `PUT /v1/active-device`.
     struct PutActiveAudioDevice: Codable, Equatable, Sendable {
+        let deviceUID: String
+    }
+
+    /// Body of `PUT /v1/default-input`.
+    struct PutDefaultInput: Codable, Equatable, Sendable {
         let deviceUID: String
     }
 

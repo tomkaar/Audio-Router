@@ -332,6 +332,40 @@ struct RulesStoreTests {
         #expect(reloaded.activeAudioDevice == ActiveAudioDevice(deviceUID: "earpods"))
     }
 
+    /// Hidden inputs are their own list: hiding one side of a device leaves the other alone, both load back, and each
+    /// survives changes to the other (and to everything else).
+    @Test func hiddenInputsAreSeparateFromHiddenOutputs() throws {
+        let store = RulesStore(fileURL: fileURL)
+        #expect(store.hiddenInputs.isEmpty)
+        try store.hideInput(HiddenDevice(deviceUID: "earpods", deviceName: "EarPods"))
+        #expect(store.isInputHidden(deviceUID: "earpods"))
+        #expect(!store.isHidden(deviceUID: "earpods"))
+
+        try store.hide(HiddenDevice(deviceUID: "lg", deviceName: "LG"))
+        try store.hideInput(HiddenDevice(deviceUID: "zoom", deviceName: nil))
+        try store.hideInput(HiddenDevice(deviceUID: "earpods", deviceName: nil))  // again, unplugged: name kept
+        try store.upsert(Rule(bundleID: "com.apple.Music", deviceUID: "speakers"))
+
+        let reloaded = RulesStore(fileURL: fileURL)
+        #expect(reloaded.hiddenInputs == [HiddenDevice(deviceUID: "earpods", deviceName: "EarPods"),
+                                          HiddenDevice(deviceUID: "zoom")])
+        #expect(reloaded.hiddenDevices == [HiddenDevice(deviceUID: "lg", deviceName: "LG")])
+
+        try reloaded.unhideInput(deviceUID: "earpods")
+        try reloaded.unhideInput(deviceUID: "never-hidden")  // not an error
+        try reloaded.unhideInput(deviceUID: "zoom")
+        #expect(reloaded.hiddenInputs.isEmpty)
+        #expect(reloaded.isHidden(deviceUID: "lg"))
+        #expect(try !String(contentsOf: fileURL, encoding: .utf8).contains("hiddenInputs"))
+    }
+
+    @Test func handWrittenHiddenInputsLoadWithoutDuplicates() throws {
+        try write(#"{ "version": 1, "rules": [], "hiddenInputs": [ { "deviceUID": "zoom" }, { "deviceUID": "zoom", "deviceName": "Again" } ] }"#)
+        let store = RulesStore(fileURL: fileURL)
+        #expect(store.loadError == nil)
+        #expect(store.hiddenInputs == [HiddenDevice(deviceUID: "zoom")])
+    }
+
     @Test func handWrittenHiddenDevicesLoadWithoutNamesAndWithoutDuplicates() throws {
         try write(#"{ "version": 1, "rules": [], "hiddenDevices": [ { "deviceUID": "lg" }, { "deviceUID": "tv" }, { "deviceUID": "lg", "deviceName": "Again" } ] }"#)
         let store = RulesStore(fileURL: fileURL)

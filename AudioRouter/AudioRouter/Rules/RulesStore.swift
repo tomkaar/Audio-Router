@@ -12,13 +12,14 @@ import Observation
 ///   ],
 ///   "activeAudioDevice" : { "deviceName" : "EarPods", "deviceUID" : "AppleUSBAudioEngine:…" },
 ///   "hiddenDevices" : [ { "deviceName" : "LG ULTRAGEAR", "deviceUID" : "1E6DD35B-…_0C80D020" } ],
+///   "hiddenInputs" : [ { "deviceName" : "ZoomAudioDevice", "deviceUID" : "zoom.us.zoomaudiodevice.001" } ],
 ///   "deviceSettings" : [ { "deviceName" : "EarPods", "deviceUID" : "AppleUSBAudioEngine:…", "icon" : "earbuds", "name" : "Desk" } ],
 ///   "settings" : { "showVolumeHUD" : true, "volumeHUDPosition" : "topRight" },
 ///   "version" : 1
 /// }
 /// ```
 ///
-/// `activeAudioDevice` (phase 10), `hiddenDevices` and `deviceSettings` are optional and left out when not set (or empty), so files from
+/// `activeAudioDevice` (phase 10), `hiddenDevices`, `hiddenInputs` and `deviceSettings` are optional and left out when not set (or empty), so files from
 /// before them load unchanged and the version stays 1. `settings` is always written (so it can be found and edited by
 /// hand), and a missing one loads as the defaults.
 ///
@@ -35,8 +36,10 @@ final class RulesStore {
     private(set) var rules: [String: Rule] = [:]
     /// The device the volume keys control instead of the default output; nil = the keys do what macOS does.
     private(set) var activeAudioDevice: ActiveAudioDevice?
-    /// Devices left out of the device pickers, in the order they were hidden.
+    /// Output devices left out of the device pickers, in the order they were hidden.
     private(set) var hiddenDevices: [HiddenDevice] = []
+    /// Input devices left out of the input lists, in the order they were hidden. Separate from `hiddenDevices`.
+    private(set) var hiddenInputs: [HiddenDevice] = []
     /// Icons and names the user picked for devices, in the order the devices were first changed.
     private(set) var deviceSettings: [DeviceSettings] = []
     /// The user's preferences for the helper (see `Settings`).
@@ -123,15 +126,7 @@ final class RulesStore {
 
     /// Hides a device, or updates the name it's remembered by. Hiding it again under the same name doesn't write.
     func hide(_ device: HiddenDevice) throws {
-        var updated = hiddenDevices
-        if let index = updated.firstIndex(where: { $0.deviceUID == device.deviceUID }) {
-            // Keep a known name if this call has none (e.g. hidden again while unplugged).
-            let named = HiddenDevice(deviceUID: device.deviceUID, deviceName: device.deviceName ?? updated[index].deviceName)
-            guard named != updated[index] else { return }
-            updated[index] = named
-        } else {
-            updated.append(device)
-        }
+        guard let updated = Self.hiding(device, in: hiddenDevices) else { return }
         try commit(hiddenDevices: updated)
         Log.rules.info("Device hidden: \(device.deviceUID, privacy: .public)")
     }
@@ -141,6 +136,38 @@ final class RulesStore {
         guard isHidden(deviceUID: deviceUID) else { return }
         try commit(hiddenDevices: hiddenDevices.filter { $0.deviceUID != deviceUID })
         Log.rules.info("Device shown again: \(deviceUID, privacy: .public)")
+    }
+
+    func isInputHidden(deviceUID: String) -> Bool {
+        hiddenInputs.contains { $0.deviceUID == deviceUID }
+    }
+
+    /// Hides an input (its output side, if it has one, stays as it is). As `hide`.
+    func hideInput(_ device: HiddenDevice) throws {
+        guard let updated = Self.hiding(device, in: hiddenInputs) else { return }
+        try commit(hiddenInputs: updated)
+        Log.rules.info("Input hidden: \(device.deviceUID, privacy: .public)")
+    }
+
+    /// Shows an input again. As `unhide`.
+    func unhideInput(deviceUID: String) throws {
+        guard isInputHidden(deviceUID: deviceUID) else { return }
+        try commit(hiddenInputs: hiddenInputs.filter { $0.deviceUID != deviceUID })
+        Log.rules.info("Input shown again: \(deviceUID, privacy: .public)")
+    }
+
+    /// `list` with the device hidden: added at the end, or its remembered name updated in place (a nil name keeps the
+    /// known one, e.g. hidden again while unplugged). nil if nothing changes.
+    private static func hiding(_ device: HiddenDevice, in list: [HiddenDevice]) -> [HiddenDevice]? {
+        var updated = list
+        if let index = updated.firstIndex(where: { $0.deviceUID == device.deviceUID }) {
+            let named = HiddenDevice(deviceUID: device.deviceUID, deviceName: device.deviceName ?? updated[index].deviceName)
+            guard named != updated[index] else { return nil }
+            updated[index] = named
+        } else {
+            updated.append(device)
+        }
+        return updated
     }
 
     /// The icon picked for a device; nil = its automatic one (none picked, or one this version doesn't know).
@@ -211,6 +238,8 @@ final class RulesStore {
         var activeAudioDevice: ActiveAudioDevice?
         /// nil when nothing is hidden, so the key is left out of the file.
         var hiddenDevices: [HiddenDevice]?
+        /// nil when no input is hidden, so the key is left out of the file.
+        var hiddenInputs: [HiddenDevice]?
         /// nil when no device has an icon or a name, so the key is left out of the file.
         var deviceSettings: [DeviceSettings]?
         /// Always written; nil only when loading a file from before settings existed.
@@ -226,11 +255,13 @@ final class RulesStore {
     private func commit(rules updatedRules: [String: Rule]? = nil,
                         activeAudioDevice updatedDevice: ActiveAudioDevice?? = nil,
                         hiddenDevices updatedHidden: [HiddenDevice]? = nil,
+                        hiddenInputs updatedHiddenInputs: [HiddenDevice]? = nil,
                         deviceSettings updatedDeviceSettings: [DeviceSettings]? = nil,
                         settings updatedSettings: Settings? = nil) throws {
         let newRules = updatedRules ?? rules
         let newDevice = updatedDevice ?? activeAudioDevice
         let newHidden = updatedHidden ?? hiddenDevices
+        let newHiddenInputs = updatedHiddenInputs ?? hiddenInputs
         let newDeviceSettings = updatedDeviceSettings ?? deviceSettings
         let newSettings = updatedSettings ?? settings
         let contents = FileContents(
@@ -238,6 +269,7 @@ final class RulesStore {
             rules: newRules.values.sorted { $0.bundleID < $1.bundleID },
             activeAudioDevice: newDevice,
             hiddenDevices: newHidden.isEmpty ? nil : newHidden,
+            hiddenInputs: newHiddenInputs.isEmpty ? nil : newHiddenInputs,
             deviceSettings: newDeviceSettings.isEmpty ? nil : newDeviceSettings,
             settings: newSettings
         )
@@ -253,6 +285,7 @@ final class RulesStore {
         if updatedRules != nil { rules = newRules }
         if updatedDevice != nil { activeAudioDevice = newDevice }
         if updatedHidden != nil { hiddenDevices = newHidden }
+        if updatedHiddenInputs != nil { hiddenInputs = newHiddenInputs }
         if updatedDeviceSettings != nil { deviceSettings = newDeviceSettings }
         if updatedSettings != nil { settings = newSettings }
     }
@@ -281,6 +314,8 @@ final class RulesStore {
             var seen = Set<String>()
             hiddenDevices = (contents.hiddenDevices ?? []).filter { seen.insert($0.deviceUID).inserted }
             seen = []
+            hiddenInputs = (contents.hiddenInputs ?? []).filter { seen.insert($0.deviceUID).inserted }
+            seen = []
             deviceSettings = (contents.deviceSettings ?? []).filter { seen.insert($0.deviceUID).inserted }
             settings = contents.settings ?? Settings()
             loadError = nil
@@ -297,6 +332,7 @@ final class RulesStore {
         rules = [:]
         activeAudioDevice = nil
         hiddenDevices = []
+        hiddenInputs = []
         deviceSettings = []
         settings = Settings()
         loadError = message

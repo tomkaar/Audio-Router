@@ -73,6 +73,51 @@ struct DeviceMonitorTests {
         #expect(monitor.lastError == nil)
     }
 
+    /// Inputs come from the same scan: the default input is listed, and each input is found by its UID.
+    @Test func startReadsInputsAndTheDefaultInput() throws {
+        let monitor = DeviceMonitor()
+        monitor.start()
+        defer { monitor.stop() }
+        guard let defaultUID = monitor.defaultInputUID else { return }  // a Mac without any input (a Mac mini)
+        let input = try #require(monitor.inputDevice(withUID: defaultUID))
+        #expect(input.inputChannels > 0)
+        #expect(monitor.anyDevice(withUID: defaultUID)?.uid == defaultUID)
+    }
+
+    /// Setting the default input resolves the UID to the device's current ID and hands it to the writer (a recorder
+    /// here: a test must never change the real input). A UID that isn't a connected input writes nothing.
+    @Test func setDefaultInputWritesTheResolvedDevice() throws {
+        var written: [AudioDeviceID] = []
+        let monitor = DeviceMonitor(writeDefaultInput: { written.append($0) })
+        monitor.start()
+        defer { monitor.stop() }
+        guard let input = monitor.systemInputDevices.first else { return }
+
+        try monitor.setDefaultInput(uid: input.uid)
+        #expect(written == [try #require(try AudioObjectID.deviceID(forUID: input.uid))])
+
+        #expect(throws: DefaultInputError.notConnected("no-such-input")) {
+            try monitor.setDefaultInput(uid: "no-such-input")
+        }
+        if let outputOnly = monitor.systemDevices.first(where: { $0.inputChannels == 0 }) {
+            #expect(throws: DefaultInputError.notConnected(outputOnly.uid)) {
+                try monitor.setDefaultInput(uid: outputOnly.uid)  // the speakers aren't an input
+            }
+        }
+        #expect(written.count == 1)
+    }
+
+    /// Inputs carry the user's names too (one name per UID, shared with the device's output), sorted by them.
+    @Test func inputsCarryCustomNames() throws {
+        let monitor = DeviceMonitor(customName: { _ in "AAAA Mic" })
+        monitor.start()
+        defer { monitor.stop() }
+        guard let input = monitor.systemInputDevices.first else { return }
+        #expect(monitor.inputDevice(withUID: input.uid)?.name == "AAAA Mic")
+        #expect(monitor.inputDevices.allSatisfy { $0.name == "AAAA Mic" })
+        #expect(monitor.systemInputDevices.first?.name == input.systemName)
+    }
+
     @Test func stopStopsListening() {
         let monitor = DeviceMonitor()
         monitor.start()

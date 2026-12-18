@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// What the panel's collapsible sections share: the animation, the content's slide, and remembering which are
-/// collapsed. Currently Playing, Output Devices and Routed Apps all use it.
+/// collapsed. Currently Playing, Output Devices, Input Devices and Routed Apps all use it.
 ///
 /// **Remembering.** Each section keeps its state in a plain `@State`, read with `isCollapsed(_:)` when the view is
 /// created and written back with `save(_:_:)` on every change. Not `@AppStorage`: its changes reach the view through
@@ -14,6 +14,7 @@ enum Collapsible {
     enum Key: String {
         case nowPlaying = "nowPlayingCollapsed"
         case outputDevices = "outputDevicesCollapsed"
+        case inputDevices = "inputDevicesCollapsed"
         case routedApps = "routedAppsCollapsed"
     }
 

@@ -60,9 +60,9 @@ Every non-2xx response has this body:
 | 400 | `volume_unsupported` | `PUT /v1/system-volume` or `/v1/devices/{deviceUID}/volume`: the device has no (settable) volume or mute control |
 | 500 | `coreaudio_error` | a device's volume couldn't be set (the message has the CoreAudio error) |
 | 400 | `invalid_bundle_id` | the `{bundleId}` path segment isn't a bundle ID |
-| 400 | `device_not_found` | `deviceUID` isn't a connected output device right now (rules, a new destination, active device) |
-| 404 | `device_not_found` | `PUT /v1/devices/{deviceUID}/volume` or `/name` for a device that isn't connected (the path names it, hence 404) |
-| 400 | `invalid_device` | the `{device}` path segment of a destination, or the `{deviceUID}` of a hidden device, is empty |
+| 400 | `device_not_found` | `deviceUID` isn't a connected output device right now (rules, a new destination, active device), or a connected input (`PUT /v1/default-input`) |
+| 404 | `device_not_found` | `PUT /v1/devices/{deviceUID}/volume` or `/name`, or `PUT /v1/input-devices/{deviceUID}/volume`, for a device that isn't connected (the path names it, hence 404) |
+| 400 | `invalid_device` | the `{device}` path segment of a destination, or the `{deviceUID}` of a hidden device or hidden input, is empty |
 | 404 | `rule_not_found` | `PUT /v1/rules/{bundleId}/destinations/…` for an app without a rule |
 | 400 | `bad_request` | malformed HTTP (request line, header, `Content-Length`, percent-encoding) |
 | 404 | `not_found` | no such path |
@@ -127,7 +127,12 @@ Everything a client shows, in one response.
   "hiddenDevices": [
     { "deviceUID": "1E6DD35B-0000-0000-0220-0104B5462778_0C80D020", "deviceName": "LG ULTRAGEAR", "isConnected": true }
   ],
-  "settings": { "showVolumeHUD": true, "volumeHUDPosition": "topRight" }
+  "settings": { "showVolumeHUD": true, "volumeHUDPosition": "topRight" },
+  "inputDevices": [
+    { "uid": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:2", "name": "Desk EarPods", "systemName": "EarPods Microphone", "transport": "usb", "isDefault": false, "volume": 0.49, "muted": false, "isHidden": false },
+    { "uid": "BuiltInMicrophoneDevice", "name": "MacBook Pro Microphone", "systemName": "MacBook Pro Microphone", "transport": "built-in", "isDefault": true, "volume": 0.75, "muted": false, "isHidden": false }
+  ],
+  "hiddenInputs": []
 }
 ```
 
@@ -169,6 +174,12 @@ Everything a client shows, in one response.
 | `settings` | the user's preferences for the helper, saved in settings.json (see `PUT /v1/settings`) |
 | `settings.showVolumeHUD` | `true` (the default, also for a settings.json without it): AudioRouter shows its own volume overlay for the volume keys it takes. `false`: no overlay for those keys |
 | `settings.volumeHUDPosition` | where that overlay shows, under the menu bar of the screen with the mouse: `topLeft`, `topMiddle` or `topRight` (the default, also for a settings.json without it or with a value this version doesn't know). Absent from helpers older than the setting |
+| `inputDevices` | connected input devices (microphones), sorted by `name`, the same fields as `devices` for the input side (see [Input devices](#input-devices)). Absent from helpers older than inputs |
+| `inputDevices[].isDefault` | the input selected in System Settings ▸ Sound ▸ Input: what most apps record from. At most one device |
+| `inputDevices[].volume` | optional: the input's gain, 0…1. Absent if it has no gain control |
+| `inputDevices[].muted` | optional: the input's mute. Absent if it can't mute |
+| `inputDevices[].isHidden` | hidden as an input (`hiddenInputs`); separate from the device's `isHidden` as an output |
+| `hiddenInputs` | every hidden input, connected or not, like `hiddenDevices`. `isConnected` means connected as an input |
 | `activeAudioDevice.volumeKeys` | whether AudioRouter has the keys: `active`; `needs-accessibility` (not granted: the keys still change the default output; open `x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility`); `tap-failed` (granted, but macOS refused the tap: usually a stale grant, remove AudioRouter from the list and add it again) |
 
 ### `PUT /v1/rules/{bundleId}`
@@ -237,8 +248,8 @@ Errors: `invalid_body`, `invalid_volume`, `device_not_found` (404), `volume_unsu
 
 ### `PUT /v1/devices/{deviceUID}/name`
 
-Gives a connected output device AudioRouter's own name (see [Device names](#device-names)), as the menu bar panel's
-Rename… does. Percent-encode the UID, as for the volume.
+Gives a connected device (an output, an input, or both) AudioRouter's own name (see
+[Device names](#device-names)), as the menu bar panel's Rename… does. Percent-encode the UID, as for the volume.
 
 ```json
 { "name": "Desk Speakers" }
@@ -286,6 +297,42 @@ Errors: `invalid_device`, `save_failed`.
 ### `DELETE /v1/hidden-devices/{deviceUID}`
 
 Show it in the pickers again. Response `204`, also when it wasn't hidden.
+
+Errors: `invalid_device`, `save_failed`.
+
+### `PUT /v1/default-input`
+
+Makes a connected input the default input, as System Settings ▸ Sound ▸ Input does.
+
+```json
+{ "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:2" }
+```
+
+Response `200`: the input as listed in `inputDevices[]`. The change reaches `GET /v1/events`, also when it's made in
+System Settings.
+
+Errors: `invalid_body`, `device_not_found` (400: not a connected input; an output-only device isn't one),
+`coreaudio_error`.
+
+### `PUT /v1/input-devices/{deviceUID}/volume`
+
+An input's own gain and/or mute, as `PUT /v1/devices/{deviceUID}/volume` does for outputs. Percent-encode the UID.
+Body `{ "volume": 0.5, "muted": false }`, both optional and independent. **Setting the gain never unmutes**: a muted
+mic stays muted until `muted: false` is sent. A device with a mic and a speaker has separate input and output
+levels; this changes only the input's. Response `200`: the input as listed in `inputDevices[]`.
+
+Errors: `invalid_body`, `invalid_volume`, `device_not_found` (404), `volume_unsupported`, `coreaudio_error`.
+
+### `PUT /v1/hidden-inputs/{deviceUID}`
+
+Hides an input from the input lists, as `PUT /v1/hidden-devices/…` does for outputs; the device's output side (if it
+has one) stays as it is. No body. Any UID. Response `200`: the `hiddenInputs[]` entry.
+
+Errors: `invalid_device`, `save_failed`.
+
+### `DELETE /v1/hidden-inputs/{deviceUID}`
+
+Shows it in the input lists again. Response `204`, also when it wasn't hidden.
 
 Errors: `invalid_device`, `save_failed`.
 
@@ -462,14 +509,26 @@ other device; hiding is for clients:
 - **Keep it** where it's already in use: a rule routed to it (it keeps playing there, and its row names it), the system
   volume if macOS makes it the default output, the active audio device if it is one.
 
+### Input devices
+
+`inputDevices` lists the microphones, with the default input and each one's own gain and mute: what System Settings
+▸ Sound ▸ Input shows. The helper only reads and sets those settings; it never reads audio from a microphone, so it
+needs no Microphone permission. It can't choose which input a particular app records from: apps follow the default
+input, unless they have their own setting.
+
+A device with both a mic and a speaker (EarPods, AirPods, a headset) is listed in `devices` and in `inputDevices`
+under the same UID. Its name and icon are one per device; its levels and hiding are per side. Using a Bluetooth
+headset's mic switches it to its hands-free mode, which lowers its playback quality while the mic is in use.
+
 ### Device names
 
 macOS doesn't let apps rename most output devices, so AudioRouter keeps its own names (renamed in the menu bar
-panel or with [`PUT /v1/devices/{deviceUID}/name`](#put-v1devicesdeviceuidname), saved in settings.json). Every name the API gives for a device is the name to show: `devices[].name`, a rule's
-and destination's `deviceName`, `systemVolume.deviceName`, `activeAudioDevice.deviceName` and
-`hiddenDevices[].deviceName`. Where unplugged devices are named (`activeAudioDevice`, `hiddenDevices`), a renamed one
-keeps its name. Only `devices[].systemName` is always macOS's. A rename is a state change like any other:
-`GET /v1/events` sends it.
+panel or with [`PUT /v1/devices/{deviceUID}/name`](#put-v1devicesdeviceuidname), saved in settings.json). Every name
+the API gives for a device is the name to show: `devices[].name`, a rule's and destination's `deviceName`,
+`systemVolume.deviceName`, `activeAudioDevice.deviceName`, `hiddenDevices[].deviceName`, and the same for inputs
+(`inputDevices[].name`, `hiddenInputs[].deviceName`). There's one name per device, so both sides of a headset share
+it. Where unplugged devices are named (`activeAudioDevice`, `hiddenDevices`, `hiddenInputs`), a renamed one keeps its
+name. Only `systemName` is always macOS's. A rename is a state change like any other: `GET /v1/events` sends it.
 
 ### Transport
 
@@ -499,6 +558,7 @@ export interface Device {
   isHidden: boolean;
 }
 export interface HiddenDevice { deviceUID: string; deviceName?: string; isConnected: boolean }
+// In State: inputDevices?: Device[]; hiddenInputs?: HiddenDevice[] (absent from helpers older than inputs)
 export type VolumeHUDPosition = "topLeft" | "topMiddle" | "topRight";
 export interface Settings { showVolumeHUD: boolean; volumeHUDPosition?: VolumeHUDPosition }
 export interface PutSettingsBody { showVolumeHUD?: boolean; volumeHUDPosition?: VolumeHUDPosition }

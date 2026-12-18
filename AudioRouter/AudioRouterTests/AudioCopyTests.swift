@@ -143,7 +143,7 @@ struct RouteSessionTests {
 struct PreferredStereoChannelsTests {
     @Test func defaultOutputHasAValidStereoPair() throws {
         let device = try AudioObjectID.readDefaultOutputDevice()
-        let channels = try device.readOutputChannelCount()
+        let channels = try device.readChannelCount(scope: .output)
         let stereo = device.readPreferredStereoChannels()
 
         #expect(stereo.left != stereo.right)

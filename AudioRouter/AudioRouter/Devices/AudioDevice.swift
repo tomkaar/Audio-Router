@@ -1,6 +1,7 @@
 import CoreAudio
 
-/// An output device we can route an app to. A plain value snapshot, safe to pass anywhere.
+/// An audio device: an output we can route an app to, an input (a microphone), or both (EarPods: one device, one UID,
+/// listed in both). A plain value snapshot, safe to pass anywhere.
 ///
 /// Identity is the **UID** (`id`), not the `AudioDeviceID`: the UID survives unplugging, reconnecting and reboots,
 /// while the HAL may hand out a new `objectID` each time the device reappears. Rules (step 2.4) store UIDs. The
@@ -16,15 +17,20 @@ struct AudioDevice: Identifiable, Hashable, Sendable {
     /// macOS's name for the device, from its driver. What settings.json remembers it by.
     let systemName: String
     let transport: Transport
+    /// 0 for an input-only device (the MacBook mic).
     let outputChannels: Int
+    /// 0 for an output-only device (speakers, a monitor).
+    let inputChannels: Int
 
-    init(uid: String, objectID: AudioDeviceID, name: String, transport: Transport, outputChannels: Int) {
+    init(uid: String, objectID: AudioDeviceID, name: String, transport: Transport, outputChannels: Int,
+         inputChannels: Int = 0) {
         self.uid = uid
         self.objectID = objectID
         self.name = name
         self.systemName = name
         self.transport = transport
         self.outputChannels = outputChannels
+        self.inputChannels = inputChannels
     }
 
     /// The same device under the user's name, or macOS's again with nil.
@@ -42,42 +48,53 @@ struct AudioDevice: Identifiable, Hashable, Sendable {
 // MARK: - Discovery
 
 extension AudioDevice {
-    /// All output devices worth showing, sorted by name.
-    /// Throws only if the device *list* can't be read. A single device that fails to read (e.g. it was unplugged
-    /// mid-scan) is skipped.
-    static func currentOutputDevices() throws -> [AudioDevice] {
-        try AudioObjectID.readDeviceList()
-            .compactMap { try? AudioDevice(objectID: $0) }
-            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    /// The devices worth showing, from one read of the device list, each list sorted by name: the outputs, and the
+    /// inputs. A device with both directions is in both.
+    struct Scan: Equatable {
+        var outputs: [AudioDevice]
+        var inputs: [AudioDevice]
     }
 
-    /// Reads a device and returns nil if it shouldn't be listed (see `shouldList`).
+    /// Throws only if the device *list* can't be read. A single device that fails to read (e.g. it was unplugged
+    /// mid-scan) is skipped.
+    static func currentDevices() throws -> Scan {
+        let all = try AudioObjectID.readDeviceList()
+            .compactMap { try? AudioDevice(objectID: $0) }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        return Scan(outputs: all.filter { $0.outputChannels > 0 }, inputs: all.filter { $0.inputChannels > 0 })
+    }
+
+    /// Reads a device and returns nil if it shouldn't be listed in either direction (see `shouldList`).
     init?(objectID: AudioDeviceID) throws {
         let name = try objectID.readName()
-        let outputStreams = try objectID.readStreams(scope: .output)
-        let isListed = Self.shouldList(
-            name: name,
-            isAggregate: try objectID.readClassID() == kAudioAggregateDeviceClassID,
-            isHidden: objectID.readIsHidden(),
-            outputStreamCount: outputStreams.count
-        )
-        guard isListed else { return nil }
+        let isAggregate = try objectID.readClassID() == kAudioAggregateDeviceClassID
+        let isHidden = objectID.readIsHidden()
+        let outputStreams = try objectID.readStreams(scope: .output).count
+        let inputStreams = try objectID.readStreams(scope: .input).count
+        func listed(_ streams: Int) -> Bool {
+            Self.shouldList(name: name, isAggregate: isAggregate, isHidden: isHidden, streamCount: streams)
+        }
+        let isOutput = listed(outputStreams)
+        let isInput = listed(inputStreams)
+        guard isOutput || isInput else { return nil }
 
         self.init(
             uid: try objectID.readDeviceUID(),
             objectID: objectID,
             name: name,
             transport: Transport(rawValue: try objectID.readTransportType()),
-            outputChannels: try objectID.readOutputChannelCount()
+            outputChannels: isOutput ? try objectID.readChannelCount(scope: .output) : 0,
+            inputChannels: isInput ? try objectID.readChannelCount(scope: .input) : 0
         )
     }
 
-    /// The filter, as a pure function so it can be unit-tested without real devices. Its three rules:
-    ///   1. it must have output streams (inputs-only devices like the MacBook mic are out),
+    /// The filter for one direction, as a pure function so it can be unit-tested without real devices. Its rules:
+    ///   1. it must have streams in that direction (the MacBook mic has no output streams, the speakers no input),
     ///   2. it must not be hidden by its driver,
-    ///   3. it must not be one of *our own* aggregates. User-made aggregates (Audio MIDI Setup) stay in.
-    static func shouldList(name: String, isAggregate: Bool, isHidden: Bool, outputStreamCount: Int) -> Bool {
-        guard outputStreamCount > 0, !isHidden else { return false }
+    ///   3. it must not be one of *our own* aggregates (they have the tap as an input too). User-made aggregates
+    ///      (Audio MIDI Setup) stay in.
+    static func shouldList(name: String, isAggregate: Bool, isHidden: Bool, streamCount: Int) -> Bool {
+        guard streamCount > 0, !isHidden else { return false }
         if isAggregate && name.hasPrefix(ownAggregatePrefix) { return false }
         return true
     }

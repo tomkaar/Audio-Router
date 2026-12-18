@@ -5,10 +5,16 @@ import Testing
 
 /// What the menu bar panel's controls do (`AppModel.setDeviceVolume`, `toggleDeviceMute`). Fake volume watchers for
 /// every device: a test must never change the real volume.
+/// What reached the default-input writer instead of the HAL.
+@MainActor final class InputWrites {
+    var ids: [AudioDeviceID] = []
+}
+
 @MainActor
 struct StatusPanelTests {
     let model: AppModel
     let speakers: AudioDevice
+    let inputWrites = InputWrites()
 
     init() throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "StatusPanelTests-\(UUID().uuidString)")
@@ -26,6 +32,12 @@ struct StatusPanelTests {
                 return FakeDeviceVolume(target: target, current: DeviceVolume(deviceUID: uid, deviceName: uid,
                                                                              volume: 0.25, muted: false))
             },
+            // Every input at 50%, unmuted; the default input is never really changed.
+            inputVolume: { uid in
+                FakeDeviceVolume(target: .device(uid: uid),
+                                 current: DeviceVolume(deviceUID: uid, deviceName: uid, volume: 0.5, muted: false))
+            },
+            writeDefaultInput: { [inputWrites] id in inputWrites.ids.append(id) },
             socketURL: nil
         )
         model.start(requestPermission: false, permissionPollInterval: nil)
@@ -311,6 +323,90 @@ struct StatusPanelTests {
                                                               name: "Desk")])
         try model.setDeviceName(nil, uid: speakers.uid)
         #expect(model.store.deviceSettings.isEmpty)
+    }
+
+    // MARK: - Inputs (phase 12)
+
+    /// A connected input to test with (the default one), and its fake watcher. nil on a Mac without any input.
+    private func mic() throws -> (device: AudioDevice, watcher: FakeDeviceVolume)? {
+        guard let uid = model.devices.defaultInputUID ?? model.devices.systemInputDevices.first?.uid else { return nil }
+        let device = try #require(model.devices.inputDevice(withUID: uid))
+        return (device, try #require(model.inputVolumes[uid] as? FakeDeviceVolume))
+    }
+
+    /// Every connected input gets its own watcher, the input side (separate from an output's).
+    @Test func everyInputHasItsOwnWatcher() throws {
+        #expect(Set(model.inputVolumes.keys) == Set(model.devices.systemInputDevices.map(\.uid)))
+        guard let (device, _) = try mic() else { return }
+        #expect(model.inputLevel(uid: device.uid)?.volume == 0.5)
+    }
+
+    /// Turning a muted mic up keeps it muted: unmuting is always its own step.
+    @Test func inputSliderNeverUnmutes() throws {
+        guard let (device, watcher) = try mic() else { return }
+        try model.setInputMuted(true, uid: device.uid)
+        try model.setInputVolume(0.3, uid: device.uid)
+        #expect(model.inputLevel(uid: device.uid) == DeviceVolume(deviceUID: device.uid, deviceName: device.uid,
+                                                                  volume: 0.3, muted: true))
+        #expect(watcher.log == ["mute", "volume 0.3"])
+    }
+
+    @Test func inputMuteToggles() throws {
+        guard let (device, watcher) = try mic() else { return }
+        try model.toggleInputMute(uid: device.uid)
+        try model.toggleInputMute(uid: device.uid)
+        #expect(watcher.log == ["mute", "unmute"])
+    }
+
+    @Test func inputRefusals() throws {
+        #expect(throws: DeviceVolumeError.self) { try model.setInputVolume(0.5, uid: "Unplugged:1") }
+        #expect(throws: DeviceVolumeError.self) { try model.toggleInputMute(uid: "Unplugged:1") }
+        guard let (device, watcher) = try mic() else { return }
+        watcher.current?.muted = nil  // a mic without mute
+        #expect(throws: DeviceVolumeError.unsupported("\(device.uid) can't mute")) {
+            try model.toggleInputMute(uid: device.uid)
+        }
+        #expect(watcher.log.isEmpty)
+    }
+
+    /// Use as Input goes to the writer (a recorder here) with the device's current ID; an unknown UID writes nothing.
+    @Test func setDefaultInputWritesTheDevice() throws {
+        guard let (device, _) = try mic() else { return }
+        try model.setDefaultInput(uid: device.uid)
+        #expect(inputWrites.ids == [try #require(try AudioObjectID.deviceID(forUID: device.uid))])
+        #expect(throws: DefaultInputError.notConnected("Unplugged:1")) { try model.setDefaultInput(uid: "Unplugged:1") }
+        #expect(inputWrites.ids.count == 1)
+    }
+
+    /// Hiding an input remembers its macOS name, and leaves its output side (and the hidden outputs) alone.
+    @Test func hideAndShowAnInput() throws {
+        guard let (device, _) = try mic() else { return }
+        try model.setInputHidden(true, uid: device.uid)
+        try model.setInputHidden(true, uid: device.uid)  // again: no duplicate
+        #expect(model.store.hiddenInputs == [HiddenDevice(deviceUID: device.uid, deviceName: device.systemName)])
+        #expect(model.store.hiddenDevices.isEmpty)
+        #expect(!model.store.isHidden(deviceUID: device.uid))
+        try model.setInputHidden(false, uid: device.uid)
+        #expect(model.store.hiddenInputs.isEmpty)
+    }
+
+    /// The 🎙 checklist: the default input first and checked; a hidden input only while it's the default.
+    @Test func inputChoices() {
+        func mic(_ uid: String) -> AudioDevice {
+            AudioDevice(uid: uid, objectID: 1, name: uid.capitalized, transport: .usb, outputChannels: 0, inputChannels: 1)
+        }
+        let devices = [mic("earpods"), mic("macbook"), mic("zoom")]
+        let hidden: Set = ["zoom"]
+        func choices(_ defaultUID: String?) -> [InputDevicesSection.InputChoice] {
+            InputDevicesSection.inputChoices(devices: devices, defaultInputUID: defaultUID,
+                                             isHidden: { hidden.contains($0) })
+        }
+        #expect(choices("macbook") == [
+            .init(deviceUID: "macbook", title: "Macbook", isChecked: true),
+            .init(deviceUID: "earpods", title: "Earpods", isChecked: false),
+        ])
+        #expect(choices("zoom").first == .init(deviceUID: "zoom", title: "Zoom", isChecked: true))  // hidden, in use
+        #expect(choices(nil).map(\.isChecked) == [false, false])
     }
 
     /// An unplugged device can be hidden too; it has no name to remember.

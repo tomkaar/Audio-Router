@@ -8,6 +8,9 @@
 ///
 /// Hiding only takes a device out of the lists: a rule routed to it keeps playing there, and it stays the default
 /// output if macOS makes it one.
+///
+/// Inputs are hidden separately (phase 12), in the top-level `hiddenInputs` list with the same entries: a device with
+/// a mic and a speaker can have either side hidden, and hiding a virtual mic (Zoom, Teams) leaves its output alone.
 struct HiddenDevice: Codable, Hashable, Sendable {
     /// The device's UID: what identifies it across replugs and reboots.
     let deviceUID: String
