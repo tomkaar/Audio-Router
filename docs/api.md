@@ -69,7 +69,7 @@ Every non-2xx response has this body:
 | 408 | `request_timeout` | request not complete within 5 s |
 | 413 | `content_too_large` | body over 64 KB |
 | 431 | `request_header_fields_too_large` | request head over 16 KB |
-| 500 | `save_failed` | `rules.json` couldn't be written; nothing changed |
+| 500 | `save_failed` | `settings.json` couldn't be written; nothing changed |
 | 500 | `shutting_down` | the helper is quitting |
 | 501 | `not_implemented` | `Transfer-Encoding` was sent |
 | 505 | `http_version_not_supported` | not HTTP/1.0 or 1.1 |
@@ -163,9 +163,9 @@ Everything a client shows, in one response.
 | `activeAudioDevice.volume` | optional: the device's own volume, 0…1, read live. Absent while unplugged, or if the device has no volume control (the up/down keys then go to macOS) |
 | `activeAudioDevice.muted` | optional: absent while unplugged, or if the device can't mute (the mute key then goes to macOS) |
 | `hiddenDevices` | every hidden device, connected or not, in the order they were hidden; empty when none is. Each has `deviceUID`, `deviceName` (optional: the connected name, else the remembered one) and `isConnected`. Lists the unplugged ones too, so they can be shown again |
-| `settings` | the user's preferences for the helper, saved in rules.json (see `PUT /v1/settings`) |
-| `settings.showVolumeHUD` | `true` (the default, also for a rules.json without it): AudioRouter shows its own volume overlay for the volume keys it takes. `false`: no overlay for those keys |
-| `settings.volumeHUDPosition` | where that overlay shows, under the menu bar of the screen with the mouse: `topLeft`, `topMiddle` or `topRight` (the default, also for a rules.json without it or with a value this version doesn't know). Absent from helpers older than the setting |
+| `settings` | the user's preferences for the helper, saved in settings.json (see `PUT /v1/settings`) |
+| `settings.showVolumeHUD` | `true` (the default, also for a settings.json without it): AudioRouter shows its own volume overlay for the volume keys it takes. `false`: no overlay for those keys |
+| `settings.volumeHUDPosition` | where that overlay shows, under the menu bar of the screen with the mouse: `topLeft`, `topMiddle` or `topRight` (the default, also for a settings.json without it or with a value this version doesn't know). Absent from helpers older than the setting |
 | `activeAudioDevice.volumeKeys` | whether AudioRouter has the keys: `active`; `needs-accessibility` (not granted: the keys still change the default output; open `x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility`); `tap-failed` (granted, but macOS refused the tap: usually a stale grant, remove AudioRouter from the list and add it again) |
 
 ### `PUT /v1/rules/{bundleId}`
@@ -421,7 +421,7 @@ volume is part of the route, not of the app.
 
 ### Active audio device
 
-Saved in `rules.json` as the top-level `activeAudioDevice`. While it's set and connected, the helper takes over the
+Saved in `settings.json` as the top-level `activeAudioDevice`. While it's set and connected, the helper takes over the
 volume keys (F10/F11/F12) and changes that device's own volume and mute instead of the default output's: 1/16 per
 press, 1/64 with ⌥⇧, up/down also unmute. It stays set through unplugging: while the device is missing, the keys go
 to macOS as usual. So does any key the device can't do (up/down without a volume control, mute without a mute), and
@@ -433,7 +433,7 @@ its event tap while an active device is set and the permission is granted. Grant
 ### Hidden devices
 
 A device you never use (a monitor's DisplayPort or HDMI audio, a virtual device) can be hidden, so it doesn't crowd
-the lists. Saved in rules.json. The helper still lists it in `devices` (with `isHidden: true`) and treats it like any
+the lists. Saved in settings.json. The helper still lists it in `devices` (with `isHidden: true`) and treats it like any
 other device; hiding is for clients:
 
 - **Leave it out** of lists to pick or browse devices: where to route an app, the active audio device, device widgets.

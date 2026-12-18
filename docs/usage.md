@@ -11,16 +11,16 @@ Click the AudioRouter icon in the menu bar, a line splitting into two arrows.
 |---|---|
 | Update notice | At the very top, in blue, when a newer AudioRouter is on GitHub: **Download…** opens the release page, **Skip This Version** hides it until an even newer one, or until you pick **Check for Updates Now** in ⋯ |
 | **Currently Playing** | Only while Spotify or Music is playing or paused: a player for each, playing ones first. Cover art with the app's icon on its corner, title and artist (hover for the album; click any of them to bring the app to the front), ⏮ ⏯ ⏭, and a progress bar with the time played and the time left. Click or drag the bar to jump; while dragging only the bar moves, and the player jumps when you let go. In Music, ⏮ goes back to the start of the track first, as Music's own button does. If macOS doesn't allow AudioRouter to control one of them, a notice with a button to the Automation settings shows here instead |
-| Notices | Only when something needs you: System Audio Recording not allowed, the volume keys needing Accessibility, a `rules.json` that couldn't be read. Each has a button to fix it. |
+| Notices | Only when something needs you: System Audio Recording not allowed, the volume keys needing Accessibility, a `settings.json` that couldn't be read. Each has a button to fix it. |
 | **Output Devices** | Every output device, the default first, with a slider and a mute button for the device's own volume. Badges show *Default*, *Volume Keys* (the device the keys control) and *Hidden*. Devices without a volume control (often HDMI or DisplayPort) say so |
-| A device's icon | Click it to pick another icon: speakers, HomePod, headphones, earbuds, AirPods, laptop, display, TV, AirPlay. **Automatic** goes back to the one AudioRouter picks from how the device is connected (USB, Bluetooth, HDMI, …). Saved in `rules.json` |
+| A device's icon | Click it to pick another icon: speakers, HomePod, headphones, earbuds, AirPods, laptop, display, TV, AirPlay. **Automatic** goes back to the one AudioRouter picks from how the device is connected (USB, Bluetooth, HDMI, …). Saved in `settings.json` |
 | 👁 next to Output Devices | **Show in Lists**: every device as a checklist; uncheck one to hide it from the panel, Raycast's lists and the widgets, check it to show it again. Unplugged hidden devices are listed too. The eye is crossed out while any device is hidden. Right-clicking a device also offers **Hide Device** (or **Show Device**) |
 | ⌨ next to Output Devices | **Volume Keys Control**: pick the device the volume keys control, or *System Default* to give them back to macOS. Green while a device is set |
 | **Routed Apps** | Each routed app with its status (*Active*, *Waiting for App*, *Device Missing*, *No Permission*, *Error*) and ▶ while it plays. Under it, every device it plays on, with a slider and mute button for the app's level there. Dragging plays the new level at once; it's saved when you let go |
 | 🔈 on an app | The devices it plays on, as a checklist: check one to add it at 100 %, uncheck to remove it (the last one stops routing the app). **Stop Routing** at the bottom |
 | ⊕ next to Routed Apps | **Route an App**: apps that are playing (or have played) sound and have no rule yet, each with the devices to route it to. **More Apps in Raycast…** opens Route App Audio, which lists every installed app |
 | ⋯ | The update check (when it last ran, what it found) with **Check for Updates Now**, and details for checking how routing works: the API socket, the permission's raw result, each rule's taps and learned helpers, every device's UID (with Copy UID), and how playing apps' processes were classified |
-| Bottom | Launch at Login, Show rules.json, Quit (⌘Q) |
+| Bottom | Launch at Login, Show settings.json, Quit (⌘Q) |
 
 Click a section's title (Currently Playing, Output Devices, Routed Apps) to hide or show it. While hidden, a badge
 counts what's in it. The panel remembers which sections are hidden.
@@ -84,7 +84,7 @@ and level, under the menu bar of the screen with the mouse. In Raycast Settings 
 - **Volume Overlay Position** puts it top left, top middle or top right (the default).
 
 The extension sends them to the app the next time a command or widget runs, and the app saves them in
-[rules.json](rules-json.md). The Raycast settings win: a hand-edit of rules.json is undone at that next run.
+[settings.json](settings-json.md). The Raycast settings win: a hand-edit of settings.json is undone at that next run.
 
 ## Hidden devices
 

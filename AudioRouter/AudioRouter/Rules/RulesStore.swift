@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// The saved rules, backed by `~/Library/Application Support/AudioRouter/rules.json`.
+/// The saved rules, backed by `~/Library/Application Support/AudioRouter/settings.json`.
 ///
 /// File format (pretty-printed, sorted keys, so it's pleasant to read and edit by hand):
 /// ```json
@@ -27,7 +27,7 @@ import Observation
 ///   leaves either the old or the new file, never half of one.
 /// - **Save first, then publish**: if writing fails, the method throws and `rules` stays as it is on disk.
 /// - **Tolerant load**: a missing file means "no rules yet". A file that can't be decoded is moved aside to
-///   `rules.corrupt.json` (so the next save can't destroy it) and we start empty, with `loadError` set.
+///   `settings.corrupt.json` (so the next save can't destroy it) and we start empty, with `loadError` set.
 @MainActor
 @Observable
 final class RulesStore {
@@ -48,11 +48,11 @@ final class RulesStore {
 
     static let currentVersion = 1
 
-    /// `~/Library/Application Support/AudioRouter/rules.json`.
+    /// `~/Library/Application Support/AudioRouter/settings.json`.
     static var defaultFileURL: URL {
         URL.applicationSupportDirectory
             .appending(path: "AudioRouter", directoryHint: .isDirectory)
-            .appending(path: "rules.json")
+            .appending(path: "settings.json")
     }
 
     init(fileURL: URL = RulesStore.defaultFileURL) {
@@ -61,7 +61,7 @@ final class RulesStore {
     }
 
     var corruptBackupURL: URL {
-        fileURL.deletingLastPathComponent().appending(path: "rules.corrupt.json")
+        fileURL.deletingLastPathComponent().appending(path: "settings.corrupt.json")
     }
 
     // MARK: - Changes
@@ -74,7 +74,7 @@ final class RulesStore {
         Log.rules.info("Rule saved: \(rule.bundleID, privacy: .public) → \(rule.output.description, privacy: .public), volume \(Int((rule.volume * 100).rounded()))%\(rule.muted ? ", muted" : "")")
     }
 
-    /// Replaces a rule in memory only, without writing rules.json: for a slider being dragged, which changes a level
+    /// Replaces a rule in memory only, without writing settings.json: for a slider being dragged, which changes a level
     /// many times a second. Observers see it at once (the Router plays the new level, the event stream sends it).
     /// `save()` writes it when the drag ends; so does any other change in the meantime (the file always holds
     /// everything). Quitting mid-drag loses only that drag.
@@ -82,7 +82,7 @@ final class RulesStore {
         rules[rule.bundleID] = rule
     }
 
-    /// Writes rules.json as it is in memory: after `preview`.
+    /// Writes settings.json as it is in memory: after `preview`.
     func save() throws {
         try commit()
         Log.rules.info("Rules saved")
@@ -248,7 +248,7 @@ final class RulesStore {
         do {
             let contents = try JSONDecoder().decode(FileContents.self, from: data)
             if contents.version > Self.currentVersion {
-                Log.rules.error("rules.json is version \(contents.version), newer than \(Self.currentVersion); loading anyway")
+                Log.rules.error("settings.json is version \(contents.version), newer than \(Self.currentVersion); loading anyway")
             }
             // If a hand-edited file lists an app twice, the last entry wins.
             rules = Dictionary(contents.rules.map { ($0.bundleID, $0) }, uniquingKeysWith: { _, last in last })
@@ -265,7 +265,7 @@ final class RulesStore {
                 Log.rules.info("Active audio device: \(device.deviceUID, privacy: .public)")
             }
         } catch {
-            fail("rules.json is not valid (\(error.localizedDescription)); moved to rules.corrupt.json", moveAside: true)
+            fail("settings.json is not valid (\(error.localizedDescription)); moved to settings.corrupt.json", moveAside: true)
         }
     }
 

@@ -1,5 +1,5 @@
 /// "Route this app to this device" (or "…to whatever the default output is", or to several devices at once): what the
-/// user asked for, persisted in rules.json. One rule per app.
+/// user asked for, persisted in settings.json. One rule per app.
 ///
 /// The Router (step 2.6) turns a rule into taps: a bundle tap for `tapBundleIDs`, plus an object tap for any
 /// shared-helper processes attributed to the app (Safari's WebKit GPU process). See docs/spike-notes.md.

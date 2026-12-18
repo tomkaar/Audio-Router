@@ -1,5 +1,5 @@
 /// An output device left out of the device pickers (Raycast's Route to ▸ and Active Audio Device, the widgets, the
-/// menu): one you'll never use, such as a monitor's DisplayPort audio. Saved in rules.json next to the rules, as the
+/// menu): one you'll never use, such as a monitor's DisplayPort audio. Saved in settings.json next to the rules, as the
 /// top-level `hiddenDevices` list; absent (or empty) means nothing is hidden.
 ///
 /// ```json

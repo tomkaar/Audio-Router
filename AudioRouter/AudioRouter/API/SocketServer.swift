@@ -40,7 +40,7 @@ final class SocketServer {
         }
     }
 
-    /// `~/Library/Application Support/AudioRouter/ctl.sock`, next to rules.json.
+    /// `~/Library/Application Support/AudioRouter/ctl.sock`, next to settings.json.
     static var defaultSocketURL: URL {
         RulesStore.defaultFileURL.deletingLastPathComponent().appending(path: "ctl.sock")
     }

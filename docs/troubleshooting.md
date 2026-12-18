@@ -16,7 +16,7 @@ log show --last 1h --info --predicate 'subsystem == "com.tommyk.AudioRouter" AND
 | `permission` | System Audio Recording status changes |
 | `devices` | output devices connected/disconnected, default output |
 | `processes` | apps starting/stopping playback (`Playing: Safari via com.apple.WebKit.GPU`) |
-| `rules` | rules.json loaded, rules and settings saved/removed |
+| `rules` | settings.json loaded, rules and settings saved/removed |
 | `routing` | routes started/stopped, learned helpers, tap errors |
 | `keys` | the volume keys AudioRouter takes, and what they changed |
 

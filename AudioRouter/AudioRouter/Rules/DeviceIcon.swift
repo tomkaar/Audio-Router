@@ -1,6 +1,6 @@
 /// The icons a user can pick for an output device in the menu bar panel, instead of the one its transport gives it
 /// (USB → hi-fi speaker, Bluetooth → headphones, …): a USB DAC driving headphones, Bluetooth earbuds, a HomePod over
-/// AirPlay. The raw values are what rules.json stores.
+/// AirPlay. The raw values are what settings.json stores.
 enum DeviceIcon: String, CaseIterable, Sendable {
     case speaker
     case hifiSpeaker
@@ -49,7 +49,7 @@ enum DeviceIcon: String, CaseIterable, Sendable {
     }
 }
 
-/// A device's chosen icon, saved in rules.json as the top-level `deviceIcons` list; absent (or empty) means every
+/// A device's chosen icon, saved in settings.json as the top-level `deviceIcons` list; absent (or empty) means every
 /// device shows its automatic icon.
 ///
 /// ```json

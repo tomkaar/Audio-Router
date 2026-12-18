@@ -128,7 +128,7 @@ doesn't ask again: switch the app on there (the panel's notice has a button that
 ### Not needed
 
 No microphone, camera, contacts or access to your files. AudioRouter only writes its own settings
-(`rules.json`), and the Raycast extension talks to it over a local socket that only your own user account can open.
+(`settings.json`), and the Raycast extension talks to it over a local socket that only your own user account can open.
 
 AudioRouter goes on the internet for two things only: Spotify's cover art (above), and checking for updates. Once a
 day it asks GitHub's public API for the latest release, with no account and nothing about you, and shows a notice in
@@ -141,7 +141,7 @@ Login Items the first time you turn it on.
 
 - [Setup](docs/setup.md): build and install the app and the extension.
 - [Using AudioRouter](docs/usage.md): the menu bar panel, the Raycast commands and widgets, settings, hidden devices.
-- [rules.json](docs/rules-json.md): where your rules are saved, and how to edit them by hand.
+- [settings.json](docs/settings-json.md): where your rules are saved, and how to edit them by hand.
 - [How it works](docs/how-it-works.md): process taps, the router, and the limitations.
 - [API](docs/api.md): the socket API the extension uses, for scripts and other clients.
 - [Troubleshooting](docs/troubleshooting.md): logs and common problems.

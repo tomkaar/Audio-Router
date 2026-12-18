@@ -143,7 +143,7 @@ export interface State {
   activeAudioDevice?: ActiveAudioDevice;
   /** Every hidden device, connected or not, in the order hidden. Absent from a helper older than hidden devices. */
   hiddenDevices?: HiddenDevice[];
-  /** The helper's preferences, saved in rules.json. Absent from a helper older than settings. */
+  /** The helper's preferences, saved in settings.json. Absent from a helper older than settings. */
   settings?: Settings;
 }
 

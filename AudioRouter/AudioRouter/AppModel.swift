@@ -304,7 +304,7 @@ final class AppModel {
     }
 
     /// Picks the icon the panel shows for a device, or nil for its automatic one (from its transport). Saved in
-    /// rules.json with the device's name, when it's connected, so the file says which device it is.
+    /// settings.json with the device's name, when it's connected, so the file says which device it is.
     func setDeviceIcon(_ icon: DeviceIcon?, uid: String) throws {
         try store.setIcon(icon, deviceUID: uid, deviceName: devices.device(withUID: uid)?.name)
     }
@@ -382,7 +382,7 @@ enum VolumeKeysChangeError: Error, Equatable, CustomStringConvertible {
     var description: String {
         switch self {
         case .deviceNotFound(let uid): "No connected output device with UID \(uid)"
-        case .saveFailed(let message): "Couldn't save rules.json: \(message)"
+        case .saveFailed(let message): "Couldn't save settings.json: \(message)"
         }
     }
 }

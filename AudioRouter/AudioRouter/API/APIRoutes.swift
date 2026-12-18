@@ -284,7 +284,7 @@ extension AppModel {
         do {
             try store.setSettings(updated)
         } catch {
-            return .error(.internalServerError, code: "save_failed", message: "Couldn't save rules.json: \(error.localizedDescription)")
+            return .error(.internalServerError, code: "save_failed", message: "Couldn't save settings.json: \(error.localizedDescription)")
         }
         return Self.respond(json: settingsForAPI())
     }
@@ -301,7 +301,7 @@ extension AppModel {
         do {
             try setDeviceHidden(true, uid: uid)
         } catch {
-            return .error(.internalServerError, code: "save_failed", message: "Couldn't save rules.json: \(error.localizedDescription)")
+            return .error(.internalServerError, code: "save_failed", message: "Couldn't save settings.json: \(error.localizedDescription)")
         }
         guard let hidden = store.hiddenDevices.first(where: { $0.deviceUID == uid }) else {
             return .error(.internalServerError, code: "save_failed", message: "The hidden device didn't stick")
@@ -314,7 +314,7 @@ extension AppModel {
         do {
             try setDeviceHidden(false, uid: uid)
         } catch {
-            return .error(.internalServerError, code: "save_failed", message: "Couldn't save rules.json: \(error.localizedDescription)")
+            return .error(.internalServerError, code: "save_failed", message: "Couldn't save settings.json: \(error.localizedDescription)")
         }
         return HTTPResponse(status: .noContent)
     }
@@ -414,7 +414,7 @@ extension AppModel {
         do {
             try store.upsert(rule)
         } catch {
-            return .error(.internalServerError, code: "save_failed", message: "Couldn't save rules.json: \(error.localizedDescription)")
+            return .error(.internalServerError, code: "save_failed", message: "Couldn't save settings.json: \(error.localizedDescription)")
         }
         // Reconcile now, so the response carries the rule's real status (the observation-triggered reconcile comes
         // a moment later and then finds nothing to do).
@@ -483,7 +483,7 @@ extension AppModel {
         }
     }
 
-    /// Reverse-DNS style: letters, digits, '.', '-', '_'. Also keeps '/' and spaces out of rules.json keys.
+    /// Reverse-DNS style: letters, digits, '.', '-', '_'. Also keeps '/' and spaces out of settings.json keys.
     static func isValidBundleID(_ bundleID: String) -> Bool {
         !bundleID.isEmpty && bundleID.count <= 255
             && bundleID.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || ".-_".contains($0)) }

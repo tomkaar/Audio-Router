@@ -22,7 +22,7 @@ struct AppModelTests {
         let preflight = preflight
         model = AppModel(
             permission: AudioCapturePermission(preflight: { preflight.value }),
-            store: RulesStore(fileURL: folder.appending(path: "rules.json")),
+            store: RulesStore(fileURL: folder.appending(path: "settings.json")),
             backend: backend,
             accessibility: FakeAccessibility().permission(),
             keyTap: FakeVolumeKeyTap(),  // never the real keyboard

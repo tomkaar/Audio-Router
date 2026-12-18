@@ -4,7 +4,7 @@ import Testing
 @testable import AudioRouter
 
 /// The routes, called the way the server calls them: raw HTTP text → parser → `handleAPI`. No socket (that's
-/// SocketServerTests); FakeBackend instead of real taps; a temporary rules.json.
+/// SocketServerTests); FakeBackend instead of real taps; a temporary settings.json.
 @MainActor
 struct APIRoutesTests {
     let backend = FakeBackend()
@@ -19,7 +19,7 @@ struct APIRoutesTests {
         let folder = FileManager.default.temporaryDirectory.appending(path: "APIRoutesTests-\(UUID().uuidString)")
         model = AppModel(
             permission: AudioCapturePermission(preflight: { 0 }),
-            store: RulesStore(fileURL: folder.appending(path: "rules.json")),
+            store: RulesStore(fileURL: folder.appending(path: "settings.json")),
             backend: backend,
             systemVolume: systemVolume,
             activeDeviceVolume: activeVolume,
@@ -524,7 +524,7 @@ struct APIRoutesTests {
         #expect(try decode(API.State.self, call("GET", "/v1/state")).activeAudioDevice == expected)
     }
 
-    /// An unplugged active device stays set, named from what rules.json remembers.
+    /// An unplugged active device stays set, named from what settings.json remembers.
     @Test func anUnpluggedActiveDeviceKeepsItsRememberedName() throws {
         try model.store.setActiveAudioDevice(ActiveAudioDevice(deviceUID: "Unplugged", deviceName: "EarPods"))
         let state = try decode(API.State.self, call("GET", "/v1/state"))

@@ -14,7 +14,7 @@ struct StatusPanelTests {
         let folder = FileManager.default.temporaryDirectory.appending(path: "StatusPanelTests-\(UUID().uuidString)")
         model = AppModel(
             permission: AudioCapturePermission(preflight: { 0 }),
-            store: RulesStore(fileURL: folder.appending(path: "rules.json")),
+            store: RulesStore(fileURL: folder.appending(path: "settings.json")),
             backend: FakeBackend(),
             systemVolume: FakeDeviceVolume(),
             activeDeviceVolume: FakeDeviceVolume(target: nil, current: nil),
@@ -75,7 +75,7 @@ struct StatusPanelTests {
         RulesStore(fileURL: model.store.fileURL).rules[music]  // what's on disk, read fresh
     }
 
-    /// Dragging changes the level in memory (the Router plays it), and only letting go writes rules.json.
+    /// Dragging changes the level in memory (the Router plays it), and only letting go writes settings.json.
     @Test func appSliderPlaysAtOnceAndSavesOnRelease() throws {
         try model.store.upsert(Rule(bundleID: music, deviceUID: speakers.uid, volume: 0.8))
         try model.setDestinationVolume(0.5, bundleID: music, output: output)

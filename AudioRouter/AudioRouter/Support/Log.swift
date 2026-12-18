@@ -23,7 +23,7 @@ enum Log {
     static let devices = Logger(subsystem: subsystem, category: "devices")
     /// Apps starting/stopping playback.
     static let processes = Logger(subsystem: subsystem, category: "processes")
-    /// rules.json loaded, rules saved/removed.
+    /// settings.json loaded, rules saved/removed.
     static let rules = Logger(subsystem: subsystem, category: "rules")
     /// Routes started/stopped, learned helpers, tap errors, orphan cleanup.
     static let routing = Logger(subsystem: subsystem, category: "routing")

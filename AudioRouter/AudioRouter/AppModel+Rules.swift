@@ -70,7 +70,7 @@ extension AppModel {
     }
 
     /// The panel's slider for one device of a routed app, while it's dragged: the app plays at the new level at once,
-    /// but rules.json is written only by `store.save()` when the drag ends (see `RulesStore.preview`). Unmutes a muted
+    /// but settings.json is written only by `store.save()` when the drag ends (see `RulesStore.preview`). Unmutes a muted
     /// destination, like the device slider.
     func setDestinationVolume(_ volume: Double, bundleID: String, output: Rule.Output) throws(RuleChangeError) {
         guard let key = existingRuleKey(for: bundleID), var rule = store.rules[key],
@@ -130,7 +130,7 @@ enum RuleChangeError: Error, Equatable, CustomStringConvertible {
         case .ruleNotFound(let bundleID): "No rule for \(bundleID)"
         case .destinationNotFound(let bundleID, let output): "\(bundleID) doesn't play on \(output.description)"
         case .deviceNotFound(let uid): "No connected output device with UID \(uid)"
-        case .saveFailed(let message): "Couldn't save rules.json: \(message)"
+        case .saveFailed(let message): "Couldn't save settings.json: \(message)"
         }
     }
 }

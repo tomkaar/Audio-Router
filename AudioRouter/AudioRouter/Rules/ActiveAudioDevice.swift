@@ -1,4 +1,4 @@
-/// The device the volume keys control instead of the system default output (phase 10). Saved in rules.json next to
+/// The device the volume keys control instead of the system default output (phase 10). Saved in settings.json next to
 /// the rules, as the top-level `activeAudioDevice`; absent means "the keys do what macOS does".
 ///
 /// ```json

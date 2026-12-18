@@ -1,7 +1,7 @@
-# rules.json
+# settings.json
 
-Everything AudioRouter remembers is in `~/Library/Application Support/AudioRouter/rules.json`: the rules, the device
-the volume keys control, hidden devices, device icons and settings. The panel's **Show rules.json** reveals it in Finder.
+Everything AudioRouter remembers is in `~/Library/Application Support/AudioRouter/settings.json`: the rules, the device
+the volume keys control, hidden devices, device icons and settings. The panel's **Show settings.json** reveals it in Finder.
 
 It can be edited by hand. Relaunch AudioRouter afterwards: it reads the file at startup.
 
@@ -37,4 +37,4 @@ It can be edited by hand. Relaunch AudioRouter afterwards: it reads the file at 
 
 Device UIDs are in the panel's ⋯ ▸ Output Devices ▸ device ▸ Copy UID, or in [`GET /v1/state`](api.md).
 
-A file that can't be read is moved to `rules.corrupt.json`, and AudioRouter starts with no rules.
+A file that can't be read is moved to `settings.corrupt.json`, and AudioRouter starts with no rules.

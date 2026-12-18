@@ -1,4 +1,4 @@
-/// The user's preferences for the helper itself, saved in rules.json as the top-level `settings` object. Every field
+/// The user's preferences for the helper itself, saved in settings.json as the top-level `settings` object. Every field
 /// has a default, and a missing field (or a missing `settings`) loads as that default, so files from before a setting
 /// existed keep their behaviour.
 ///
@@ -28,7 +28,7 @@ struct Settings: Codable, Hashable, Sendable {
 }
 
 /// Where the volume overlay shows: along the top of the screen with the mouse, under the menu bar.
-/// The raw values are what rules.json and the API use.
+/// The raw values are what settings.json and the API use.
 enum VolumeHUDPosition: String, Codable, CaseIterable, Sendable {
     case topLeft
     case topMiddle

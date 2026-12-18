@@ -176,7 +176,7 @@ struct RuleTests {
 @MainActor
 struct RulesStoreTests {
     private let folder = FileManager.default.temporaryDirectory.appending(path: "RulesStoreTests-\(UUID().uuidString)")
-    private var fileURL: URL { folder.appending(path: "rules.json") }
+    private var fileURL: URL { folder.appending(path: "settings.json") }
 
     private func write(_ json: String) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

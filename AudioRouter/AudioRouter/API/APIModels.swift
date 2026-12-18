@@ -25,7 +25,7 @@ enum API {
         /// Devices left out of the device pickers, connected or not, in the order they were hidden. Always present
         /// (empty when nothing is hidden).
         let hiddenDevices: [HiddenDevice]
-        /// The user's preferences for the helper, saved in rules.json.
+        /// The user's preferences for the helper, saved in settings.json.
         let settings: Settings
     }
 
@@ -55,7 +55,7 @@ enum API {
     struct ActiveAudioDevice: Codable, Equatable, Sendable {
         let deviceUID: String
         /// The connected device's name, or the remembered one while it's unplugged. Absent if neither is known (a
-        /// hand-written rules.json without a name, device unplugged).
+        /// hand-written settings.json without a name, device unplugged).
         let deviceName: String?
         /// False while it's unplugged: the volume keys then go to macOS as usual.
         let isConnected: Bool

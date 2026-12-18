@@ -49,7 +49,7 @@ struct VolumeKeysModelTests {
         let folder = FileManager.default.temporaryDirectory.appending(path: "VolumeKeysTests-\(UUID().uuidString)")
         model = AppModel(
             permission: AudioCapturePermission(preflight: { 0 }),
-            store: RulesStore(fileURL: folder.appending(path: "rules.json")),
+            store: RulesStore(fileURL: folder.appending(path: "settings.json")),
             backend: FakeBackend(),
             systemVolume: FakeDeviceVolume(),
             activeDeviceVolume: activeVolume,

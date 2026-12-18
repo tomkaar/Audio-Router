@@ -3,7 +3,7 @@
 ```
 Raycast ── HTTP/JSON over ~/Library/Application Support/AudioRouter/ctl.sock ──▶ AudioRouter (menu bar)
                                                                                      │
-           rules.json ◀── RulesStore                                                 │
+        settings.json ◀── RulesStore                                                 │
                                                                                      ▼
    per rule:  process tap (mutes the app) ──▶ private aggregate device ──▶ IOProc copies tap → rule's device
 ```
@@ -19,7 +19,7 @@ Apps without a rule are never touched.
 - **Bundle-ID taps** (macOS 26): a tap names the app by bundle ID and follows it across quits and relaunches, so a
   rule works before the app is even running.
 - **Hybrid taps**: helper processes with the app's own ID prefix (`com.google.Chrome.helper`) are added to that
-  bundle tap and remembered in `rules.json`. Shared helpers attributed to the app (Safari's `com.apple.WebKit.GPU`)
+  bundle tap and remembered in `settings.json`. Shared helpers attributed to the app (Safari's `com.apple.WebKit.GPU`)
   get an extra tap on their exact process.
 - **Several devices per app**: each device is its own independent route, so unplugging one leaves the others playing.
 - **Router**: one place decides which taps should exist from the rules, connected devices, running apps and

@@ -73,7 +73,7 @@ struct StatusMenu: View {
         }
     }
 
-    /// Only what needs the user: a missing permission, volume keys that aren't ours, an unreadable rules.json.
+    /// Only what needs the user: a missing permission, volume keys that aren't ours, an unreadable settings.json.
     @ViewBuilder private var notices: some View {
         let permission = model.permission
         switch permission.status {
@@ -108,7 +108,7 @@ struct StatusMenu: View {
         }
 
         if let error = model.store.loadError {
-            Notice(title: "rules.json couldn't be read", detail: error) {
+            Notice(title: "settings.json couldn't be read", detail: error) {
                 Button("Show in Finder") { revealRulesFile() }
             }
         }
@@ -181,7 +181,7 @@ struct StatusMenu: View {
         }
     }
 
-    /// The device's icon, which is also a menu: click it to pick another one (saved in rules.json), or Automatic for
+    /// The device's icon, which is also a menu: click it to pick another one (saved in settings.json), or Automatic for
     /// the one its transport gives it. A checklist, like the other menus: the current icon is checked.
     private func iconMenu(_ device: AudioDevice) -> some View {
         let uid = device.uid
@@ -249,7 +249,7 @@ struct StatusMenu: View {
     }
 
     /// Every connected device, the default first (checked unless hidden), then the hidden ones that are unplugged
-    /// (unchecked, named from rules.json), so they can be shown again too.
+    /// (unchecked, named from settings.json), so they can be shown again too.
     nonisolated static func visibilityChoices(devices: [AudioDevice], defaultOutputUID: String?,
                                               hidden: [HiddenDevice]) -> [VisibilityChoice] {
         let hiddenUIDs = Set(hidden.map(\.deviceUID))
@@ -590,7 +590,7 @@ struct StatusMenu: View {
             }
 
             HStack {
-                Button("Show rules.json") { revealRulesFile() }
+                Button("Show settings.json") { revealRulesFile() }
                 Spacer()
                 Button("Quit AudioRouter") { NSApplication.shared.terminate(nil) }
                     .keyboardShortcut("q")
@@ -600,7 +600,7 @@ struct StatusMenu: View {
         }
     }
 
-    /// Selects rules.json in Finder, or opens its folder if there's no file yet (created so there's somewhere to put it).
+    /// Selects settings.json in Finder, or opens its folder if there's no file yet (created so there's somewhere to put it).
     private func revealRulesFile() {
         let url = model.store.fileURL
         if FileManager.default.fileExists(atPath: url.path) {
