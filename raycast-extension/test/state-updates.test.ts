@@ -24,6 +24,8 @@ import {
   pickable,
   withHidden,
   settingsToSync,
+  isRenamed,
+  withDeviceName,
 } from "../src/state-updates.ts";
 
 const earpods: Device = { uid: "earpods-uid", name: "EarPods", transport: "usb", isDefault: false };
@@ -396,6 +398,31 @@ test("withHidden marks the device and keeps hiddenDevices in step", () => {
     shown.hiddenDevices?.map((h) => h.deviceUID),
     ["unplugged"],
   );
+});
+
+test("withDeviceName renames the device everywhere the state names it by UID, trimmed; blank is macOS's name", () => {
+  const withNames: State = {
+    ...state,
+    devices: [{ ...earpods, systemName: "EarPods" }, speakers],
+    activeAudioDevice: { deviceUID: earpods.uid, deviceName: "EarPods", isConnected: true, volumeKeys: "active" },
+    hiddenDevices: [{ deviceUID: earpods.uid, deviceName: "EarPods", isConnected: true }],
+  };
+  const renamed = withDeviceName(withNames, earpods.uid, "  Desk ");
+  assert.equal(renamed.devices[0].name, "Desk");
+  assert.equal(renamed.devices[0].systemName, "EarPods");
+  assert.equal(renamed.activeAudioDevice?.deviceName, "Desk");
+  assert.equal(renamed.hiddenDevices?.[0].deviceName, "Desk");
+  assert.equal(renamed.devices[1], speakers); // others untouched
+  assert.ok(isRenamed(renamed.devices[0]));
+
+  for (const reset of [undefined, "   "]) {
+    const back = withDeviceName(renamed, earpods.uid, reset);
+    assert.equal(back.devices[0].name, "EarPods");
+    assert.equal(back.activeAudioDevice?.deviceName, "EarPods");
+    assert.ok(!isRenamed(back.devices[0]));
+  }
+  assert.equal(withDeviceName(withNames, "unplugged", "Desk"), withNames); // not listed: unchanged
+  assert.ok(!isRenamed(earpods)); // a helper too old to send systemName
 });
 
 test("settingsToSync sends only the settings that differ, and nothing to a helper without settings", () => {

@@ -37,6 +37,11 @@ enum API {
         let volumeHUDPosition: VolumeHUDPosition
     }
 
+    /// Body of `PUT /v1/devices/{deviceUID}/name`. Blank = macOS's name again (as `DELETE`).
+    struct PutDeviceName: Codable, Equatable, Sendable {
+        let name: String
+    }
+
     struct PutSettings: Codable, Equatable, Sendable {
         let showVolumeHUD: Bool?
         /// A value other than the three positions fails decoding: `invalid_body`.
@@ -47,15 +52,16 @@ enum API {
     /// keys keep working on it.
     struct HiddenDevice: Codable, Equatable, Sendable {
         let deviceUID: String
-        /// The connected device's name, or the remembered one while it's unplugged. Absent if neither is known.
+        /// The name to show (the user's, else macOS's), or the remembered one while it's unplugged. Absent if none
+        /// is known.
         let deviceName: String?
         let isConnected: Bool
     }
 
     struct ActiveAudioDevice: Codable, Equatable, Sendable {
         let deviceUID: String
-        /// The connected device's name, or the remembered one while it's unplugged. Absent if neither is known (a
-        /// hand-written settings.json without a name, device unplugged).
+        /// The name to show (the user's, else macOS's), or the remembered one while it's unplugged. Absent if none
+        /// is known (a hand-written settings.json without a name, device unplugged).
         let deviceName: String?
         /// False while it's unplugged: the volume keys then go to macOS as usual.
         let isConnected: Bool
@@ -92,7 +98,10 @@ enum API {
 
     struct Device: Codable, Equatable, Sendable {
         let uid: String
+        /// The name to show: the one the user gave it in AudioRouter, else macOS's.
         let name: String
+        /// macOS's name for it, from its driver (the same as `name` unless it was renamed).
+        let systemName: String
         /// "built-in" | "usb" | "bluetooth" | "bluetooth-le" | "hdmi" | "displayport" | "airplay" | "thunderbolt" |
         /// "virtual" | "aggregate" | "other"
         let transport: String

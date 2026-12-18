@@ -1,16 +1,28 @@
 import { Action, ActionPanel, Color, Icon, Keyboard, List, open, showHUD, showToast, Toast } from "@raycast/api";
 
-import { deleteActiveAudioDevice, Device, hideDevice, putActiveAudioDevice, putDeviceVolume, showDevice } from "./api";
+import {
+  deleteActiveAudioDevice,
+  deleteDeviceName,
+  Device,
+  hideDevice,
+  putActiveAudioDevice,
+  putDeviceName,
+  putDeviceVolume,
+  showDevice,
+} from "./api";
 import { HelperUnavailable, isHelperUnavailable, messageOf, useHelperState } from "./helper-state";
+import { RenameDeviceForm } from "./rename-device-form";
 import {
   defaultFirst,
   formatVolume,
+  isRenamed,
   pickable,
   stepVolume,
   volumeBar,
   volumeChange,
   withActiveAudioDevice,
   withDevice,
+  withDeviceName,
   withHidden,
 } from "./state-updates";
 
@@ -30,6 +42,9 @@ import {
  * Hide Device (⌃H) takes a device you never use out of this list, Route to ▸ and the Output Levels widget; Hidden
  * Devices at the bottom lists them (unplugged ones too) with Show Device. A hidden device still in use (the default
  * output, the active device) stays in the list, tagged Hidden.
+ *
+ * Rename… (⌘E) gives a device AudioRouter's own name, as the menu bar panel's Rename… does; a renamed device shows
+ * macOS's name as its subtitle (and is found by it), and has Reset to macOS Name.
  *
  * Taking the keys needs Accessibility. Until it's granted (or when macOS refuses the tap anyway) a warning row on top
  * says so, with "Open Accessibility Settings"; picking a device then keeps the list open instead of closing with a
@@ -112,6 +127,34 @@ export default function Command() {
     }
   }
 
+  /**
+   * Renames a device; blank goes back to macOS's name. The list shows the new name at once (optimistic update).
+   * Resolves with whether it worked, so the form knows whether to close.
+   */
+  async function rename(device: Device, name: string): Promise<boolean> {
+    const trimmed = name.trim();
+    if (trimmed === device.name) return true; // nothing to change
+    const shown = trimmed || device.systemName || device.name;
+    try {
+      const change = trimmed ? putDeviceName(device.uid, trimmed).then(() => undefined) : deleteDeviceName(device.uid);
+      await mutate(change, {
+        optimisticUpdate: (current) => current && withDeviceName(current, device.uid, trimmed || undefined),
+      });
+      await showToast({
+        style: Toast.Style.Success,
+        title: trimmed ? `Renamed to ${shown}` : `${shown} has macOS's name again`,
+      });
+      return true;
+    } catch (error) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: `Couldn't rename ${device.name}`,
+        message: messageOf(error),
+      });
+      return false;
+    }
+  }
+
   /** Like Route App Audio: picking the current level says so; a pick while muted also unmutes. */
   async function setVolume(device: Device, volume: number) {
     if (device.volume === undefined) return;
@@ -164,6 +207,20 @@ export default function Command() {
         onAction={() => setHidden(device.uid, device.name, true)}
       />
     );
+
+  const renameActions = (device: Device) => (
+    <>
+      <Action.Push
+        title="Rename…"
+        icon={Icon.Pencil}
+        shortcut={Keyboard.Shortcut.Common.Edit}
+        target={<RenameDeviceForm device={device} onRename={(name) => rename(device, name)} />}
+      />
+      {isRenamed(device) && (
+        <Action title="Reset to macOS Name" icon={Icon.ArrowCounterClockwise} onAction={() => rename(device, "")} />
+      )}
+    </>
+  );
 
   const sharedActions = (
     <ActionPanel.Section>
@@ -226,7 +283,8 @@ export default function Command() {
               key={device.uid}
               icon={isActive ? { source: Icon.CheckCircle, tintColor: Color.Green } : Icon.Circle}
               title={device.name}
-              keywords={[device.uid, device.transport]}
+              subtitle={isRenamed(device) ? device.systemName : undefined}
+              keywords={[device.uid, device.transport, ...(device.systemName ? [device.systemName] : [])]}
               accessories={[
                 ...levelAccessories(device, isActive),
                 ...(isActive ? [{ tag: { value: "Volume Keys", color: Color.Green } }] : []),
@@ -246,6 +304,7 @@ export default function Command() {
                       onAction={() => makeActive(device)}
                     />
                     {hideAction(device)}
+                    {renameActions(device)}
                   </ActionPanel.Section>
                   {volumeActions(device)}
                   {sharedActions}

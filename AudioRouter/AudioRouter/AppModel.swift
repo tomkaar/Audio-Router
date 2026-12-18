@@ -83,7 +83,8 @@ final class AppModel {
         self.keyTap = keyTap
         self.systemVolume = systemVolume
         self.activeDeviceVolume = activeDeviceVolume
-        self.devices = DeviceMonitor()
+        // Devices carry the user's names. Read from the store each time, so observers of `devices` see renames too.
+        self.devices = DeviceMonitor { [store] uid in store.customName(forDeviceUID: uid) }
         self.processes = ProcessMonitor()
         self.store = store
         // Learned helpers go straight into the rule. Saving changes `store.rules`, which triggers the next reconcile;
@@ -156,7 +157,7 @@ final class AppModel {
         RouterInputs(
             permission: permission.status,
             rules: store.rules.values.sorted { $0.bundleID < $1.bundleID },
-            deviceUIDs: Set(devices.devices.map(\.uid)),
+            deviceUIDs: Set(devices.systemDevices.map(\.uid)),  // not `devices`: a rename isn't a reason to reconcile
             defaultOutputUID: devices.defaultOutputUID,
             apps: processes.apps
         )
@@ -210,7 +211,7 @@ final class AppModel {
     private func trackDeviceVolumes() {
         guard isStarted else { return }
         let uids = withObservationTracking {
-            devices.devices.map(\.uid)
+            devices.systemDevices.map(\.uid)
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in self?.trackDeviceVolumes() }
         }
@@ -270,7 +271,7 @@ final class AppModel {
     func setActiveAudioDevice(uid: String) throws(VolumeKeysChangeError) {
         guard let device = devices.device(withUID: uid) else { throw .deviceNotFound(uid) }
         do {
-            try store.setActiveAudioDevice(ActiveAudioDevice(deviceUID: device.uid, deviceName: device.name))
+            try store.setActiveAudioDevice(ActiveAudioDevice(deviceUID: device.uid, deviceName: device.systemName))
         } catch {
             throw .saveFailed(error.localizedDescription)
         }
@@ -297,7 +298,7 @@ final class AppModel {
     /// showing one that isn't, changes nothing. For the API and the menu bar panel.
     func setDeviceHidden(_ hidden: Bool, uid: String) throws {
         if hidden {
-            try store.hide(HiddenDevice(deviceUID: uid, deviceName: devices.device(withUID: uid)?.name))
+            try store.hide(HiddenDevice(deviceUID: uid, deviceName: devices.device(withUID: uid)?.systemName))
         } else {
             try store.unhide(deviceUID: uid)
         }
@@ -306,7 +307,25 @@ final class AppModel {
     /// Picks the icon the panel shows for a device, or nil for its automatic one (from its transport). Saved in
     /// settings.json with the device's name, when it's connected, so the file says which device it is.
     func setDeviceIcon(_ icon: DeviceIcon?, uid: String) throws {
-        try store.setIcon(icon, deviceUID: uid, deviceName: devices.device(withUID: uid)?.name)
+        try store.setIcon(icon, deviceUID: uid, deviceName: devices.device(withUID: uid)?.systemName)
+    }
+
+    /// Gives a device AudioRouter's own name, or nil (or blank) for macOS's name again. Saved in settings.json next
+    /// to its icon, with macOS's name when it's connected.
+    func setDeviceName(_ name: String?, uid: String) throws {
+        try store.setName(name, deviceUID: uid, deviceName: devices.device(withUID: uid)?.systemName)
+    }
+
+    /// The name AudioRouter shows for a device, connected or not: the user's, else macOS's (connected), else
+    /// `remembered` (what settings.json or a volume reading knows). nil if none is known: callers fall back to the UID.
+    func deviceName(uid: String, remembered: String? = nil) -> String? {
+        store.customName(forDeviceUID: uid) ?? devices.device(withUID: uid)?.name ?? remembered
+    }
+
+    /// A volume reading under the name AudioRouter shows (it comes from CoreAudio with macOS's): for the volume
+    /// overlay and the API's System Volume.
+    func named(_ volume: DeviceVolume) -> DeviceVolume {
+        volume.named(deviceName(uid: volume.deviceUID, remembered: volume.deviceName) ?? volume.deviceName)
     }
 
     /// Starts or stops the tap right away, without waiting for the tracked update. For the API, like `reconcileNow`:
@@ -348,7 +367,7 @@ final class AppModel {
             if let change = try activeDeviceVolume.press(press.key, fine: press.fine) {
                 // The level after the press: `current` is re-read by the set itself.
                 if store.settings.showVolumeHUD, let now = activeDeviceVolume.current {
-                    hud.show(now, at: store.settings.volumeHUDPosition)
+                    hud.show(named(now), at: store.settings.volumeHUDPosition)
                 }
                 Log.keys.debug("\(press.key, privacy: .public) → \(current.deviceName, privacy: .public): volume \(change.volume.map { String(format: "%.3f", $0) } ?? "–", privacy: .public), muted \(change.muted.map(String.init) ?? "–", privacy: .public)")
             }

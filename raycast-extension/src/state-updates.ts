@@ -254,6 +254,29 @@ export function withHidden(state: State, deviceUID: string, deviceName: string |
   return { ...state, devices, hiddenDevices };
 }
 
+/** Whether the device has a name of its own in AudioRouter (false for a helper too old to say). */
+export function isRenamed(device: Device): boolean {
+  return device.systemName !== undefined && device.name !== device.systemName;
+}
+
+/**
+ * The state with a connected device renamed, or back to macOS's name with `undefined`, as the helper will show it:
+ * trimmed, blank = macOS's name. Where the state names the device by its UID: `devices`, the active device and the
+ * hidden devices. (Rules' device names follow from the helper's answer.)
+ */
+export function withDeviceName(state: State, deviceUID: string, name: string | undefined): State {
+  const device = state.devices.find((d) => d.uid === deviceUID);
+  if (!device) return state;
+  const shown = name?.trim() || device.systemName || device.name;
+  const active = state.activeAudioDevice;
+  return {
+    ...state,
+    devices: state.devices.map((d) => (d.uid === deviceUID ? { ...d, name: shown } : d)),
+    activeAudioDevice: active?.deviceUID === deviceUID ? { ...active, deviceName: shown } : active,
+    hiddenDevices: state.hiddenDevices?.map((h) => (h.deviceUID === deviceUID ? { ...h, deviceName: shown } : h)),
+  };
+}
+
 /**
  * What to send so the helper's settings match the extension's preferences: only the ones that differ, or undefined if
  * none do. A helper without settings (older than them) gets nothing: it wouldn't understand the request. Nor does a

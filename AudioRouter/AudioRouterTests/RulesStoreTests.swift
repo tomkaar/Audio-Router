@@ -339,11 +339,11 @@ struct RulesStoreTests {
         #expect(store.hiddenDevices == [HiddenDevice(deviceUID: "lg"), HiddenDevice(deviceUID: "tv")])
     }
 
-    // MARK: Device icons
+    // MARK: Device settings (icons and names)
 
-    @Test func deviceIconsLoadBackAndAreEmptyByDefault() throws {
+    @Test func deviceSettingsLoadBackAndAreEmptyByDefault() throws {
         let store = RulesStore(fileURL: fileURL)
-        #expect(store.deviceIcons.isEmpty)
+        #expect(store.deviceSettings.isEmpty)
         #expect(store.icon(forDeviceUID: "earpods") == nil)
 
         try store.setIcon(.earbuds, deviceUID: "earpods", deviceName: "EarPods")
@@ -351,9 +351,9 @@ struct RulesStoreTests {
         let reloaded = RulesStore(fileURL: fileURL)
         #expect(reloaded.icon(forDeviceUID: "earpods") == .earbuds)
         #expect(reloaded.icon(forDeviceUID: "homepod") == .homePod)
-        #expect(reloaded.deviceIcons == [
-            CustomDeviceIcon(deviceUID: "earpods", deviceName: "EarPods", icon: "earbuds"),
-            CustomDeviceIcon(deviceUID: "homepod", deviceName: "Kitchen", icon: "homePod"),
+        #expect(reloaded.deviceSettings == [
+            DeviceSettings(deviceUID: "earpods", deviceName: "EarPods", icon: "earbuds"),
+            DeviceSettings(deviceUID: "homepod", deviceName: "Kitchen", icon: "homePod"),
         ])
     }
 
@@ -363,9 +363,9 @@ struct RulesStoreTests {
         try store.setIcon(.earbuds, deviceUID: "earpods", deviceName: "EarPods")
         try store.setIcon(.tv, deviceUID: "lg", deviceName: "LG")
         try store.setIcon(.headphones, deviceUID: "earpods", deviceName: nil)
-        #expect(store.deviceIcons == [
-            CustomDeviceIcon(deviceUID: "earpods", deviceName: "EarPods", icon: "headphones"),
-            CustomDeviceIcon(deviceUID: "lg", deviceName: "LG", icon: "tv"),
+        #expect(store.deviceSettings == [
+            DeviceSettings(deviceUID: "earpods", deviceName: "EarPods", icon: "headphones"),
+            DeviceSettings(deviceUID: "lg", deviceName: "LG", icon: "tv"),
         ])
     }
 
@@ -377,11 +377,11 @@ struct RulesStoreTests {
 
         try store.setIcon(nil, deviceUID: "never-picked", deviceName: nil)
         try store.setIcon(nil, deviceUID: "lg", deviceName: "LG")
-        #expect(store.deviceIcons.isEmpty)
-        #expect(try !String(contentsOf: fileURL, encoding: .utf8).contains("deviceIcons"))
+        #expect(store.deviceSettings.isEmpty)
+        #expect(try !String(contentsOf: fileURL, encoding: .utf8).contains("deviceSettings"))
     }
 
-    @Test func deviceIconsSurviveOtherChanges() throws {
+    @Test func deviceSettingsSurviveOtherChanges() throws {
         let store = RulesStore(fileURL: fileURL)
         try store.setIcon(.tv, deviceUID: "lg", deviceName: "LG")
         try store.upsert(Rule(bundleID: "com.apple.Music", deviceUID: "speakers"))
@@ -397,14 +397,57 @@ struct RulesStoreTests {
 
     /// A hand-edited file: an icon this version doesn't know loads (as the automatic icon) without losing the file,
     /// and is kept as written; a device listed twice: the first entry wins.
-    @Test func handWrittenDeviceIconsToleratesUnknownIconsAndDuplicates() throws {
-        try write(#"{ "version": 1, "rules": [], "deviceIcons": [ { "deviceUID": "lg", "icon": "spaceship" }, { "deviceUID": "tv", "icon": "tv" }, { "deviceUID": "tv", "icon": "laptop" } ] }"#)
+    @Test func handWrittenDeviceSettingsTolerateUnknownIconsAndDuplicates() throws {
+        try write(#"{ "version": 1, "rules": [], "deviceSettings": [ { "deviceUID": "lg", "icon": "spaceship" }, { "deviceUID": "tv", "icon": "tv" }, { "deviceUID": "tv", "icon": "laptop" } ] }"#)
         let store = RulesStore(fileURL: fileURL)
         #expect(store.loadError == nil)
         #expect(store.icon(forDeviceUID: "lg") == nil)
         #expect(store.icon(forDeviceUID: "tv") == .tv)
-        #expect(store.deviceIcons == [CustomDeviceIcon(deviceUID: "lg", icon: "spaceship"),
-                                      CustomDeviceIcon(deviceUID: "tv", icon: "tv")])
+        #expect(store.deviceSettings == [DeviceSettings(deviceUID: "lg", icon: "spaceship"),
+                                         DeviceSettings(deviceUID: "tv", icon: "tv")])
+    }
+
+    /// A name is trimmed and saved with macOS's name; it loads back, and its icon and its name change independently.
+    @Test func deviceNamesLoadBackNextToTheIcon() throws {
+        let store = RulesStore(fileURL: fileURL)
+        #expect(store.customName(forDeviceUID: "modi") == nil)
+        try store.setName("  Desk Headphones \n", deviceUID: "modi", deviceName: "Schiit Modi")
+        try store.setIcon(.headphones, deviceUID: "modi", deviceName: "Schiit Modi")
+
+        let reloaded = RulesStore(fileURL: fileURL)
+        #expect(reloaded.customName(forDeviceUID: "modi") == "Desk Headphones")
+        #expect(reloaded.deviceSettings == [DeviceSettings(deviceUID: "modi", deviceName: "Schiit Modi",
+                                                           icon: "headphones", name: "Desk Headphones")])
+
+        try reloaded.setIcon(nil, deviceUID: "modi", deviceName: "Schiit Modi")  // the name stays
+        #expect(reloaded.deviceSettings == [DeviceSettings(deviceUID: "modi", deviceName: "Schiit Modi",
+                                                           name: "Desk Headphones")])
+    }
+
+    /// Blank, nil or macOS's own name: back to macOS's name, and the entry goes once there's no icon either.
+    @Test func blankOrMacOSNameClearsTheName() throws {
+        let store = RulesStore(fileURL: fileURL)
+        try store.setName("Desk", deviceUID: "modi", deviceName: "Schiit Modi")
+        try store.setName("   ", deviceUID: "modi", deviceName: "Schiit Modi")
+        #expect(store.deviceSettings.isEmpty)
+
+        try FileManager.default.removeItem(at: fileURL)
+        try store.setName("Schiit Modi", deviceUID: "modi", deviceName: "Schiit Modi")  // nothing to save
+        #expect(store.deviceSettings.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: fileURL.path))
+
+        try store.setIcon(.tv, deviceUID: "lg", deviceName: "LG")
+        try store.setName("Monitor", deviceUID: "lg", deviceName: nil)  // renamed while unplugged: "LG" stays
+        try store.setName(nil, deviceUID: "lg", deviceName: nil)
+        #expect(store.deviceSettings == [DeviceSettings(deviceUID: "lg", deviceName: "LG", icon: "tv")])
+    }
+
+    /// A hand-edited blank name is no name.
+    @Test func handWrittenBlankNameIsMacOSName() throws {
+        try write(#"{ "version": 1, "rules": [], "deviceSettings": [ { "deviceUID": "lg", "name": " " } ] }"#)
+        let store = RulesStore(fileURL: fileURL)
+        #expect(store.loadError == nil)
+        #expect(store.customName(forDeviceUID: "lg") == nil)
     }
 
     /// A misspelt SF Symbol name doesn't fail anywhere: the panel would just show nothing.

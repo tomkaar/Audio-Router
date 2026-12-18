@@ -15,6 +15,7 @@ Click the AudioRouter icon in the menu bar, a line splitting into two arrows.
 | **Output Devices** | Every output device, the default first, with a slider and a mute button for the device's own volume. Badges show *Default*, *Volume Keys* (the device the keys control) and *Hidden*. Devices without a volume control (often HDMI or DisplayPort) say so |
 | A device's icon | Click it to pick another icon: speakers, HomePod, headphones, earbuds, AirPods, laptop, display, TV, AirPlay. **Automatic** goes back to the one AudioRouter picks from how the device is connected (USB, Bluetooth, HDMI, …). Saved in `settings.json` |
 | 👁 next to Output Devices | **Show in Lists**: every device as a checklist; uncheck one to hide it from the panel, Raycast's lists and the widgets, check it to show it again. Unplugged hidden devices are listed too. The eye is crossed out while any device is hidden. Right-clicking a device also offers **Hide Device** (or **Show Device**) |
+| Renaming a device | Right-click it ▸ **Rename…**: the name becomes a text field. Return saves, Esc keeps the old name; an empty name goes back to macOS's. The new name shows everywhere: the panel, Raycast's lists, the widgets and the volume overlay. **Reset to macOS Name** in the same menu undoes it, and hovering a renamed device shows macOS's name. Saved in `settings.json` |
 | ⌨ next to Output Devices | **Volume Keys Control**: pick the device the volume keys control, or *System Default* to give them back to macOS. Green while a device is set |
 | **Routed Apps** | Each routed app with its status (*Active*, *Waiting for App*, *Device Missing*, *No Permission*, *Error*) and ▶ while it plays. Under it, every device it plays on, with a slider and mute button for the app's level there. Dragging plays the new level at once; it's saved when you let go |
 | 🔈 on an app | The devices it plays on, as a checklist: check one to add it at 100 %, uncheck to remove it (the last one stops routing the app). **Stop Routing** at the bottom |
@@ -74,6 +75,8 @@ keys back to macOS. The panel's ⌨ menu does the same.
 - Taking the keys needs **Accessibility** (System Settings ▸ Privacy & Security ▸ Accessibility). AudioRouter asks
   the first time you pick a device, and only uses it while one is set.
 - ⌥⇧ + a volume key gives quarter steps, as on macOS.
+- **⌘E Rename…** gives a device a name of its own, as the panel's Rename… does: leave the field empty for macOS's
+  name. A renamed device shows macOS's name under it (and is found by it), and has **Reset to macOS Name**.
 
 ## Volume overlay
 

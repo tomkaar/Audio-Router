@@ -18,7 +18,7 @@ struct StatusDetailsMenu: View {
             Text(verbatim: "API: \(model.apiStatus)")
             Text(verbatim: "System Audio Recording: \(permissionLine)")
             if let active = model.store.activeAudioDevice {
-                Text(verbatim: "Volume keys: \(active.deviceName ?? active.deviceUID) · \(volumeKeysLine)")
+                Text(verbatim: "Volume keys: \(model.deviceName(uid: active.deviceUID, remembered: active.deviceName) ?? active.deviceUID) · \(volumeKeysLine)")
             }
             Text(verbatim: "Updates: \(updatesLine)")
             Button("Check for Updates Now") { Task { await model.updates.checkNow(userInitiated: true) } }
@@ -209,7 +209,7 @@ extension AppModel {
         let current = output.resolvedUID(defaultOutputUID: devices.defaultOutputUID)
         let name = current.flatMap { devices.device(withUID: $0)?.name }
         return switch output {
-        case .device(let uid): name ?? "\(uid) (not connected)"
+        case .device(let uid): name ?? "\(deviceName(uid: uid) ?? uid) (not connected)"
         case .systemDefault: "default (\(name ?? "none"))"
         }
     }

@@ -20,6 +20,8 @@ import {
   putRule,
   putSystemVolume,
   putDeviceVolume,
+  putDeviceName,
+  deleteDeviceName,
   hideDevice,
   putSettings,
   showDevice,
@@ -112,6 +114,23 @@ test("putDeviceVolume sends PUT /v1/devices/{uid}/volume with the UID encoded", 
   assert.equal(received.method, "PUT");
   assert.equal(received.url, "/v1/devices/AppleUSBAudioEngine%3AApple%2C%20Inc.%3AEarPods%3A1/volume");
   assert.deepEqual(JSON.parse(received.body), { muted: true });
+});
+
+test("putDeviceName sends PUT /v1/devices/{uid}/name with the name", async () => {
+  const uid = "AppleUSBAudioEngine:Apple, Inc.:EarPods:1";
+  const device = { uid, name: "Desk", systemName: "EarPods", transport: "usb", isDefault: false };
+  const received = await fakeHelper(200, device);
+  assert.deepEqual(await putDeviceName(uid, "Desk", { socketPath }), device);
+  assert.equal(received.method, "PUT");
+  assert.equal(received.url, "/v1/devices/AppleUSBAudioEngine%3AApple%2C%20Inc.%3AEarPods%3A1/name");
+  assert.deepEqual(JSON.parse(received.body), { name: "Desk" });
+});
+
+test("deleteDeviceName sends DELETE /v1/devices/{uid}/name and resolves on 204", async () => {
+  const received = await fakeHelper(204);
+  assert.equal(await deleteDeviceName("LG, Inc.:1", { socketPath }), undefined);
+  assert.equal(received.method, "DELETE");
+  assert.equal(received.url, "/v1/devices/LG%2C%20Inc.%3A1/name");
 });
 
 // One fake helper per test: afterEach closes it, so a second one in the same test would keep the run open.
@@ -279,7 +298,11 @@ test("subscribeToState waits for a helper that isn't running yet", async () => {
   const late = path.join(os.tmpdir(), `ar-sse-late-${process.pid}.sock`);
   fs.rmSync(late, { force: true });
   const versions: string[] = [];
-  const subscription = subscribeToState((s) => versions.push(s.version), { socketPath: late, retryMs: 20, maxRetryMs: 40 });
+  const subscription = subscribeToState((s) => versions.push(s.version), {
+    socketPath: late,
+    retryMs: 20,
+    maxRetryMs: 40,
+  });
   try {
     await new Promise((resolve) => setTimeout(resolve, 80)); // a few attempts fail with ENOENT
     assert.equal(versions.length, 0);

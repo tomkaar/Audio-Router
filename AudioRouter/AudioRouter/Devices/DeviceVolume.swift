@@ -12,6 +12,11 @@ struct DeviceVolume: Equatable, Sendable {
     var volume: Double?
     /// nil if the device can't mute.
     var muted: Bool?
+
+    /// The same reading under another name (the user's, see `AppModel.named`).
+    func named(_ name: String) -> DeviceVolume {
+        DeviceVolume(deviceUID: deviceUID, deviceName: name, volume: volume, muted: muted)
+    }
 }
 
 /// Which device a `DeviceVolumeControl` follows.

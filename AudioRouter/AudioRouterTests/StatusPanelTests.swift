@@ -272,16 +272,45 @@ struct StatusPanelTests {
         try model.setDeviceHidden(false, uid: speakers.uid)  // not hidden: nothing to do, no error
     }
 
-    // MARK: - Device icons
+    // MARK: - Device icons and names
 
     /// Picking an icon remembers the device's name with it; Automatic removes it again.
     @Test func pickAndResetADevicesIcon() throws {
         try model.setDeviceIcon(.headphones, uid: speakers.uid)
-        #expect(model.store.deviceIcons == [CustomDeviceIcon(deviceUID: speakers.uid, deviceName: speakers.name,
-                                                             icon: "headphones")])
+        #expect(model.store.deviceSettings == [DeviceSettings(deviceUID: speakers.uid, deviceName: speakers.name,
+                                                              icon: "headphones")])
         #expect(model.store.icon(forDeviceUID: speakers.uid) == .headphones)
         try model.setDeviceIcon(nil, uid: speakers.uid)
-        #expect(model.store.deviceIcons.isEmpty)
+        #expect(model.store.deviceSettings.isEmpty)
+    }
+
+    /// The device list carries the name, sorted by it, with macOS's kept in `systemName`.
+    @Test func renamedDeviceIsListedUnderItsName() throws {
+        try model.setDeviceName("  AAAA Desk ", uid: speakers.uid)
+        let renamed = try #require(model.devices.device(withUID: speakers.uid))
+        #expect(renamed.name == "AAAA Desk")
+        #expect(renamed.systemName == speakers.systemName)
+        #expect(model.devices.devices.first?.uid == speakers.uid)  // sorted by the name shown
+        #expect(model.devices.systemDevices.first { $0.uid == speakers.uid }?.name == speakers.systemName)
+    }
+
+    /// Whoever observes `devices` (the panel, the event stream) hears about a rename, though it's the store that
+    /// changed: the getter reads the store, so observation tracks it too.
+    @Test func renamingNotifiesDeviceListObservers() throws {
+        final class Flag: @unchecked Sendable { var fired = false }
+        let flag = Flag()
+        withObservationTracking { _ = model.devices.devices } onChange: { flag.fired = true }
+        try model.setDeviceName("Desk", uid: speakers.uid)
+        #expect(flag.fired)
+    }
+
+    /// Renaming saves the name next to macOS's; nil goes back to macOS's name.
+    @Test func renameAndResetADevice() throws {
+        try model.setDeviceName("Desk", uid: speakers.uid)
+        #expect(model.store.deviceSettings == [DeviceSettings(deviceUID: speakers.uid, deviceName: speakers.name,
+                                                              name: "Desk")])
+        try model.setDeviceName(nil, uid: speakers.uid)
+        #expect(model.store.deviceSettings.isEmpty)
     }
 
     /// An unplugged device can be hidden too; it has no name to remember.
@@ -297,13 +326,16 @@ struct StatusPanelTests {
         let choices = StatusMenu.visibilityChoices(
             devices: [device("earpods"), device("lg"), device("speakers")],
             defaultOutputUID: "speakers",
-            hidden: [HiddenDevice(deviceUID: "lg", deviceName: "LG"), HiddenDevice(deviceUID: "tv", deviceName: "TV")]
+            hidden: [HiddenDevice(deviceUID: "lg", deviceName: "LG"), HiddenDevice(deviceUID: "tv", deviceName: "TV"),
+                     HiddenDevice(deviceUID: "dac", deviceName: "Schiit Modi")],
+            customName: { $0 == "dac" ? "Desk" : nil }
         )
         #expect(choices == [
             .init(deviceUID: "speakers", title: "Speakers", isShown: true),  // the default first
             .init(deviceUID: "earpods", title: "Earpods", isShown: true),
             .init(deviceUID: "lg", title: "Lg", isShown: false),            // connected: its current name
             .init(deviceUID: "tv", title: "TV (not connected)", isShown: false),
+            .init(deviceUID: "dac", title: "Desk (not connected)", isShown: false),  // the user's name wins
         ])
     }
 }

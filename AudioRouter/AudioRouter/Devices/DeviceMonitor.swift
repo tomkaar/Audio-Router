@@ -8,14 +8,34 @@ import Observation
 ///   - `kAudioHardwarePropertyDevices`: the device list changed (connect/disconnect)
 ///   - `kAudioHardwarePropertyDefaultOutputDevice`: the default output changed
 /// Both trigger the same debounced refresh, which re-reads everything (listeners only say "something changed").
+///
+/// Names: `devices` carries the names the user gave devices (`customName`, from settings.json), so every list, the
+/// API and Raycast show them without each having to look them up. `systemDevices` is what CoreAudio says.
 @MainActor
 @Observable
 final class DeviceMonitor {
-    private(set) var devices: [AudioDevice] = []
+    /// The output devices as CoreAudio lists them, with macOS's names, sorted by them.
+    private(set) var systemDevices: [AudioDevice] = []
     private(set) var defaultOutputUID: String?
     /// Set when the device list couldn't be read or listening couldn't start.
     private(set) var lastError: String?
 
+    /// The user's name for a device UID, or nil for macOS's.
+    @ObservationIgnored private let customName: @MainActor (String) -> String?
+
+    /// - Parameter customName: looked up each time `devices` is read. When it reads observable state (the
+    ///   `RulesStore`), whoever observes `devices` also sees renames: observation tracks every observable property
+    ///   read while the getter runs, the store's included.
+    init(customName: @escaping @MainActor (String) -> String? = { _ in nil }) {
+        self.customName = customName
+    }
+
+    /// The output devices under the names AudioRouter shows (the user's, else macOS's), sorted by those names.
+    var devices: [AudioDevice] {
+        systemDevices
+            .map { $0.named(customName($0.uid)) }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
     @ObservationIgnored private var listeners: [PropertyListener] = []
     @ObservationIgnored private let debouncer = Debouncer(delay: .milliseconds(50))
 
@@ -33,7 +53,7 @@ final class DeviceMonitor {
                     MainActor.assumeIsolated { self?.scheduleRefresh() }
                 }
             }
-            Log.devices.info("Device monitor started: \(self.devices.count) output devices")
+            Log.devices.info("Device monitor started: \(self.systemDevices.count) output devices")
         } catch {
             listeners = []
             lastError = String(describing: error)
@@ -47,9 +67,9 @@ final class DeviceMonitor {
         debouncer.cancel()
     }
 
-    /// Looks a device up by its stable UID in the current list.
+    /// Looks a device up by its stable UID in the current list, under the name AudioRouter shows.
     func device(withUID uid: String) -> AudioDevice? {
-        devices.first { $0.uid == uid }
+        systemDevices.first { $0.uid == uid }.map { $0.named(customName(uid)) }
     }
 
     // MARK: - Private
@@ -65,7 +85,7 @@ final class DeviceMonitor {
             let newDevices = try AudioDevice.currentOutputDevices()
             let newDefault = try? AudioObjectID.readDefaultOutputDevice().readDeviceUID()
 
-            let diff = DeviceListDiff(old: devices, new: newDevices)
+            let diff = DeviceListDiff(old: systemDevices, new: newDevices)
             for device in diff.added {
                 Log.devices.info("Connected: \(device.name, privacy: .public) [\(device.uid, privacy: .public)]")
             }
@@ -76,7 +96,7 @@ final class DeviceMonitor {
                 Log.devices.info("Default output: \(newDefault ?? "none", privacy: .public)")
             }
 
-            if newDevices != devices { devices = newDevices }
+            if newDevices != systemDevices { systemDevices = newDevices }
             if newDefault != defaultOutputUID { defaultOutputUID = newDefault }
             lastError = nil
         } catch {

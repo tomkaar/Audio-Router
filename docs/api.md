@@ -55,12 +55,13 @@ Every non-2xx response has this body:
 |---|---|---|
 | 400 | `invalid_body` | `PUT` body isn't JSON or has a field of the wrong type; `deviceUID` is empty; both `deviceUID` and `followsSystemDefault: true`; `followsSystemDefault: false` without `deviceUID`; a new rule without either |
 | 400 | `invalid_volume` | `volume` is outside 0…1 |
+| 400 | `invalid_name` | `PUT /v1/devices/{deviceUID}/name` with a name over 100 characters |
 | 400 | `no_default_output` | `PUT /v1/system-volume` while there's no default output device |
 | 400 | `volume_unsupported` | `PUT /v1/system-volume` or `/v1/devices/{deviceUID}/volume`: the device has no (settable) volume or mute control |
 | 500 | `coreaudio_error` | a device's volume couldn't be set (the message has the CoreAudio error) |
 | 400 | `invalid_bundle_id` | the `{bundleId}` path segment isn't a bundle ID |
 | 400 | `device_not_found` | `deviceUID` isn't a connected output device right now (rules, a new destination, active device) |
-| 404 | `device_not_found` | `PUT /v1/devices/{deviceUID}/volume` for a device that isn't connected (the path names it, hence 404) |
+| 404 | `device_not_found` | `PUT /v1/devices/{deviceUID}/volume` or `/name` for a device that isn't connected (the path names it, hence 404) |
 | 400 | `invalid_device` | the `{device}` path segment of a destination, or the `{deviceUID}` of a hidden device, is empty |
 | 404 | `rule_not_found` | `PUT /v1/rules/{bundleId}/destinations/…` for an app without a rule |
 | 400 | `bad_request` | malformed HTTP (request line, header, `Content-Length`, percent-encoding) |
@@ -85,9 +86,9 @@ Everything a client shows, in one response.
   "version": "0.1.0",
   "permission": "granted",
   "devices": [
-    { "uid": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1", "name": "EarPods", "transport": "usb", "isDefault": false, "volume": 0.5, "muted": false, "isHidden": false },
-    { "uid": "1E6DD35B-0000-0000-0220-0104B5462778_0C80D020", "name": "LG ULTRAGEAR", "transport": "displayport", "isDefault": false, "isHidden": true },
-    { "uid": "BuiltInSpeakerDevice", "name": "MacBook Pro Speakers", "transport": "built-in", "isDefault": true, "volume": 0.6, "muted": false, "isHidden": false }
+    { "uid": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1", "name": "Desk EarPods", "systemName": "EarPods", "transport": "usb", "isDefault": false, "volume": 0.5, "muted": false, "isHidden": false },
+    { "uid": "1E6DD35B-0000-0000-0220-0104B5462778_0C80D020", "name": "LG ULTRAGEAR", "systemName": "LG ULTRAGEAR", "transport": "displayport", "isDefault": false, "isHidden": true },
+    { "uid": "BuiltInSpeakerDevice", "name": "MacBook Pro Speakers", "systemName": "MacBook Pro Speakers", "transport": "built-in", "isDefault": true, "volume": 0.6, "muted": false, "isHidden": false }
   ],
   "apps": [
     { "bundleId": "com.apple.Music", "name": "Music", "isPlaying": true },
@@ -134,8 +135,10 @@ Everything a client shows, in one response.
 |---|---|
 | `version` | helper version (`CFBundleShortVersionString`) |
 | `permission` | see [Permission](#permission). Anything but `granted` means nothing is routed |
-| `devices` | connected output devices, sorted by name. Excludes input-only devices, devices CoreAudio itself hides, and AudioRouter's own internal devices. Includes devices hidden with `PUT /v1/hidden-devices/…`, marked `isHidden` |
+| `devices` | connected output devices, sorted by `name`. Excludes input-only devices, devices CoreAudio itself hides, and AudioRouter's own internal devices. Includes devices hidden with `PUT /v1/hidden-devices/…`, marked `isHidden` |
 | `devices[].uid` | stable identifier; survives reconnects and reboots. Use it in `PUT` |
+| `devices[].name` | the name to show: the one the user gave the device in AudioRouter, else macOS's (see [Device names](#device-names)) |
+| `devices[].systemName` | macOS's name for the device, from its driver. The same as `name` unless the device was renamed. Absent from helpers older than renaming |
 | `devices[].transport` | see [Transport](#transport) |
 | `devices[].isDefault` | the output selected in System Settings ▸ Sound. At most one device |
 | `devices[].volume` | optional: the device's **own** volume, 0…1 (what Control Center or the volume keys change for it), read live. Absent if it has no volume control (often HDMI/DisplayPort), or for a moment after it's plugged in |
@@ -158,11 +161,11 @@ Everything a client shows, in one response.
 | `systemVolume.volume` | optional: 0…1, as the system slider shows it. Absent if the device has no volume control (often HDMI/DisplayPort) |
 | `systemVolume.muted` | optional: absent if the device can't mute |
 | `activeAudioDevice` | optional: the device the volume keys control instead of the default output (see [Active audio device](#active-audio-device)). Absent when not set |
-| `activeAudioDevice.deviceName` | optional: the connected device's name, or the remembered one while it's unplugged |
+| `activeAudioDevice.deviceName` | optional: the name to show (as `devices[].name`), or the remembered one while it's unplugged |
 | `activeAudioDevice.isConnected` | `false` while it's unplugged; the keys then work as usual until it's back |
 | `activeAudioDevice.volume` | optional: the device's own volume, 0…1, read live. Absent while unplugged, or if the device has no volume control (the up/down keys then go to macOS) |
 | `activeAudioDevice.muted` | optional: absent while unplugged, or if the device can't mute (the mute key then goes to macOS) |
-| `hiddenDevices` | every hidden device, connected or not, in the order they were hidden; empty when none is. Each has `deviceUID`, `deviceName` (optional: the connected name, else the remembered one) and `isConnected`. Lists the unplugged ones too, so they can be shown again |
+| `hiddenDevices` | every hidden device, connected or not, in the order they were hidden; empty when none is. Each has `deviceUID`, `deviceName` (optional: the name to show, else the remembered one) and `isConnected`. Lists the unplugged ones too, so they can be shown again |
 | `settings` | the user's preferences for the helper, saved in settings.json (see `PUT /v1/settings`) |
 | `settings.showVolumeHUD` | `true` (the default, also for a settings.json without it): AudioRouter shows its own volume overlay for the volume keys it takes. `false`: no overlay for those keys |
 | `settings.volumeHUDPosition` | where that overlay shows, under the menu bar of the screen with the mouse: `topLeft`, `topMiddle` or `topRight` (the default, also for a settings.json without it or with a value this version doesn't know). Absent from helpers older than the setting |
@@ -231,6 +234,25 @@ Both fields optional and independent, as above. Response `200`: the device as li
 with its new `volume` and `muted`. The change also reaches `GET /v1/events`, like any other change to a device's level.
 
 Errors: `invalid_body`, `invalid_volume`, `device_not_found` (404), `volume_unsupported`, `coreaudio_error`.
+
+### `PUT /v1/devices/{deviceUID}/name`
+
+Gives a connected output device AudioRouter's own name (see [Device names](#device-names)), as the menu bar panel's
+Rename… does. Percent-encode the UID, as for the volume.
+
+```json
+{ "name": "Desk Speakers" }
+```
+
+The name is trimmed. Blank, or macOS's own name, goes back to macOS's name. At most 100 characters. Saved in
+settings.json. Response `200`: the device as listed in `/v1/state` `devices[]`, with its new `name`. The change
+reaches `GET /v1/events`.
+
+Errors: `invalid_body` (no `name` string), `invalid_name` (too long), `device_not_found` (404), `save_failed`.
+
+### `DELETE /v1/devices/{deviceUID}/name`
+
+Back to macOS's name. Any UID, connected or not. Response `204`, whether or not the device was renamed.
 
 ### `PUT /v1/active-device`
 
@@ -440,6 +462,15 @@ other device; hiding is for clients:
 - **Keep it** where it's already in use: a rule routed to it (it keeps playing there, and its row names it), the system
   volume if macOS makes it the default output, the active audio device if it is one.
 
+### Device names
+
+macOS doesn't let apps rename most output devices, so AudioRouter keeps its own names (renamed in the menu bar
+panel or with [`PUT /v1/devices/{deviceUID}/name`](#put-v1devicesdeviceuidname), saved in settings.json). Every name the API gives for a device is the name to show: `devices[].name`, a rule's
+and destination's `deviceName`, `systemVolume.deviceName`, `activeAudioDevice.deviceName` and
+`hiddenDevices[].deviceName`. Where unplugged devices are named (`activeAudioDevice`, `hiddenDevices`), a renamed one
+keeps its name. Only `devices[].systemName` is always macOS's. A rename is a state change like any other:
+`GET /v1/events` sends it.
+
 ### Transport
 
 `built-in`, `usb`, `bluetooth`, `bluetooth-le`, `hdmi`, `displayport`, `airplay`, `thunderbolt`, `virtual`,
@@ -460,6 +491,7 @@ export type Transport =
 export interface Device {
   uid: string;
   name: string;
+  systemName?: string;
   transport: Transport;
   isDefault: boolean;
   volume?: number;

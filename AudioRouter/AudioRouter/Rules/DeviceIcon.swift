@@ -48,21 +48,3 @@ enum DeviceIcon: String, CaseIterable, Sendable {
         }
     }
 }
-
-/// A device's chosen icon, saved in settings.json as the top-level `deviceIcons` list; absent (or empty) means every
-/// device shows its automatic icon.
-///
-/// ```json
-/// "deviceIcons" : [ { "deviceName" : "Schiit Modi", "deviceUID" : "AppleUSBAudioEngine:…", "icon" : "headphones" } ]
-/// ```
-///
-/// `icon` stays a plain string, not a `DeviceIcon`: a value this version doesn't know (a typo, or a newer version's
-/// icon) then can't make the whole file unreadable. It shows as the automatic icon, and stays in the file untouched.
-struct CustomDeviceIcon: Codable, Hashable, Sendable {
-    /// The device's UID: what identifies it across replugs and reboots.
-    let deviceUID: String
-    /// Remembered so the file says which device this is, also while it's unplugged.
-    var deviceName: String?
-    /// A `DeviceIcon` raw value.
-    var icon: String
-}

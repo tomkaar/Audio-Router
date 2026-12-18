@@ -158,6 +158,15 @@ struct VolumeKeysModelTests {
         #expect(hud.shown.count == 2)
     }
 
+    /// The overlay says the name the user gave the device, not macOS's (the reading comes with macOS's).
+    @Test func overlayShowsTheDevicesCustomName() throws {
+        try setActive()
+        activeVolume.current = earpods
+        try model.store.setName("Desk", deviceUID: "earpods", deviceName: "EarPods")
+        _ = model.handleVolumeKey(.init(key: .up, isDown: true))
+        #expect(hud.shown.map(\.deviceName) == ["Desk"])
+    }
+
     /// The overlay goes where the setting says, read at each press (a change applies to the next one).
     @Test func overlayShowsAtTheSettingsPosition() throws {
         try setActive()

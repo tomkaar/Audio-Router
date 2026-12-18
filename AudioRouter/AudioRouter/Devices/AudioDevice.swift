@@ -10,9 +10,29 @@ struct AudioDevice: Identifiable, Hashable, Sendable {
 
     let uid: String
     let objectID: AudioDeviceID
-    let name: String
+    /// The name AudioRouter shows everywhere: the user's own (settings.json `deviceSettings`), else `systemName`.
+    /// `DeviceMonitor.devices` fills it in; a device read straight from CoreAudio has `systemName` here.
+    private(set) var name: String
+    /// macOS's name for the device, from its driver. What settings.json remembers it by.
+    let systemName: String
     let transport: Transport
     let outputChannels: Int
+
+    init(uid: String, objectID: AudioDeviceID, name: String, transport: Transport, outputChannels: Int) {
+        self.uid = uid
+        self.objectID = objectID
+        self.name = name
+        self.systemName = name
+        self.transport = transport
+        self.outputChannels = outputChannels
+    }
+
+    /// The same device under the user's name, or macOS's again with nil.
+    func named(_ customName: String?) -> AudioDevice {
+        var copy = self
+        copy.name = customName ?? systemName
+        return copy
+    }
 
     /// Prefix for the private aggregate devices AudioRouter creates (step 1.4). They are private, but still visible to
     /// our own process, so we filter them out. Orphan cleanup (step 2.7) also finds leftovers by this prefix.

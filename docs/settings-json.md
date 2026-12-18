@@ -1,7 +1,7 @@
 # settings.json
 
 Everything AudioRouter remembers is in `~/Library/Application Support/AudioRouter/settings.json`: the rules, the device
-the volume keys control, hidden devices, device icons and settings. The panel's **Show settings.json** reveals it in Finder.
+the volume keys control, hidden devices, device icons and names, and settings. The panel's **Show settings.json** reveals it in Finder.
 
 It can be edited by hand. Relaunch AudioRouter afterwards: it reads the file at startup.
 
@@ -18,7 +18,9 @@ It can be edited by hand. Relaunch AudioRouter afterwards: it reads the file at 
   ],
   "activeAudioDevice" : { "deviceUID" : "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1", "deviceName" : "EarPods" },
   "hiddenDevices" : [ { "deviceUID" : "1E6DD35B-0000-0000-0220-0104B5462778_0C80D020", "deviceName" : "LG ULTRAGEAR" } ],
-  "deviceIcons" : [ { "deviceUID" : "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1", "deviceName" : "EarPods", "icon" : "earbuds" } ],
+  "deviceSettings" : [
+    { "deviceUID" : "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1", "deviceName" : "EarPods", "icon" : "earbuds", "name" : "Desk EarPods" }
+  ],
   "settings" : { "showVolumeHUD" : true, "volumeHUDPosition" : "topRight" }
 }
 ```
@@ -31,7 +33,9 @@ It can be edited by hand. Relaunch AudioRouter afterwards: it reads the file at 
 | `helperBundleIDs` | Filled in automatically: helper processes learned for the app (Chrome's, say) |
 | `activeAudioDevice` | Optional: the device the volume keys control instead of the default output. `deviceName` is remembered for while it's unplugged |
 | `hiddenDevices` | Optional: devices left out of the device lists ([Hidden devices](usage.md#hidden-devices)) |
-| `deviceIcons` | Optional: icons picked in the panel instead of the automatic one. `icon` is one of `speaker`, `hifiSpeaker`, `stereoSpeakers`, `homePod`, `headphones`, `earbuds`, `airPods`, `laptop`, `display`, `tv`, `airPlay`; any other value shows the automatic icon |
+| `deviceSettings` | Optional: what you changed about a device in the panel, one entry per device. `deviceName` is macOS's name, remembered so the file says which device it is |
+| `deviceSettings[].icon` | Optional: the icon instead of the automatic one. One of `speaker`, `hifiSpeaker`, `stereoSpeakers`, `homePod`, `headphones`, `earbuds`, `airPods`, `laptop`, `display`, `tv`, `airPlay`; any other value shows the automatic icon |
+| `deviceSettings[].name` | Optional: the device's name everywhere AudioRouter shows it (the panel, Raycast, the widgets, the volume overlay) instead of macOS's. Missing or blank = macOS's name |
 | `settings.showVolumeHUD` | The [volume overlay](usage.md#volume-overlay) on or off. Missing = on |
 | `settings.volumeHUDPosition` | `topLeft`, `topMiddle` or `topRight`. Missing, or a value AudioRouter doesn't know, = `topRight` |
 

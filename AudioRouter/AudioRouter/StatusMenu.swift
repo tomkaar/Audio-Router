@@ -17,6 +17,8 @@ struct StatusMenu: View {
     /// Whether Output Devices and Routed Apps are collapsed (their titles were clicked). Remembered; see `Collapsible`.
     @State private var devicesCollapsed = Collapsible.isCollapsed(.outputDevices)
     @State private var rulesCollapsed = Collapsible.isCollapsed(.routedApps)
+    /// The device whose name is a text field right now (right-click ▸ Rename…); nil = none.
+    @State private var renamingUID: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -36,9 +38,11 @@ struct StatusMenu: View {
         .onChange(of: rulesCollapsed) { Collapsible.save(rulesCollapsed, .routedApps) }
         // The panel is this app's only window that takes focus: it becoming key means it was opened again.
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in refresh() }
-        // And losing key means it closed: stop asking the players what they're playing.
+        // And losing key means it closed: stop asking the players what they're playing, and drop a rename that
+        // wasn't finished (it would still be open next time; Esc may close the panel before the field sees it).
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in
             model.media.stopPolling()
+            renamingUID = nil
         }
     }
 
@@ -158,7 +162,12 @@ struct StatusMenu: View {
         return VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 8) {
                 iconMenu(device)
-                Text(verbatim: device.name).lineLimit(1).truncationMode(.tail)
+                DeviceNameLabel(name: device.name, systemName: device.systemName, isEditing: Binding(
+                    get: { renamingUID == device.uid },
+                    set: { if !$0 { renamingUID = nil } }
+                )) { name in
+                    perform { try model.setDeviceName(name, uid: device.uid) }
+                }
                 if isDefault { Badge("Default") }
                 if isActive { Badge("Volume Keys", tint: .green) }
                 if model.store.isHidden(deviceUID: device.uid) { Badge("Hidden") }
@@ -174,6 +183,13 @@ struct StatusMenu: View {
         }
         .font(.callout)
         .contextMenu {
+            Button("Rename…") { renamingUID = device.uid }
+            if model.store.customName(forDeviceUID: device.uid) != nil {
+                Button("Reset to macOS Name (\(device.systemName))") {
+                    perform { try model.setDeviceName(nil, uid: device.uid) }
+                }
+            }
+            Divider()
             let hidden = model.store.isHidden(deviceUID: device.uid)
             Button(hidden ? "Show Device" : "Hide Device") {
                 perform { try model.setDeviceHidden(!hidden, uid: device.uid) }
@@ -221,7 +237,8 @@ struct StatusMenu: View {
     /// *Hidden* badge, until it isn't. The eye is crossed out while any device is hidden.
     private var visibilityMenu: some View {
         let choices = Self.visibilityChoices(devices: deviceMonitor.devices, defaultOutputUID: deviceMonitor.defaultOutputUID,
-                                             hidden: model.store.hiddenDevices)
+                                             hidden: model.store.hiddenDevices,
+                                             customName: { model.store.customName(forDeviceUID: $0) })
         return Menu {
             Section("Show in Lists") {
                 ForEach(choices, id: \.deviceUID) { choice in
@@ -249,16 +266,17 @@ struct StatusMenu: View {
     }
 
     /// Every connected device, the default first (checked unless hidden), then the hidden ones that are unplugged
-    /// (unchecked, named from settings.json), so they can be shown again too.
+    /// (unchecked, named from settings.json: the user's name, else the remembered one), so they can be shown again too.
     nonisolated static func visibilityChoices(devices: [AudioDevice], defaultOutputUID: String?,
-                                              hidden: [HiddenDevice]) -> [VisibilityChoice] {
+                                              hidden: [HiddenDevice],
+                                              customName: (String) -> String? = { _ in nil }) -> [VisibilityChoice] {
         let hiddenUIDs = Set(hidden.map(\.deviceUID))
         let defaultFirst = devices.filter { $0.uid == defaultOutputUID } + devices.filter { $0.uid != defaultOutputUID }
         let connected = defaultFirst.map {
             VisibilityChoice(deviceUID: $0.uid, title: $0.name, isShown: !hiddenUIDs.contains($0.uid))
         }
         let unplugged = hidden.filter { hidden in !devices.contains { $0.uid == hidden.deviceUID } }.map {
-            VisibilityChoice(deviceUID: $0.deviceUID, title: "\($0.deviceName ?? $0.deviceUID) (not connected)",
+            VisibilityChoice(deviceUID: $0.deviceUID, title: "\(customName($0.deviceUID) ?? $0.deviceName ?? $0.deviceUID) (not connected)",
                              isShown: false)
         }
         return connected + unplugged
@@ -269,7 +287,8 @@ struct StatusMenu: View {
     private var volumeKeysMenu: some View {
         let choices = Self.volumeKeysChoices(active: model.store.activeAudioDevice, devices: deviceMonitor.devices,
                                              defaultOutputUID: deviceMonitor.defaultOutputUID,
-                                             isHidden: { model.store.isHidden(deviceUID: $0) })
+                                             isHidden: { model.store.isHidden(deviceUID: $0) },
+                                             customName: { model.store.customName(forDeviceUID: $0) })
         return Menu {
             Section("Volume Keys Control") {
                 ForEach(choices, id: \.deviceUID) { choice in
@@ -309,7 +328,8 @@ struct StatusMenu: View {
     /// the one set, or the default output.
     nonisolated static func volumeKeysChoices(active: ActiveAudioDevice?, devices: [AudioDevice],
                                               defaultOutputUID: String?,
-                                              isHidden: (String) -> Bool) -> [VolumeKeysChoice] {
+                                              isHidden: (String) -> Bool,
+                                              customName: (String) -> String? = { _ in nil }) -> [VolumeKeysChoice] {
         let defaultName = devices.first { $0.uid == defaultOutputUID }?.name
         var choices = [VolumeKeysChoice(deviceUID: nil,
                                         title: defaultName.map { "System Default (\($0))" } ?? "System Default",
@@ -322,7 +342,7 @@ struct StatusMenu: View {
         }
         if let active, !devices.contains(where: { $0.uid == active.deviceUID }) {
             choices.append(VolumeKeysChoice(deviceUID: active.deviceUID,
-                                            title: "\(active.deviceName ?? active.deviceUID) (not connected)",
+                                            title: "\(customName(active.deviceUID) ?? active.deviceName ?? active.deviceUID) (not connected)",
                                             isChecked: true))
         }
         return choices
@@ -429,7 +449,8 @@ struct StatusMenu: View {
         let bundleID = rule.bundleID
         let choices = Self.deviceChoices(for: rule, devices: deviceMonitor.devices,
                                          defaultOutputUID: deviceMonitor.defaultOutputUID,
-                                         isHidden: { model.store.isHidden(deviceUID: $0) })
+                                         isHidden: { model.store.isHidden(deviceUID: $0) },
+                                         customName: { model.store.customName(forDeviceUID: $0) })
         return Menu {
             Section("Play On") {
                 ForEach(choices, id: \.output) { choice in
@@ -465,7 +486,8 @@ struct StatusMenu: View {
     /// if it's in use: the app plays on it, or it's the default output (as in Raycast's Route to ▸). No rule (an app
     /// not routed yet): nothing checked.
     nonisolated static func deviceChoices(for rule: Rule?, devices: [AudioDevice], defaultOutputUID: String?,
-                                          isHidden: (String) -> Bool) -> [DeviceChoice] {
+                                          isHidden: (String) -> Bool,
+                                          customName: (String) -> String? = { _ in nil }) -> [DeviceChoice] {
         let defaultName = devices.first { $0.uid == defaultOutputUID }?.name
         var choices = [DeviceChoice(output: .systemDefault,
                                     title: defaultName.map { "System Default (\($0))" } ?? "System Default",
@@ -479,7 +501,8 @@ struct StatusMenu: View {
         }
         for destination in rule?.destinations ?? [] {
             guard case .device(let uid) = destination.output, !devices.contains(where: { $0.uid == uid }) else { continue }
-            choices.append(DeviceChoice(output: destination.output, title: "\(uid) (not connected)", isChecked: true))
+            choices.append(DeviceChoice(output: destination.output, title: "\(customName(uid) ?? uid) (not connected)",
+                                        isChecked: true))
         }
         return choices
     }

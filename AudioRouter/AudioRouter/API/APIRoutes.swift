@@ -43,6 +43,13 @@ extension AppModel {
             // Percent-decoded like a destination's device, so the client encodes the UID (encodeURIComponent).
             return putDeviceVolume(uid: segments[2], body: request.body)
 
+        case _ where segments.count == 4 && segments[0] == "v1" && segments[1] == "devices" && segments[3] == "name":
+            switch request.method {  // the UID percent-decoded, as for the volume
+            case "PUT": return putDeviceName(uid: segments[2], body: request.body)
+            case "DELETE": return deleteDeviceName(uid: segments[2])
+            default: return .methodNotAllowed(allow: ["PUT", "DELETE"])
+            }
+
         case ["v1", "settings"]:
             guard request.method == "PUT" else { return .methodNotAllowed(allow: ["PUT"]) }
             return putSettings(body: request.body)
@@ -127,7 +134,8 @@ extension AppModel {
 
     private func deviceForAPI(_ device: AudioDevice) -> API.Device {
         let level = deviceLevel(uid: device.uid)
-        return API.Device(uid: device.uid, name: device.name, transport: device.transport.apiCode,
+        return API.Device(uid: device.uid, name: device.name, systemName: device.systemName,
+                          transport: device.transport.apiCode,
                           isDefault: device.uid == devices.defaultOutputUID,
                           volume: level?.volume, muted: level?.muted,
                           isHidden: store.isHidden(deviceUID: device.uid))
@@ -135,7 +143,8 @@ extension AppModel {
 
     private func hiddenDeviceForAPI(_ hidden: HiddenDevice) -> API.HiddenDevice {
         let connected = devices.device(withUID: hidden.deviceUID)
-        return API.HiddenDevice(deviceUID: hidden.deviceUID, deviceName: connected?.name ?? hidden.deviceName,
+        return API.HiddenDevice(deviceUID: hidden.deviceUID,
+                                deviceName: deviceName(uid: hidden.deviceUID, remembered: hidden.deviceName),
                                 isConnected: connected != nil)
     }
 
@@ -144,13 +153,14 @@ extension AppModel {
         let connected = devices.device(withUID: active.deviceUID)
         // Only if it's about this device: right after a change, the volume control may still follow the previous one.
         let level = activeDeviceVolume.current.flatMap { $0.deviceUID == active.deviceUID ? $0 : nil }
-        return API.ActiveAudioDevice(deviceUID: active.deviceUID, deviceName: connected?.name ?? active.deviceName,
+        return API.ActiveAudioDevice(deviceUID: active.deviceUID,
+                                     deviceName: deviceName(uid: active.deviceUID, remembered: active.deviceName),
                                      isConnected: connected != nil, volume: level?.volume, muted: level?.muted,
                                      volumeKeys: volumeKeys.rawValue)
     }
 
     private func systemVolumeForAPI() -> API.SystemVolume? {
-        systemVolume.current.map {
+        systemVolume.current.map(named).map {
             API.SystemVolume(deviceUID: $0.deviceUID, deviceName: $0.deviceName, volume: $0.volume, muted: $0.muted)
         }
     }
@@ -291,6 +301,45 @@ extension AppModel {
 
     private func settingsForAPI() -> API.Settings {
         API.Settings(showVolumeHUD: store.settings.showVolumeHUD, volumeHUDPosition: store.settings.volumeHUDPosition)
+    }
+
+    // MARK: - PUT / DELETE /v1/devices/{deviceUID}/name
+
+    /// Longer names are refused: they'd only be cut off in every list.
+    static let maxDeviceNameLength = 100
+
+    /// Renames a connected device (the panel's Rename…), and answers with it as `/v1/state` lists it. Blank, or
+    /// macOS's own name, goes back to macOS's name (`RulesStore.setName`).
+    private func putDeviceName(uid: String, body: Data) -> HTTPResponse {
+        guard let put = try? JSONDecoder().decode(API.PutDeviceName.self, from: body) else {
+            return .error(.badRequest, code: "invalid_body", message: #"Expected a JSON body like {"name": "Desk Speakers"}"#)
+        }
+        guard put.name.count <= Self.maxDeviceNameLength else {
+            return .error(.badRequest, code: "invalid_name",
+                          message: "A device name can be at most \(Self.maxDeviceNameLength) characters")
+        }
+        guard devices.device(withUID: uid) != nil else {
+            return .error(.notFound, code: "device_not_found", message: "No connected output device with UID \(uid)")
+        }
+        do {
+            try setDeviceName(put.name, uid: uid)
+        } catch {
+            return .error(.internalServerError, code: "save_failed", message: "Couldn't save settings.json: \(error.localizedDescription)")
+        }
+        guard let renamed = devices.device(withUID: uid) else {
+            return .error(.notFound, code: "device_not_found", message: "No connected output device with UID \(uid)")
+        }
+        return Self.respond(json: deviceForAPI(renamed))
+    }
+
+    /// Back to macOS's name. Any UID, connected or not; 204 whether or not it was renamed, like the other DELETEs.
+    private func deleteDeviceName(uid: String) -> HTTPResponse {
+        do {
+            try setDeviceName(nil, uid: uid)
+        } catch {
+            return .error(.internalServerError, code: "save_failed", message: "Couldn't save settings.json: \(error.localizedDescription)")
+        }
+        return HTTPResponse(status: .noContent)
     }
 
     // MARK: - PUT / DELETE /v1/hidden-devices/{deviceUID}

@@ -106,7 +106,8 @@ struct APIRoutesTests {
         #expect(Set(system.keys) == ["deviceUID", "deviceName", "volume", "muted"])
 
         let device = try #require((json["devices"] as? [[String: Any]])?.first)
-        #expect(Set(device.keys) == ["uid", "name", "transport", "isDefault", "volume", "muted", "isHidden"])
+        #expect(Set(device.keys) == ["uid", "name", "systemName", "transport", "isDefault", "volume", "muted",
+                                     "isHidden"])
         let rule = try #require((json["rules"] as? [[String: Any]])?.first)
         #expect(Set(rule.keys) == ["bundleId", "appName", "deviceUID", "followsSystemDefault", "deviceName", "volume",
                                    "muted", "status", "destinations"])  // no "error" unless failed
@@ -509,6 +510,46 @@ struct APIRoutesTests {
         #expect(watcher.log.isEmpty)  // nothing was set, a bad body included
     }
 
+    // MARK: PUT / DELETE /v1/devices/{deviceUID}/name
+
+    private func deviceNamePath(_ uid: String) -> String {
+        let unreserved = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_.!~*'()"))
+        return "/v1/devices/" + uid.addingPercentEncoding(withAllowedCharacters: unreserved)! + "/name"
+    }
+
+    /// PUT answers with the renamed device; DELETE (or a blank name) gives macOS's back. Both saved.
+    @Test func putAndDeleteDeviceName() throws {
+        let path = deviceNamePath(speakers.uid)
+        let renamed = try decode(API.Device.self, try call("PUT", path, body: #"{"name":"  Desk  "}"#))
+        #expect(renamed.name == "Desk")
+        #expect(renamed.systemName == speakers.systemName)
+        #expect(model.store.customName(forDeviceUID: speakers.uid) == "Desk")
+        #expect(try decode(API.State.self, call("GET", "/v1/state")).devices.first { $0.uid == speakers.uid }?.name == "Desk")
+
+        #expect(try call("DELETE", path).status == .noContent)
+        #expect(model.store.customName(forDeviceUID: speakers.uid) == nil)
+        #expect(try call("DELETE", path).status == .noContent)  // not renamed: still fine
+
+        _ = try call("PUT", path, body: #"{"name":"Desk"}"#)
+        let blank = try decode(API.Device.self, try call("PUT", path, body: #"{"name":" "}"#))
+        #expect(blank.name == speakers.systemName)
+        #expect(model.store.deviceSettings.isEmpty)
+    }
+
+    @Test func putDeviceNameErrors() throws {
+        let path = deviceNamePath(speakers.uid)
+        #expect(errorCode(try call("PUT", path, body: "nope")) == "invalid_body")
+        #expect(errorCode(try call("PUT", path, body: #"{"name":null}"#)) == "invalid_body")
+        let long = String(repeating: "x", count: AppModel.maxDeviceNameLength + 1)
+        #expect(errorCode(try call("PUT", path, body: #"{"name":"\#(long)"}"#)) == "invalid_name")
+        #expect(try call("GET", path).status == .methodNotAllowed)
+
+        let missing = try call("PUT", deviceNamePath("Unplugged:Device, Inc.:1"), body: #"{"name":"Desk"}"#)
+        #expect(missing.status == .notFound)
+        #expect(errorCode(missing) == "device_not_found")
+        #expect(model.store.deviceSettings.isEmpty)  // nothing was saved
+    }
+
     // MARK: Active audio device
 
     @Test func putActiveDeviceSavesItWithItsNameAndStateShowsIt() throws {
@@ -522,6 +563,34 @@ struct APIRoutesTests {
         #expect(try decode(API.ActiveAudioDevice.self, response) == expected)
         #expect(model.store.activeAudioDevice == ActiveAudioDevice(deviceUID: speakers.uid, deviceName: speakers.name))
         #expect(try decode(API.State.self, call("GET", "/v1/state")).activeAudioDevice == expected)
+    }
+
+    /// A renamed device has its name everywhere in the state, and macOS's in `systemName`.
+    @Test func aRenamedDeviceHasItsNameEverywhere() throws {
+        try model.setDeviceName("Desk", uid: speakers.uid)
+        try model.setDeviceHidden(true, uid: speakers.uid)
+        try model.setActiveAudioDevice(uid: speakers.uid)
+        _ = try call("PUT", "/v1/rules/com.example.app", body: putBody(speakers.uid, appName: "Example"))
+        try model.setDeviceName("Fake Desk", uid: "FakeSpeakers")  // the System Volume's fake device
+
+        let state = try decode(API.State.self, call("GET", "/v1/state"))
+        let device = try #require(state.devices.first { $0.uid == speakers.uid })
+        #expect(device.name == "Desk")
+        #expect(device.systemName == speakers.systemName)
+        #expect(state.hiddenDevices.map(\.deviceName) == ["Desk"])
+        #expect(state.activeAudioDevice?.deviceName == "Desk")
+        #expect(state.rules.first?.deviceName == "Desk")
+        #expect(state.systemVolume?.deviceName == "Fake Desk")
+        // settings.json still remembers macOS's names.
+        #expect(model.store.activeAudioDevice?.deviceName == speakers.systemName)
+        #expect(model.store.hiddenDevices.map(\.deviceName) == [speakers.systemName])
+    }
+
+    /// Unplugged, a renamed device is still called by its name.
+    @Test func anUnpluggedRenamedDeviceKeepsItsName() throws {
+        try model.store.setActiveAudioDevice(ActiveAudioDevice(deviceUID: "Unplugged", deviceName: "EarPods"))
+        try model.setDeviceName("Desk EarPods", uid: "Unplugged")
+        #expect(try decode(API.State.self, call("GET", "/v1/state")).activeAudioDevice?.deviceName == "Desk EarPods")
     }
 
     /// An unplugged active device stays set, named from what settings.json remembers.

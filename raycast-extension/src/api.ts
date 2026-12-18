@@ -30,7 +30,10 @@ export type Transport =
 
 export interface Device {
   uid: string;
+  /** The name to show: the one given to the device in AudioRouter, else macOS's. */
   name: string;
+  /** macOS's name for the device (the same as `name` unless it was renamed). Absent from a helper older than renaming. */
+  systemName?: string;
   transport: Transport;
   isDefault: boolean;
   /** The device's own volume, 0…1; absent without a volume control (often HDMI/DisplayPort). */
@@ -278,6 +281,22 @@ export function putDeviceVolume(
   options: ClientOptions = {},
 ): Promise<Device> {
   return request<Device>("PUT", `/v1/devices/${encodeURIComponent(deviceUID)}/volume`, body, options);
+}
+
+/** The longest name `putDeviceName` takes (the helper refuses longer ones with `invalid_name`). */
+export const MAX_DEVICE_NAME_LENGTH = 100;
+
+/**
+ * Gives a connected device AudioRouter's own name, shown everywhere instead of macOS's. Trimmed by the helper; blank,
+ * or macOS's own name, goes back to macOS's. Resolves with the device as `devices[]` lists it.
+ */
+export function putDeviceName(deviceUID: string, name: string, options: ClientOptions = {}): Promise<Device> {
+  return request<Device>("PUT", `/v1/devices/${encodeURIComponent(deviceUID)}/name`, { name }, options);
+}
+
+/** Back to macOS's name. Any UID; fine to call for a device that isn't renamed. */
+export async function deleteDeviceName(deviceUID: string, options: ClientOptions = {}): Promise<void> {
+  await request<undefined>("DELETE", `/v1/devices/${encodeURIComponent(deviceUID)}/name`, undefined, options);
 }
 
 /** Makes the volume keys control this (connected) device instead of the default output. */
