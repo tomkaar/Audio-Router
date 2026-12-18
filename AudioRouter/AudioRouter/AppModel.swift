@@ -303,6 +303,12 @@ final class AppModel {
         }
     }
 
+    /// Picks the icon the panel shows for a device, or nil for its automatic one (from its transport). Saved in
+    /// rules.json with the device's name, when it's connected, so the file says which device it is.
+    func setDeviceIcon(_ icon: DeviceIcon?, uid: String) throws {
+        try store.setIcon(icon, deviceUID: uid, deviceName: devices.device(withUID: uid)?.name)
+    }
+
     /// Starts or stops the tap right away, without waiting for the tracked update. For the API, like `reconcileNow`:
     /// a `PUT` should answer with the real `volumeKeys` status.
     func applyVolumeKeysNow() {

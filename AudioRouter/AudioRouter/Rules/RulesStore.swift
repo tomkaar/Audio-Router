@@ -12,12 +12,13 @@ import Observation
 ///   ],
 ///   "activeAudioDevice" : { "deviceName" : "EarPods", "deviceUID" : "AppleUSBAudioEngine:…" },
 ///   "hiddenDevices" : [ { "deviceName" : "LG ULTRAGEAR", "deviceUID" : "1E6DD35B-…_0C80D020" } ],
+///   "deviceIcons" : [ { "deviceName" : "EarPods", "deviceUID" : "AppleUSBAudioEngine:…", "icon" : "earbuds" } ],
 ///   "settings" : { "showVolumeHUD" : true, "volumeHUDPosition" : "topRight" },
 ///   "version" : 1
 /// }
 /// ```
 ///
-/// `activeAudioDevice` (phase 10) and `hiddenDevices` are optional and left out when not set (or empty), so files from
+/// `activeAudioDevice` (phase 10), `hiddenDevices` and `deviceIcons` are optional and left out when not set (or empty), so files from
 /// before them load unchanged and the version stays 1. `settings` is always written (so it can be found and edited by
 /// hand), and a missing one loads as the defaults.
 ///
@@ -36,6 +37,8 @@ final class RulesStore {
     private(set) var activeAudioDevice: ActiveAudioDevice?
     /// Devices left out of the device pickers, in the order they were hidden.
     private(set) var hiddenDevices: [HiddenDevice] = []
+    /// Icons the user picked for devices, in the order they were first picked.
+    private(set) var deviceIcons: [CustomDeviceIcon] = []
     /// The user's preferences for the helper (see `Settings`).
     private(set) var settings = Settings()
     /// Why the last load failed, if it did (shown in the menu).
@@ -140,6 +143,34 @@ final class RulesStore {
         Log.rules.info("Device shown again: \(deviceUID, privacy: .public)")
     }
 
+    /// The icon picked for a device; nil = its automatic one (none picked, or one this version doesn't know).
+    func icon(forDeviceUID uid: String) -> DeviceIcon? {
+        deviceIcons.first { $0.deviceUID == uid }.flatMap { DeviceIcon(rawValue: $0.icon) }
+    }
+
+    /// Picks a device's icon, or goes back to the automatic one with nil. A device keeps its place in the list when
+    /// it gets another icon; a nil `deviceName` keeps the known one (picked while unplugged). Nothing changed: no write.
+    func setIcon(_ icon: DeviceIcon?, deviceUID: String, deviceName: String?) throws {
+        var updated = deviceIcons
+        let index = updated.firstIndex { $0.deviceUID == deviceUID }
+        if let icon {
+            let entry = CustomDeviceIcon(deviceUID: deviceUID,
+                                         deviceName: deviceName ?? index.flatMap { updated[$0].deviceName },
+                                         icon: icon.rawValue)
+            if let index {
+                guard entry != updated[index] else { return }
+                updated[index] = entry
+            } else {
+                updated.append(entry)
+            }
+        } else {
+            guard let index else { return }
+            updated.remove(at: index)
+        }
+        try commit(deviceIcons: updated)
+        Log.rules.info("Device icon: \(deviceUID, privacy: .public) → \(icon?.rawValue ?? "automatic", privacy: .public)")
+    }
+
     /// Saves new settings. The same settings again don't write.
     func setSettings(_ updated: Settings) throws {
         guard updated != settings else { return }
@@ -157,6 +188,8 @@ final class RulesStore {
         var activeAudioDevice: ActiveAudioDevice?
         /// nil when nothing is hidden, so the key is left out of the file.
         var hiddenDevices: [HiddenDevice]?
+        /// nil when no icon is picked, so the key is left out of the file.
+        var deviceIcons: [CustomDeviceIcon]?
         /// Always written; nil only when loading a file from before settings existed.
         var settings: Settings?
     }
@@ -164,21 +197,24 @@ final class RulesStore {
     /// Writes the whole file, then publishes it. Throws without publishing if the write fails.
     ///
     /// Every change goes through here and the file always holds *everything*: each parameter defaults to the current
-    /// value, so saving a rule can never drop the active device or the hidden devices, and the other way round.
+    /// value, so saving a rule can never drop the active device, the hidden devices or the icons, and the other way round.
     /// `activeAudioDevice` is a double optional: `nil` = keep the current one, `.some(nil)` = clear it.
     private func commit(rules updatedRules: [String: Rule]? = nil,
                         activeAudioDevice updatedDevice: ActiveAudioDevice?? = nil,
                         hiddenDevices updatedHidden: [HiddenDevice]? = nil,
+                        deviceIcons updatedIcons: [CustomDeviceIcon]? = nil,
                         settings updatedSettings: Settings? = nil) throws {
         let newRules = updatedRules ?? rules
         let newDevice = updatedDevice ?? activeAudioDevice
         let newHidden = updatedHidden ?? hiddenDevices
+        let newIcons = updatedIcons ?? deviceIcons
         let newSettings = updatedSettings ?? settings
         let contents = FileContents(
             version: Self.currentVersion,
             rules: newRules.values.sorted { $0.bundleID < $1.bundleID },
             activeAudioDevice: newDevice,
             hiddenDevices: newHidden.isEmpty ? nil : newHidden,
+            deviceIcons: newIcons.isEmpty ? nil : newIcons,
             settings: newSettings
         )
         let encoder = JSONEncoder()
@@ -193,6 +229,7 @@ final class RulesStore {
         if updatedRules != nil { rules = newRules }
         if updatedDevice != nil { activeAudioDevice = newDevice }
         if updatedHidden != nil { hiddenDevices = newHidden }
+        if updatedIcons != nil { deviceIcons = newIcons }
         if updatedSettings != nil { settings = newSettings }
     }
 
@@ -219,6 +256,8 @@ final class RulesStore {
             // A hand-edited file may list a device twice: the first entry wins, keeping the order.
             var seen = Set<String>()
             hiddenDevices = (contents.hiddenDevices ?? []).filter { seen.insert($0.deviceUID).inserted }
+            seen = []
+            deviceIcons = (contents.deviceIcons ?? []).filter { seen.insert($0.deviceUID).inserted }
             settings = contents.settings ?? Settings()
             loadError = nil
             Log.rules.info("Loaded \(self.rules.count) rule(s) from \(self.fileURL.path, privacy: .public)")
@@ -234,6 +273,7 @@ final class RulesStore {
         rules = [:]
         activeAudioDevice = nil
         hiddenDevices = []
+        deviceIcons = []
         settings = Settings()
         loadError = message
         Log.rules.error("\(message, privacy: .public)")

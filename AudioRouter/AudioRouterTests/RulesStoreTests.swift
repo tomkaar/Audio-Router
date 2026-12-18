@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 @testable import AudioRouter
@@ -336,6 +337,81 @@ struct RulesStoreTests {
         let store = RulesStore(fileURL: fileURL)
         #expect(store.loadError == nil)
         #expect(store.hiddenDevices == [HiddenDevice(deviceUID: "lg"), HiddenDevice(deviceUID: "tv")])
+    }
+
+    // MARK: Device icons
+
+    @Test func deviceIconsLoadBackAndAreEmptyByDefault() throws {
+        let store = RulesStore(fileURL: fileURL)
+        #expect(store.deviceIcons.isEmpty)
+        #expect(store.icon(forDeviceUID: "earpods") == nil)
+
+        try store.setIcon(.earbuds, deviceUID: "earpods", deviceName: "EarPods")
+        try store.setIcon(.homePod, deviceUID: "homepod", deviceName: "Kitchen")
+        let reloaded = RulesStore(fileURL: fileURL)
+        #expect(reloaded.icon(forDeviceUID: "earpods") == .earbuds)
+        #expect(reloaded.icon(forDeviceUID: "homepod") == .homePod)
+        #expect(reloaded.deviceIcons == [
+            CustomDeviceIcon(deviceUID: "earpods", deviceName: "EarPods", icon: "earbuds"),
+            CustomDeviceIcon(deviceUID: "homepod", deviceName: "Kitchen", icon: "homePod"),
+        ])
+    }
+
+    /// Another icon replaces the entry in its place; picked again while unplugged (no name), the known name stays.
+    @Test func pickingAnotherIconUpdatesTheEntryInPlace() throws {
+        let store = RulesStore(fileURL: fileURL)
+        try store.setIcon(.earbuds, deviceUID: "earpods", deviceName: "EarPods")
+        try store.setIcon(.tv, deviceUID: "lg", deviceName: "LG")
+        try store.setIcon(.headphones, deviceUID: "earpods", deviceName: nil)
+        #expect(store.deviceIcons == [
+            CustomDeviceIcon(deviceUID: "earpods", deviceName: "EarPods", icon: "headphones"),
+            CustomDeviceIcon(deviceUID: "lg", deviceName: "LG", icon: "tv"),
+        ])
+    }
+
+    /// Back to automatic removes the entry; the last one gone leaves the key out of the file.
+    @Test func automaticRemovesTheIconAndAnEmptyListIsLeftOutOfTheFile() throws {
+        let store = RulesStore(fileURL: fileURL)
+        try store.setIcon(.tv, deviceUID: "lg", deviceName: "LG")
+        #expect(try String(contentsOf: fileURL, encoding: .utf8).contains(#""icon" : "tv""#))
+
+        try store.setIcon(nil, deviceUID: "never-picked", deviceName: nil)
+        try store.setIcon(nil, deviceUID: "lg", deviceName: "LG")
+        #expect(store.deviceIcons.isEmpty)
+        #expect(try !String(contentsOf: fileURL, encoding: .utf8).contains("deviceIcons"))
+    }
+
+    @Test func deviceIconsSurviveOtherChanges() throws {
+        let store = RulesStore(fileURL: fileURL)
+        try store.setIcon(.tv, deviceUID: "lg", deviceName: "LG")
+        try store.upsert(Rule(bundleID: "com.apple.Music", deviceUID: "speakers"))
+        try store.hide(HiddenDevice(deviceUID: "lg"))
+        try store.setActiveAudioDevice(ActiveAudioDevice(deviceUID: "earpods"))
+        try store.setSettings(Settings(showVolumeHUD: false))
+
+        let reloaded = RulesStore(fileURL: fileURL)
+        #expect(reloaded.icon(forDeviceUID: "lg") == .tv)
+        #expect(reloaded.rules.keys.sorted() == ["com.apple.Music"])
+        #expect(reloaded.isHidden(deviceUID: "lg"))
+    }
+
+    /// A hand-edited file: an icon this version doesn't know loads (as the automatic icon) without losing the file,
+    /// and is kept as written; a device listed twice: the first entry wins.
+    @Test func handWrittenDeviceIconsToleratesUnknownIconsAndDuplicates() throws {
+        try write(#"{ "version": 1, "rules": [], "deviceIcons": [ { "deviceUID": "lg", "icon": "spaceship" }, { "deviceUID": "tv", "icon": "tv" }, { "deviceUID": "tv", "icon": "laptop" } ] }"#)
+        let store = RulesStore(fileURL: fileURL)
+        #expect(store.loadError == nil)
+        #expect(store.icon(forDeviceUID: "lg") == nil)
+        #expect(store.icon(forDeviceUID: "tv") == .tv)
+        #expect(store.deviceIcons == [CustomDeviceIcon(deviceUID: "lg", icon: "spaceship"),
+                                      CustomDeviceIcon(deviceUID: "tv", icon: "tv")])
+    }
+
+    /// A misspelt SF Symbol name doesn't fail anywhere: the panel would just show nothing.
+    @Test func everyDeviceIconIsARealSymbol() {
+        for icon in DeviceIcon.allCases {
+            #expect(NSImage(systemSymbolName: icon.symbol, accessibilityDescription: nil) != nil, "\(icon.symbol)")
+        }
     }
 
     // MARK: Settings

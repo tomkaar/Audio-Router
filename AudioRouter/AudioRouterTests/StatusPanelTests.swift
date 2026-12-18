@@ -272,6 +272,18 @@ struct StatusPanelTests {
         try model.setDeviceHidden(false, uid: speakers.uid)  // not hidden: nothing to do, no error
     }
 
+    // MARK: - Device icons
+
+    /// Picking an icon remembers the device's name with it; Automatic removes it again.
+    @Test func pickAndResetADevicesIcon() throws {
+        try model.setDeviceIcon(.headphones, uid: speakers.uid)
+        #expect(model.store.deviceIcons == [CustomDeviceIcon(deviceUID: speakers.uid, deviceName: speakers.name,
+                                                             icon: "headphones")])
+        #expect(model.store.icon(forDeviceUID: speakers.uid) == .headphones)
+        try model.setDeviceIcon(nil, uid: speakers.uid)
+        #expect(model.store.deviceIcons.isEmpty)
+    }
+
     /// An unplugged device can be hidden too; it has no name to remember.
     @Test func hideAnUnpluggedDevice() throws {
         try model.setDeviceHidden(true, uid: "Unplugged:1")

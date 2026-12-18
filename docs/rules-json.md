@@ -1,7 +1,7 @@
 # rules.json
 
 Everything AudioRouter remembers is in `~/Library/Application Support/AudioRouter/rules.json`: the rules, the device
-the volume keys control, hidden devices and settings. The panel's **Show rules.json** reveals it in Finder.
+the volume keys control, hidden devices, device icons and settings. The panel's **Show rules.json** reveals it in Finder.
 
 It can be edited by hand. Relaunch AudioRouter afterwards: it reads the file at startup.
 
@@ -18,6 +18,7 @@ It can be edited by hand. Relaunch AudioRouter afterwards: it reads the file at 
   ],
   "activeAudioDevice" : { "deviceUID" : "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1", "deviceName" : "EarPods" },
   "hiddenDevices" : [ { "deviceUID" : "1E6DD35B-0000-0000-0220-0104B5462778_0C80D020", "deviceName" : "LG ULTRAGEAR" } ],
+  "deviceIcons" : [ { "deviceUID" : "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1", "deviceName" : "EarPods", "icon" : "earbuds" } ],
   "settings" : { "showVolumeHUD" : true, "volumeHUDPosition" : "topRight" }
 }
 ```
@@ -30,6 +31,7 @@ It can be edited by hand. Relaunch AudioRouter afterwards: it reads the file at 
 | `helperBundleIDs` | Filled in automatically: helper processes learned for the app (Chrome's, say) |
 | `activeAudioDevice` | Optional: the device the volume keys control instead of the default output. `deviceName` is remembered for while it's unplugged |
 | `hiddenDevices` | Optional: devices left out of the device lists ([Hidden devices](usage.md#hidden-devices)) |
+| `deviceIcons` | Optional: icons picked in the panel instead of the automatic one. `icon` is one of `speaker`, `hifiSpeaker`, `stereoSpeakers`, `homePod`, `headphones`, `earbuds`, `airPods`, `laptop`, `display`, `tv`, `airPlay`; any other value shows the automatic icon |
 | `settings.showVolumeHUD` | The [volume overlay](usage.md#volume-overlay) on or off. Missing = on |
 | `settings.volumeHUDPosition` | `topLeft`, `topMiddle` or `topRight`. Missing, or a value AudioRouter doesn't know, = `topRight` |
 

@@ -157,9 +157,7 @@ struct StatusMenu: View {
         let isActive = device.uid == model.store.activeAudioDevice?.deviceUID
         return VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 8) {
-                Image(systemName: Self.symbol(for: device.transport))
-                    .frame(width: 20)
-                    .foregroundStyle(.secondary)
+                iconMenu(device)
                 Text(verbatim: device.name).lineLimit(1).truncationMode(.tail)
                 if isDefault { Badge("Default") }
                 if isActive { Badge("Volume Keys", tint: .green) }
@@ -181,6 +179,41 @@ struct StatusMenu: View {
                 perform { try model.setDeviceHidden(!hidden, uid: device.uid) }
             }
         }
+    }
+
+    /// The device's icon, which is also a menu: click it to pick another one (saved in rules.json), or Automatic for
+    /// the one its transport gives it. A checklist, like the other menus: the current icon is checked.
+    private func iconMenu(_ device: AudioDevice) -> some View {
+        let uid = device.uid
+        let picked = model.store.icon(forDeviceUID: uid)
+        let automatic = Self.symbol(for: device.transport)
+        return Menu {
+            Section("Icon") {
+                Toggle(isOn: Binding(
+                    get: { picked == nil },
+                    set: { _ in perform { try model.setDeviceIcon(nil, uid: uid) } }
+                )) {
+                    Label("Automatic", systemImage: automatic)
+                }
+                Divider()
+                ForEach(DeviceIcon.allCases, id: \.self) { icon in
+                    Toggle(isOn: Binding(
+                        get: { picked == icon },
+                        set: { _ in perform { try model.setDeviceIcon(icon, uid: uid) } }
+                    )) {
+                        Label(icon.title, systemImage: icon.symbol)
+                    }
+                }
+            }
+        } label: {
+            Image(systemName: picked?.symbol ?? automatic)
+                .foregroundStyle(.secondary)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .frame(width: 20)
+        .help("Change the icon of \(device.name)")
     }
 
     /// Which devices the panel (and Raycast, and the widgets) list: a checklist, checked = shown. Unchecking hides
