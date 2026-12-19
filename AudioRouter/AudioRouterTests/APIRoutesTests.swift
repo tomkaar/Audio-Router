@@ -296,7 +296,24 @@ struct APIRoutesTests {
         let rule = try decode(API.Rule.self, response)
         #expect(rule.volume == 0)
         #expect(rule.status == "device-missing")
-        #expect(rule.deviceName == nil)
+        #expect(rule.deviceName == nil)  // never seen: no name known (Raycast shows "Disconnected device")
+    }
+
+    /// An unplugged device is named by the name settings.json remembers, in the rule and its destinations, so Raycast
+    /// can say which device is missing; the user's own name wins. The panel names it the same way.
+    @Test func unpluggedDeviceIsNamedByItsRememberedName() throws {
+        try model.store.rememberNames([(deviceUID: "Unplugged", deviceName: "EarPods")])
+        try model.store.upsert(Rule(bundleID: "com.example.app", deviceUID: "Unplugged"))
+        model.reconcileNow()
+        let rule = try decode(API.State.self, try call("GET", "/v1/state")).rules.first
+        #expect(rule?.status == "device-missing")
+        #expect(rule?.deviceName == "EarPods")
+        #expect(rule?.destinations.first?.deviceName == "EarPods")
+        #expect(model.displayName(of: .device(uid: "Unplugged")) == "EarPods (not connected)")
+
+        try model.store.setName("Desk", deviceUID: "Unplugged", deviceName: nil)
+        #expect(try decode(API.State.self, try call("GET", "/v1/state")).rules.first?.deviceName == "Desk")
+        #expect(model.displayName(of: .device(uid: "Unplugged")) == "Desk (not connected)")
     }
 
     /// Mute and volume are independent: each PUT changes only what it names, and the route never restarts.
@@ -544,7 +561,7 @@ struct APIRoutesTests {
         _ = try call("PUT", path, body: #"{"name":"Desk"}"#)
         let blank = try decode(API.Device.self, try call("PUT", path, body: #"{"name":" "}"#))
         #expect(blank.name == speakers.systemName)
-        #expect(model.store.deviceSettings.isEmpty)
+        #expect(model.store.deviceSettings == [DeviceSettings(deviceUID: speakers.uid, deviceName: speakers.systemName)])
     }
 
     @Test func putDeviceNameErrors() throws {

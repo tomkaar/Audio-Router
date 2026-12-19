@@ -209,7 +209,7 @@ struct StatusMenu: View {
     private var visibilityMenu: some View {
         let choices = Self.visibilityChoices(devices: deviceMonitor.devices, defaultOutputUID: deviceMonitor.defaultOutputUID,
                                              hidden: model.store.hiddenDevices,
-                                             customName: { model.store.customName(forDeviceUID: $0) })
+                                             unpluggedName: { model.deviceName(uid: $0) })
         return Menu {
             Section("Show in Lists") {
                 ForEach(choices, id: \.deviceUID) { choice in
@@ -237,17 +237,18 @@ struct StatusMenu: View {
     }
 
     /// Every connected device, the default first (checked unless hidden), then the hidden ones that are unplugged
-    /// (unchecked, named from settings.json: the user's name, else the remembered one), so they can be shown again too.
+    /// (unchecked, named by `unpluggedName` (the panel passes `AppModel.deviceName`: the user's name, else the
+    /// remembered one), else the hidden entry's own name), so they can be shown again too.
     nonisolated static func visibilityChoices(devices: [AudioDevice], defaultOutputUID: String?,
                                               hidden: [HiddenDevice],
-                                              customName: (String) -> String? = { _ in nil }) -> [VisibilityChoice] {
+                                              unpluggedName: (String) -> String? = { _ in nil }) -> [VisibilityChoice] {
         let hiddenUIDs = Set(hidden.map(\.deviceUID))
         let defaultFirst = devices.filter { $0.uid == defaultOutputUID } + devices.filter { $0.uid != defaultOutputUID }
         let connected = defaultFirst.map {
             VisibilityChoice(deviceUID: $0.uid, title: $0.name, isShown: !hiddenUIDs.contains($0.uid))
         }
         let unplugged = hidden.filter { hidden in !devices.contains { $0.uid == hidden.deviceUID } }.map {
-            VisibilityChoice(deviceUID: $0.deviceUID, title: "\(customName($0.deviceUID) ?? $0.deviceName ?? $0.deviceUID) (not connected)",
+            VisibilityChoice(deviceUID: $0.deviceUID, title: "\(unpluggedName($0.deviceUID) ?? $0.deviceName ?? $0.deviceUID) (not connected)",
                              isShown: false)
         }
         return connected + unplugged
@@ -259,7 +260,7 @@ struct StatusMenu: View {
         let choices = Self.volumeKeysChoices(active: model.store.activeAudioDevice, devices: deviceMonitor.devices,
                                              defaultOutputUID: deviceMonitor.defaultOutputUID,
                                              isHidden: { model.store.isHidden(deviceUID: $0) },
-                                             customName: { model.store.customName(forDeviceUID: $0) })
+                                             unpluggedName: { model.deviceName(uid: $0) })
         return Menu {
             Section("Volume Keys Control") {
                 ForEach(choices, id: \.deviceUID) { choice in
@@ -300,7 +301,7 @@ struct StatusMenu: View {
     nonisolated static func volumeKeysChoices(active: ActiveAudioDevice?, devices: [AudioDevice],
                                               defaultOutputUID: String?,
                                               isHidden: (String) -> Bool,
-                                              customName: (String) -> String? = { _ in nil }) -> [VolumeKeysChoice] {
+                                              unpluggedName: (String) -> String? = { _ in nil }) -> [VolumeKeysChoice] {
         let defaultName = devices.first { $0.uid == defaultOutputUID }?.name
         var choices = [VolumeKeysChoice(deviceUID: nil,
                                         title: defaultName.map { "System Default (\($0))" } ?? "System Default",
@@ -313,7 +314,7 @@ struct StatusMenu: View {
         }
         if let active, !devices.contains(where: { $0.uid == active.deviceUID }) {
             choices.append(VolumeKeysChoice(deviceUID: active.deviceUID,
-                                            title: "\(customName(active.deviceUID) ?? active.deviceName ?? active.deviceUID) (not connected)",
+                                            title: "\(unpluggedName(active.deviceUID) ?? active.deviceName ?? active.deviceUID) (not connected)",
                                             isChecked: true))
         }
         return choices
@@ -422,7 +423,7 @@ struct StatusMenu: View {
         let choices = Self.deviceChoices(for: rule, devices: deviceMonitor.devices,
                                          defaultOutputUID: deviceMonitor.defaultOutputUID,
                                          isHidden: { model.store.isHidden(deviceUID: $0) },
-                                         customName: { model.store.customName(forDeviceUID: $0) })
+                                         unpluggedName: { model.deviceName(uid: $0) })
         return Menu {
             Section("Play On") {
                 ForEach(choices, id: \.output) { choice in
@@ -454,12 +455,13 @@ struct StatusMenu: View {
     }
 
     /// An app's device checklist: the system default output, then the connected devices (the default first), then
-    /// devices the app plays on that aren't connected (so they can still be removed). A hidden device is listed only
+    /// devices the app plays on that aren't connected (so they can still be removed), named by `unpluggedName` (the
+    /// panel passes `AppModel.deviceName`: the user's name, else the remembered one). A hidden device is listed only
     /// if it's in use: the app plays on it, or it's the default output (as in Raycast's Route to ▸). No rule (an app
     /// not routed yet): nothing checked.
     nonisolated static func deviceChoices(for rule: Rule?, devices: [AudioDevice], defaultOutputUID: String?,
                                           isHidden: (String) -> Bool,
-                                          customName: (String) -> String? = { _ in nil }) -> [DeviceChoice] {
+                                          unpluggedName: (String) -> String? = { _ in nil }) -> [DeviceChoice] {
         let defaultName = devices.first { $0.uid == defaultOutputUID }?.name
         var choices = [DeviceChoice(output: .systemDefault,
                                     title: defaultName.map { "System Default (\($0))" } ?? "System Default",
@@ -473,7 +475,7 @@ struct StatusMenu: View {
         }
         for destination in rule?.destinations ?? [] {
             guard case .device(let uid) = destination.output, !devices.contains(where: { $0.uid == uid }) else { continue }
-            choices.append(DeviceChoice(output: destination.output, title: "\(customName(uid) ?? uid) (not connected)",
+            choices.append(DeviceChoice(output: destination.output, title: "\(unpluggedName(uid) ?? uid) (not connected)",
                                         isChecked: true))
         }
         return choices

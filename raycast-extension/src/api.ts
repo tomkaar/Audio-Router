@@ -71,7 +71,7 @@ export interface Rule {
   /** The main destination's fixed device; absent when it follows the system default. */
   deviceUID?: string;
   followsSystemDefault: boolean;
-  /** Where it routes right now (for a default-following rule: the current default); absent if not connected. */
+  /** Where it routes (for a default-following rule: the current default); remembered while unplugged, else absent. */
   deviceName?: string;
   /** 0…1 (1 = unchanged). Perceptual: 0.5 sounds about half as loud. Kept while muted. */
   volume: number;
@@ -88,7 +88,7 @@ export interface Destination {
   /** The fixed device; absent when it follows the system default. */
   deviceUID?: string;
   followsSystemDefault: boolean;
-  /** Where it plays right now (the current default, for the default); absent if not connected. */
+  /** Where it plays (the current default, for the default); remembered while unplugged, else absent. */
   deviceName?: string;
   volume: number;
   muted: boolean;

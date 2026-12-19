@@ -156,7 +156,7 @@ Everything a client shows, in one response.
 | `rules[].appName` | optional: the saved name, else the running app's name; absent if neither is known |
 | `rules[].deviceUID` | optional: the rule's fixed device. Absent when `followsSystemDefault` is true |
 | `rules[].followsSystemDefault` | `true`: the rule routes to whatever the default output is, following every change (see [Following the default](#following-the-default)) |
-| `rules[].deviceName` | optional: the device the rule routes to **right now** (for a default-following rule, the current default). Absent while it isn't connected |
+| `rules[].deviceName` | optional: the device the rule routes to (for a default-following rule, the current default). While a fixed device is unplugged (status `device-missing`), the name settings.json remembers for it; absent if none is known, or there's no default output |
 | `rules[].volume` | 0…1, see [Volume](#volume). Always present; `1` for rules saved before volume existed. Kept while muted |
 | `rules[].muted` | `true`: silenced. Independent of `volume`, so unmuting brings the same level back |
 | `rules[].status` | see [Rule status](#rule-status) |

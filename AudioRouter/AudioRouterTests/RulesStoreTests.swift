@@ -403,14 +403,24 @@ struct RulesStoreTests {
         ])
     }
 
-    /// Back to automatic removes the entry; the last one gone leaves the key out of the file.
-    @Test func automaticRemovesTheIconAndAnEmptyListIsLeftOutOfTheFile() throws {
+    /// Back to automatic removes the icon but keeps macOS's name, remembered for while the device is unplugged.
+    @Test func automaticRemovesTheIconAndKeepsTheRememberedName() throws {
         let store = RulesStore(fileURL: fileURL)
         try store.setIcon(.tv, deviceUID: "lg", deviceName: "LG")
         #expect(try String(contentsOf: fileURL, encoding: .utf8).contains(#""icon" : "tv""#))
 
         try store.setIcon(nil, deviceUID: "never-picked", deviceName: nil)
         try store.setIcon(nil, deviceUID: "lg", deviceName: "LG")
+        #expect(store.deviceSettings == [DeviceSettings(deviceUID: "lg", deviceName: "LG")])
+        #expect(try !String(contentsOf: fileURL, encoding: .utf8).contains(#""icon""#))
+    }
+
+    /// An entry with nothing left in it (picked while unplugged, never named by macOS) goes; the last one gone leaves
+    /// the key out of the file.
+    @Test func anEmptyEntryGoesAndAnEmptyListIsLeftOutOfTheFile() throws {
+        let store = RulesStore(fileURL: fileURL)
+        try store.setIcon(.tv, deviceUID: "lg", deviceName: nil)
+        try store.setIcon(nil, deviceUID: "lg", deviceName: nil)
         #expect(store.deviceSettings.isEmpty)
         #expect(try !String(contentsOf: fileURL, encoding: .utf8).contains("deviceSettings"))
     }
@@ -458,22 +468,76 @@ struct RulesStoreTests {
                                                            name: "Desk Headphones")])
     }
 
-    /// Blank, nil or macOS's own name: back to macOS's name, and the entry goes once there's no icon either.
+    /// Blank, nil or macOS's own name: back to macOS's name, which stays remembered.
     @Test func blankOrMacOSNameClearsTheName() throws {
         let store = RulesStore(fileURL: fileURL)
         try store.setName("Desk", deviceUID: "modi", deviceName: "Schiit Modi")
         try store.setName("   ", deviceUID: "modi", deviceName: "Schiit Modi")
-        #expect(store.deviceSettings.isEmpty)
+        #expect(store.deviceSettings == [DeviceSettings(deviceUID: "modi", deviceName: "Schiit Modi")])
 
         try FileManager.default.removeItem(at: fileURL)
         try store.setName("Schiit Modi", deviceUID: "modi", deviceName: "Schiit Modi")  // nothing to save
-        #expect(store.deviceSettings.isEmpty)
+        #expect(store.deviceSettings == [DeviceSettings(deviceUID: "modi", deviceName: "Schiit Modi")])
         #expect(!FileManager.default.fileExists(atPath: fileURL.path))
 
         try store.setIcon(.tv, deviceUID: "lg", deviceName: "LG")
         try store.setName("Monitor", deviceUID: "lg", deviceName: nil)  // renamed while unplugged: "LG" stays
         try store.setName(nil, deviceUID: "lg", deviceName: nil)
-        #expect(store.deviceSettings == [DeviceSettings(deviceUID: "lg", deviceName: "LG", icon: "tv")])
+        #expect(store.deviceSettings == [DeviceSettings(deviceUID: "modi", deviceName: "Schiit Modi"),
+                                         DeviceSettings(deviceUID: "lg", deviceName: "LG", icon: "tv")])
+    }
+
+    /// Remembering names adds name-only entries at the end, in order; a device that already has an entry keeps its
+    /// place, icon and own name, and gets macOS's new name if it changed. Blank names are skipped.
+    @Test func rememberingNamesAddsNameOnlyEntries() throws {
+        let store = RulesStore(fileURL: fileURL)
+        try store.setName("Desk", deviceUID: "modi", deviceName: "Schiit Modi")
+        try store.rememberNames([(deviceUID: "speakers", deviceName: "MacBook Pro Speakers"),
+                                 (deviceUID: "modi", deviceName: "Modi 3+"),
+                                 (deviceUID: "blank", deviceName: "  "),
+                                 (deviceUID: "earpods", deviceName: "EarPods")])
+
+        let reloaded = RulesStore(fileURL: fileURL)
+        #expect(reloaded.deviceSettings == [
+            DeviceSettings(deviceUID: "modi", deviceName: "Modi 3+", name: "Desk"),
+            DeviceSettings(deviceUID: "speakers", deviceName: "MacBook Pro Speakers"),
+            DeviceSettings(deviceUID: "earpods", deviceName: "EarPods"),
+        ])
+        #expect(reloaded.customName(forDeviceUID: "speakers") == nil, "remembered is not the user's name")
+    }
+
+    /// The same names again: no write (this runs on every reconcile).
+    @Test func rememberingKnownNamesDoesNotWrite() throws {
+        let store = RulesStore(fileURL: fileURL)
+        try store.rememberNames([(deviceUID: "earpods", deviceName: "EarPods")])
+        try FileManager.default.removeItem(at: fileURL)
+
+        try store.rememberNames([(deviceUID: "earpods", deviceName: "EarPods")])
+        try store.rememberNames([])
+        #expect(!FileManager.default.fileExists(atPath: fileURL.path))
+    }
+
+    /// The remembered name comes from device settings first, then from wherever else a device's name is kept.
+    @Test func rememberedNameLooksEverywhereANameIsKept() throws {
+        let store = RulesStore(fileURL: fileURL)
+        #expect(store.rememberedName(forDeviceUID: "lg") == nil)
+
+        try store.hide(HiddenDevice(deviceUID: "lg", deviceName: "LG ULTRAGEAR"))
+        try store.hideInput(HiddenDevice(deviceUID: "zoom", deviceName: "ZoomAudioDevice"))
+        try store.setActiveAudioDevice(ActiveAudioDevice(deviceUID: "earpods", deviceName: "EarPods"))
+        #expect(store.rememberedName(forDeviceUID: "lg") == "LG ULTRAGEAR")
+        #expect(store.rememberedName(forDeviceUID: "zoom") == "ZoomAudioDevice")
+        #expect(store.rememberedName(forDeviceUID: "earpods") == "EarPods")
+
+        try store.rememberNames([(deviceUID: "lg", deviceName: "LG Monitor")])
+        #expect(store.rememberedName(forDeviceUID: "lg") == "LG Monitor", "device settings come first")
+    }
+
+    /// A hand-edited blank remembered name is no name: the next place is tried.
+    @Test func handWrittenBlankRememberedNameIsSkipped() throws {
+        try write(#"{ "version": 1, "rules": [], "deviceSettings": [ { "deviceUID": "lg", "deviceName": " " } ], "hiddenDevices": [ { "deviceUID": "lg", "deviceName": "LG" } ] }"#)
+        let store = RulesStore(fileURL: fileURL)
+        #expect(store.rememberedName(forDeviceUID: "lg") == "LG")
     }
 
     /// A hand-edited blank name is no name.

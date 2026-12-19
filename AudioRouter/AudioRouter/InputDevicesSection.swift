@@ -127,7 +127,7 @@ struct InputDevicesSection: View {
     private var visibilityMenu: some View {
         let choices = StatusMenu.visibilityChoices(devices: monitor.inputDevices, defaultOutputUID: monitor.defaultInputUID,
                                                    hidden: model.store.hiddenInputs,
-                                                   customName: { model.store.customName(forDeviceUID: $0) })
+                                                   unpluggedName: { model.deviceName(uid: $0) })
         return Menu {
             Section("Show in Lists") {
                 ForEach(choices, id: \.deviceUID) { choice in

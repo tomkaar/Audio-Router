@@ -123,6 +123,49 @@ struct AppModelTests {
         try await settle()
         #expect(backend.started.count == 1)
     }
+
+    // MARK: Remembered device names
+
+    /// macOS's name of each connected device the rules play on: once per device, by app then destination order;
+    /// unplugged devices and the system default left out; the user's own name never.
+    @Test func ruledDeviceNamesAreMacOSNamesOfConnectedDevices() {
+        func device(_ uid: String) -> AudioDevice {
+            AudioDevice(uid: uid, objectID: 1, name: uid.capitalized, transport: .usb, outputChannels: 2)
+        }
+        let rules = [
+            Rule(bundleID: "com.b", deviceUID: "speakers", extraDestinations: [.init(output: .device(uid: "earpods"))]),
+            Rule(bundleID: "com.a", output: .systemDefault,
+                 extraDestinations: [.init(output: .device(uid: "unplugged")), .init(output: .device(uid: "speakers"))]),
+        ]
+        let names = AppModel.ruledDeviceNames(rules: rules, devices: [device("earpods"), device("speakers").named("Desk")])
+        #expect(names.map(\.deviceUID) == ["speakers", "earpods"])
+        #expect(names.map(\.deviceName) == ["Speakers", "Earpods"])
+    }
+
+    /// A rule saved while running gets its device's name remembered, and it stays after the rule is gone.
+    @Test func savingARuleRemembersItsDevicesName() async throws {
+        model.start(requestPermission: false, permissionPollInterval: nil)
+        defer { model.stop() }
+        let systemName = try #require(model.devices.device(withUID: speakersUID)?.systemName)
+        #expect(model.store.rememberedName(forDeviceUID: speakersUID) == nil)
+
+        try model.store.upsert(rule("com.example.test"))
+        #expect(await waitUntil { model.store.rememberedName(forDeviceUID: speakersUID) == systemName })
+
+        try model.store.remove(bundleID: "com.example.test")
+        try await settle()
+        #expect(model.store.deviceSettings == [DeviceSettings(deviceUID: speakersUID, deviceName: systemName)])
+    }
+
+    /// Rules saved before this existed: their connected devices' names are filled in at launch.
+    @Test func launchRemembersTheNamesOfExistingRulesDevices() throws {
+        try model.store.upsert(rule("com.example.test"))
+        #expect(model.store.deviceSettings.isEmpty)
+
+        model.start(requestPermission: false, permissionPollInterval: nil)
+        defer { model.stop() }
+        #expect(model.store.rememberedName(forDeviceUID: speakersUID) == model.devices.device(withUID: speakersUID)?.systemName)
+    }
 }
 
 @MainActor

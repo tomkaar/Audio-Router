@@ -40,7 +40,8 @@ final class RulesStore {
     private(set) var hiddenDevices: [HiddenDevice] = []
     /// Input devices left out of the input lists, in the order they were hidden. Separate from `hiddenDevices`.
     private(set) var hiddenInputs: [HiddenDevice] = []
-    /// Icons and names the user picked for devices, in the order the devices were first changed.
+    /// Icons and names the user picked for devices, and macOS's names remembered for them, in the order the devices
+    /// were first added.
     private(set) var deviceSettings: [DeviceSettings] = []
     /// The user's preferences for the helper (see `Settings`).
     private(set) var settings = Settings()
@@ -180,6 +181,34 @@ final class RulesStore {
         deviceSettings.first { $0.deviceUID == uid }?.customName
     }
 
+    /// macOS's name for a device, as last seen: from its `deviceSettings` entry, else from where it's hidden or the
+    /// Active Audio Device. For naming a device while it's unplugged; nil if it was never remembered (callers fall back
+    /// to the UID). Not the user's own name: that's `customName`.
+    func rememberedName(forDeviceUID uid: String) -> String? {
+        let candidates = [deviceSettings.first { $0.deviceUID == uid }?.deviceName,
+                          hiddenDevices.first { $0.deviceUID == uid }?.deviceName,
+                          hiddenInputs.first { $0.deviceUID == uid }?.deviceName,
+                          activeAudioDevice?.deviceUID == uid ? activeAudioDevice?.deviceName : nil]
+        return candidates.lazy.compactMap { DeviceSettings.cleanName($0) }.first
+    }
+
+    /// Remembers macOS's names for devices (connected ones: the caller knows their names), so they can be named while
+    /// unplugged. A device that has no entry gets one holding only its name; one whose name changed in macOS gets the
+    /// new one. All in one write, and none if nothing changed.
+    func rememberNames(_ names: [(deviceUID: String, deviceName: String)]) throws {
+        var updated = deviceSettings
+        var remembered: [String] = []
+        for (uid, name) in names {
+            guard let name = DeviceSettings.cleanName(name),
+                  let changed = Self.changing(updated, deviceUID: uid, deviceName: name, { _ in }) else { continue }
+            updated = changed
+            remembered.append("\(uid) → \(name)")
+        }
+        guard !remembered.isEmpty else { return }
+        try commit(deviceSettings: updated)
+        Log.rules.info("Device names remembered: \(remembered.joined(separator: ", "), privacy: .public)")
+    }
+
     /// Picks a device's icon, or goes back to the automatic one with nil. Nothing changed: no write.
     func setIcon(_ icon: DeviceIcon?, deviceUID: String, deviceName: String?) throws {
         guard try changeDeviceSettings(deviceUID: deviceUID, deviceName: deviceName, { $0.icon = icon?.rawValue })
@@ -199,26 +228,35 @@ final class RulesStore {
         Log.rules.info("Device name: \(deviceUID, privacy: .public) → \(cleaned ?? "macOS name", privacy: .public)")
     }
 
-    /// One device's entry: found or made, changed, then dropped if it's back to all automatic. A device keeps its
-    /// place in the list; a nil `deviceName` keeps the known one (changed while unplugged).
+    /// One device's entry, changed and saved (see `changing`).
     /// - Returns: false if nothing changed (and nothing was written).
     private func changeDeviceSettings(deviceUID: String, deviceName: String?,
                                       _ change: (inout DeviceSettings) -> Void) throws -> Bool {
-        var updated = deviceSettings
+        guard let updated = Self.changing(deviceSettings, deviceUID: deviceUID, deviceName: deviceName, change) else {
+            return false
+        }
+        try commit(deviceSettings: updated)
+        return true
+    }
+
+    /// `list` with one device's entry found or made, changed, then dropped if nothing is left in it. A device keeps
+    /// its place in the list; a nil `deviceName` keeps the known one (changed while unplugged). nil if nothing changes.
+    private static func changing(_ list: [DeviceSettings], deviceUID: String, deviceName: String?,
+                                 _ change: (inout DeviceSettings) -> Void) -> [DeviceSettings]? {
+        var updated = list
         let index = updated.firstIndex { $0.deviceUID == deviceUID }
         var entry = index.map { updated[$0] } ?? DeviceSettings(deviceUID: deviceUID)
         entry.deviceName = deviceName ?? entry.deviceName
         change(&entry)
         switch (index, entry.isEmpty) {
-        case (nil, true): return false  // nothing to forget
+        case (nil, true): return nil  // nothing to forget
         case (nil, false): updated.append(entry)
         case (let index?, true): updated.remove(at: index)
         case (let index?, false):
-            guard entry != updated[index] else { return false }
+            guard entry != updated[index] else { return nil }
             updated[index] = entry
         }
-        try commit(deviceSettings: updated)
-        return true
+        return updated
     }
 
     /// Saves new settings. The same settings again don't write.

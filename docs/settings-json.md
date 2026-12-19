@@ -33,7 +33,7 @@ It can be edited by hand. Relaunch AudioRouter afterwards: it reads the file at 
 | `helperBundleIDs` | Filled in automatically: helper processes learned for the app (Chrome's, say) |
 | `activeAudioDevice` | Optional: the device the volume keys control instead of the default output. `deviceName` is remembered for while it's unplugged |
 | `hiddenDevices` | Optional: devices left out of the device lists ([Hidden devices](usage.md#hidden-devices)) |
-| `deviceSettings` | Optional: what you changed about a device in the panel, one entry per device. `deviceName` is macOS's name, remembered so the file says which device it is |
+| `deviceSettings` | Optional: one entry per device, for what you changed about it in the panel, and for every device a rule plays on. `deviceName` is macOS's name, remembered so the file says which device it is and so AudioRouter (the panel, Raycast) can name the device while it's unplugged. An entry can hold only `deviceUID` and `deviceName`; it stays after its rule is removed |
 | `deviceSettings[].icon` | Optional: the icon instead of the automatic one. One of `speaker`, `hifiSpeaker`, `stereoSpeakers`, `homePod`, `headphones`, `earbuds`, `airPods`, `laptop`, `display`, `tv`, `airPlay`; any other value shows the automatic icon |
 | `deviceSettings[].name` | Optional: the device's name everywhere AudioRouter shows it (the panel, Raycast, the widgets, the volume overlay) instead of macOS's. Missing or blank = macOS's name |
 | `settings.showVolumeHUD` | The [volume overlay](usage.md#volume-overlay) on or off. Missing = on |

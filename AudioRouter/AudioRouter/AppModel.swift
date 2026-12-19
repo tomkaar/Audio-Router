@@ -134,6 +134,7 @@ final class AppModel {
         trackVolumeKeys()
         trackDeviceVolumes()
         trackInputVolumes()
+        trackRuledDeviceNames()
         startServer()
 
         if let interval = permissionPollInterval {
@@ -244,6 +245,40 @@ final class AppModel {
         if let updated = Self.watchers(inputVolumes, for: uids, make: makeInputVolume) {
             inputVolumes = updated
         }
+    }
+
+    /// Remembers macOS's name for every connected device a rule plays on, now and after every change of the rules or
+    /// the device list, so a rule to an unplugged device can still be named (settings.json `deviceSettings`, see
+    /// `RulesStore.rememberNames`). Covers rules from anywhere (panel, API, a hand-edited file), rules saved before
+    /// this existed (filled in at launch, for the devices that are connected), and a device macOS renames.
+    ///
+    /// The names are worked out inside the tracking and saved outside it, so the save (which changes
+    /// `deviceSettings`) isn't itself a reason to run again. A slider drag changes `rules` many times a second; each
+    /// run then finds the same names and doesn't write.
+    private func trackRuledDeviceNames() {
+        guard isStarted else { return }
+        let names = withObservationTracking {
+            Self.ruledDeviceNames(rules: store.rules.values, devices: devices.systemDevices)
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in self?.trackRuledDeviceNames() }
+        }
+        do {
+            try store.rememberNames(names)
+        } catch {
+            Log.rules.error("Couldn't remember device names: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// macOS's name (`systemName`, not the user's) of each connected device the rules play on, once per device, in a
+    /// stable order (by app, then the rule's destinations in order): new entries land in the file in the same order
+    /// every time. Devices that aren't connected are left out (their name isn't known now; a remembered one stays).
+    nonisolated static func ruledDeviceNames(rules: some Collection<Rule>,
+                                             devices: [AudioDevice]) -> [(deviceUID: String, deviceName: String)] {
+        var seen: Set<String> = []
+        return rules.sorted { $0.bundleID < $1.bundleID }
+            .flatMap { $0.destinations.compactMap(\.output.deviceUID) }
+            .filter { seen.insert($0).inserted }
+            .compactMap { uid in devices.first { $0.uid == uid }.map { (deviceUID: uid, deviceName: $0.systemName) } }
     }
 
     /// One watcher per UID: the ones still connected are kept (so their listeners aren't rebuilt), new devices get
@@ -397,9 +432,11 @@ final class AppModel {
     }
 
     /// The name AudioRouter shows for a device, connected or not: the user's, else macOS's (connected), else
-    /// `remembered` (what settings.json or a volume reading knows). nil if none is known: callers fall back to the UID.
+    /// `remembered` (what the caller knows, e.g. a volume reading), else the one settings.json remembers
+    /// (`RulesStore.rememberedName`). nil if none is known: callers fall back to the UID.
     func deviceName(uid: String, remembered: String? = nil) -> String? {
         store.customName(forDeviceUID: uid) ?? devices.anyDevice(withUID: uid)?.name ?? remembered
+            ?? store.rememberedName(forDeviceUID: uid)
     }
 
     /// A volume reading under the name AudioRouter shows (it comes from CoreAudio with macOS's): for the volume

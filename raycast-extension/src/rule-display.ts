@@ -40,7 +40,7 @@ export function statusTag(
   }
 }
 
-/** "EarPods", "Default · MacBook Pro Speakers", or "Disconnected device". */
+/** "EarPods" (also while unplugged: the helper remembers names), "Default · MacBook Pro Speakers", or "Disconnected device" (no name known). */
 export function destinationName(destination: Destination): string {
   return destination.followsSystemDefault
     ? `Default · ${destination.deviceName ?? "none"}`

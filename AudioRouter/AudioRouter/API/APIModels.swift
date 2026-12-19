@@ -143,8 +143,8 @@ enum API {
         let deviceUID: String?
         /// True: the rule follows the system default output, whichever device that is.
         let followsSystemDefault: Bool
-        /// Name of the device the rule routes to right now (for a default-following rule: the current default).
-        /// Absent while that device isn't connected.
+        /// Name of the device the rule routes to (for a default-following rule: the current default). While a fixed
+        /// device is unplugged, the name settings.json remembers; absent if none is known (or there's no default).
         let deviceName: String?
         /// 0…1, the rule's volume (1 = unchanged). Perceptual: 0.5 sounds about half as loud. Kept while muted.
         let volume: Double
@@ -165,7 +165,7 @@ enum API {
         /// The fixed device. Absent when it follows the system default.
         let deviceUID: String?
         let followsSystemDefault: Bool
-        /// Name of the device it plays on right now. Absent while that device isn't connected.
+        /// Name of the device it plays on, as for the rule: remembered while unplugged, absent if none is known.
         let deviceName: String?
         /// 0…1, perceptual, kept while muted.
         let volume: Double

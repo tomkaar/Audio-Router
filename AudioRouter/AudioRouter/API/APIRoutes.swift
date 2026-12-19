@@ -497,9 +497,13 @@ extension AppModel {
         )
     }
 
-    /// The connected device an output plays on right now (for the default: the current default), by name.
+    /// The device an output plays on, by name. A fixed device: its name, also while it's unplugged (the remembered
+    /// one, so Raycast can say which device is missing). The default: the current default, absent if there's none.
     private func currentDeviceName(for output: Rule.Output) -> String? {
-        output.resolvedUID(defaultOutputUID: devices.defaultOutputUID).flatMap { devices.device(withUID: $0)?.name }
+        switch output {
+        case .device(let uid): deviceName(uid: uid)
+        case .systemDefault: devices.defaultOutputUID.flatMap { devices.device(withUID: $0)?.name }
+        }
     }
 
     private static func errorMessage(_ status: RuleStatus?) -> String? {

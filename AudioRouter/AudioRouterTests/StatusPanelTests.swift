@@ -286,14 +286,14 @@ struct StatusPanelTests {
 
     // MARK: - Device icons and names
 
-    /// Picking an icon remembers the device's name with it; Automatic removes it again.
+    /// Picking an icon remembers the device's name with it; Automatic removes the icon, and the name stays remembered.
     @Test func pickAndResetADevicesIcon() throws {
         try model.setDeviceIcon(.headphones, uid: speakers.uid)
         #expect(model.store.deviceSettings == [DeviceSettings(deviceUID: speakers.uid, deviceName: speakers.name,
                                                               icon: "headphones")])
         #expect(model.store.icon(forDeviceUID: speakers.uid) == .headphones)
         try model.setDeviceIcon(nil, uid: speakers.uid)
-        #expect(model.store.deviceSettings.isEmpty)
+        #expect(model.store.deviceSettings == [DeviceSettings(deviceUID: speakers.uid, deviceName: speakers.name)])
     }
 
     /// The device list carries the name, sorted by it, with macOS's kept in `systemName`.
@@ -316,13 +316,13 @@ struct StatusPanelTests {
         #expect(flag.fired)
     }
 
-    /// Renaming saves the name next to macOS's; nil goes back to macOS's name.
+    /// Renaming saves the name next to macOS's; nil goes back to macOS's name, which stays remembered.
     @Test func renameAndResetADevice() throws {
         try model.setDeviceName("Desk", uid: speakers.uid)
         #expect(model.store.deviceSettings == [DeviceSettings(deviceUID: speakers.uid, deviceName: speakers.name,
                                                               name: "Desk")])
         try model.setDeviceName(nil, uid: speakers.uid)
-        #expect(model.store.deviceSettings.isEmpty)
+        #expect(model.store.deviceSettings == [DeviceSettings(deviceUID: speakers.uid, deviceName: speakers.name)])
     }
 
     // MARK: - Inputs (phase 12)
@@ -424,7 +424,7 @@ struct StatusPanelTests {
             defaultOutputUID: "speakers",
             hidden: [HiddenDevice(deviceUID: "lg", deviceName: "LG"), HiddenDevice(deviceUID: "tv", deviceName: "TV"),
                      HiddenDevice(deviceUID: "dac", deviceName: "Schiit Modi")],
-            customName: { $0 == "dac" ? "Desk" : nil }
+            unpluggedName: { $0 == "dac" ? "Desk" : nil }
         )
         #expect(choices == [
             .init(deviceUID: "speakers", title: "Speakers", isShown: true),  // the default first

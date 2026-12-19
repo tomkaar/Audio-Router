@@ -1,6 +1,11 @@
-/// What the user changed about one output device: its icon in the panel, and its name everywhere AudioRouter shows it.
-/// Saved in settings.json as the top-level `deviceSettings` list, one entry per device; absent (or empty) means every
-/// device has its automatic icon and macOS's name.
+/// What AudioRouter knows about one device beyond what macOS tells it right now: the icon picked for the panel, the name
+/// the user gave it, and macOS's name, remembered so the device can be named while it's unplugged. Saved in
+/// settings.json as the top-level `deviceSettings` list, one entry per device; absent (or empty) means no device has
+/// been picked an icon, renamed, or remembered.
+///
+/// An entry can hold only `deviceName`: a device a rule plays on is remembered that way (`RulesStore.rememberNames`),
+/// so a rule to an unplugged device still shows its name instead of its UID. Such an entry stays after the rule goes:
+/// it's small, and the name stays useful.
 ///
 /// ```json
 /// "deviceSettings" : [
@@ -29,8 +34,8 @@ struct DeviceSettings: Codable, Hashable, Sendable {
         self.name = name
     }
 
-    /// Nothing changed from the automatic icon and macOS's name: the entry can go.
-    var isEmpty: Bool { icon == nil && name == nil }
+    /// Nothing to keep: no icon, no name of the user's, and no macOS name remembered. The entry can go.
+    var isEmpty: Bool { icon == nil && name == nil && deviceName == nil }
 
     /// The user's name, trimmed; nil if there's none or it's blank (a hand-edited `"name" : ""`).
     var customName: String? { Self.cleanName(name) }
