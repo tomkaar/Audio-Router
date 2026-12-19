@@ -19,6 +19,12 @@ cd raycast-extension && npm test && npm run lint && npm run build
 
 The API both sides use is specified in [api.md](api.md). How the routing works is in [How it works](how-it-works.md).
 
+## Code scanning
+
+The [CodeQL workflow](../.github/workflows/codeql.yml) builds the Swift app explicitly and also scans Actions and
+JavaScript/TypeScript. In repository Settings ▸ Code security, switch CodeQL from default to advanced setup before
+using this workflow; default setup must be disabled for its results to be accepted.
+
 ## Releases
 
 The [Release workflow](../.github/workflows/release.yml) builds the app and the extension, tags the commit and
