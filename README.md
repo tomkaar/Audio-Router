@@ -30,7 +30,7 @@ volume keys control, and every routed app with its level on each device it plays
 
 **Raycast widgets.** Output Levels, Routed Apps and Audio Overview, in Raycast's root search.
 
-<img src="docs/audio-router-widgets.png" alt="The three Audio Router widgets in Raycast's root search: device volume rings, routed apps with their status, and 3 of 5 routes active" width="774">
+<img src="docs/audio-router-raycast-widgets.png" alt="The three Audio Router widgets in Raycast's root search: device volume rings, routed apps with their status, and 3 of 5 routes active" width="774">
 
 **Raycast: Route App Audio.** The system volume, and each routed app with its device, level and status. Music plays on
 two devices at once.
