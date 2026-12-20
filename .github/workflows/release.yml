@@ -286,6 +286,7 @@ jobs:
   release:
     needs: [prepare, app, extension]
     if: ${{ !inputs.dry_run }}
+    environment: Production
     runs-on: macos-latest
     env:
       TAG: ${{ needs.prepare.outputs.tag }}
