@@ -1,0 +1,55 @@
+# Runs the Raycast extension's tests on every push to main and every pull request, and shows the results as a
+# report on the run page (summary table, plus failed tests marked on the lines that failed).
+#
+# The Swift tests are not run here yet: they touch audio hardware and permissions a CI runner does not have.
+
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# Reading the code is all the tests need. The report uses annotations and the job summary, not a check run,
+# so it needs no checks: write.
+permissions:
+  contents: read
+
+# A newer push to the same branch makes the older run pointless; stop it.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  extension:
+    name: Raycast extension
+    # The tests use only Node and the extension's own code, so Linux is enough (and faster to start than macOS).
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: raycast-extension
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "26" # same as release.yml: the tests rely on Node's built-in TypeScript
+          cache: npm
+          cache-dependency-path: raycast-extension/package-lock.json
+
+      - run: npm ci
+
+      # Prints the usual test log and also writes test-results.xml (JUnit) for the report below.
+      - run: npm run test:ci
+
+      # Runs even when tests failed (that is when the report matters), but not when the run was cancelled.
+      - name: Test report
+        if: ${{ !cancelled() }}
+        uses: mikepenz/action-junit-report@v5
+        with:
+          report_paths: raycast-extension/test-results.xml
+          annotate_only: true
+          detailed_summary: true
+          include_passed: true
