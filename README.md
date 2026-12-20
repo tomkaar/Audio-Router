@@ -1,5 +1,18 @@
 # <img src="assets/icon-app-rounded.png" alt="" width="48" align="absmiddle"> AudioRouter
 
+![Release](https://img.shields.io/github/v/release/tomkaar/Audio-Router?style=flat-square)
+![Downloads](https://img.shields.io/github/downloads/tomkaar/Audio-Router/total?style=flat-square)
+![License](https://img.shields.io/github/license/tomkaar/Audio-Router?style=flat-square)
+
+![Build](https://img.shields.io/github/actions/workflow/status/tomkaar/Audio-Router/release.yml?style=flat-square)
+![Check Suites](https://img.shields.io/github/check-suites/tomkaar/Audio-Router/main?style=flat-square)
+
+
+![macOS](https://img.shields.io/badge/macOS-26%2B-black?style=flat-square&logo=apple)
+![Swift](https://img.shields.io/badge/Swift-6.2-F05138?style=flat-square&logo=swift&logoColor=white)
+![Raycast](https://img.shields.io/badge/Raycast-extension-FF6363?style=flat-square&logo=raycast&logoColor=white)
+
+
 Per-app audio output for macOS: Music in the EarPods while Safari plays on the speakers, each app at its own volume.
 macOS has no setting for this. AudioRouter adds one, with a small menu bar app that does the routing and a Raycast
 extension to control it.
