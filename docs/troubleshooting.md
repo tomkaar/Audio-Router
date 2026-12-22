@@ -19,6 +19,11 @@ log show --last 1h --info --predicate 'subsystem == "com.tommyk.AudioRouter" AND
 | `rules` | settings.json loaded, rules and settings saved/removed |
 | `routing` | routes started/stopped, learned helpers, tap errors |
 | `keys` | the volume keys AudioRouter takes, and what they changed |
+| `browser` | the Chrome extension's host: Chrome's host file written, the host connecting to AudioRouter, commands for tabs that are gone |
+
+The Chrome extension logs to its own console: `chrome://extensions` ▸ AudioRouter ▸ **service worker**. There
+`status()` shows whether it reaches AudioRouter and what it sent last, and `debug(true)` logs every session; the
+other helpers are in the [extension's README](../chrome-extension/README.md#debugging).
 
 ## Common problems
 
@@ -34,4 +39,9 @@ log show --last 1h --info --predicate 'subsystem == "com.tommyk.AudioRouter" AND
 | The volume keys still change the default output | AudioRouter needs Accessibility; the panel shows a notice with a button. If it's granted but the notice says macOS refused the tap, remove AudioRouter from the Accessibility list and add it again (a grant from an older build) |
 | The panel says "Running from a build folder" under Launch at Login | Launch at Login would point at that build. Install with `scripts/install.sh` and use the installed copy |
 | Leftover devices in Audio MIDI Setup | Shouldn't happen (all private); AudioRouter removes any public `AudioRouter-*` aggregate at launch |
+| No section for Chrome in the panel | Is the extension on in `chrome://extensions`, and AudioRouter running? Then reload the tab: tabs opened before the extension was loaded (or reloaded) don't have it. `status()` in the service worker's console says whether it reaches AudioRouter |
+| Chrome has a section but Edge, Brave, Arc or Vivaldi doesn't | AudioRouter writes the host file only for browsers installed when it starts: restart AudioRouter, then press ↻ on the extension in that browser. The `browser` log says `Host manifest for Arc written: …` with the path. Still nothing? That browser may read another folder: tell us which |
+| The service worker's console says *Receiving end does not exist* | The extension was reloaded while the tab stayed open: reload the tab |
+| The service worker's console logs *Specified native messaging host not found* | AudioRouter writes Chrome's host file at launch: start AudioRouter, then press ↻ on the extension. Running AudioRouter from Xcode points the file at the Xcode build; the installed copy points it back when it next starts |
+| A tab shows the wrong position or length | The page plays from an element the extension can't reach (only Web Audio, say). `playing()` in the service worker's console lists what each frame reports |
 | A new Raycast widget doesn't show in Manage Widgets | Reset the extension's settings in Raycast (restarting or re-importing isn't enough) |

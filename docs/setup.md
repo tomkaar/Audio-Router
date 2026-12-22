@@ -35,6 +35,34 @@ after you stop `npm run dev`.
 The widgets are in Raycast ▸ Manage Widgets ▸ Audio Router. A new development widget may only show up there after
 resetting the extension's settings in Raycast.
 
+## 5. Install the Chrome extension (optional)
+
+For browser tabs in the panel. It isn't in the Chrome Web Store: it's loaded unpacked. Either download
+`audiorouter-chrome-extension-<version>.zip` from a [release](https://github.com/tomkaar/Audio-Router/releases) and
+unzip it somewhere permanent (Chrome loads it from that folder), or build it here:
+
+```sh
+cd chrome-extension
+npm install
+npm run build
+```
+
+Then in Chrome: `chrome://extensions` ▸ turn on **Developer mode** ▸ **Load unpacked** ▸ choose the unzipped folder,
+or `chrome-extension/dist` for your own build.
+The same in Edge (`edge://extensions`), Brave (`brave://extensions`), Arc and Vivaldi (`chrome://extensions` works
+in both): load it in each browser whose tabs you want in the panel. Each gets its own section.
+
+- **Reload the tabs that were already open**: the browser only adds the extension to pages opened after it. A tab that
+  plays and doesn't show up has usually just not been reloaded.
+- AudioRouter registers itself with every installed browser when it starts (for Chrome it writes
+  `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.tommyk.audiorouter.json`; the others get
+  the same file in their own folder). Installed the extension, or the browser, before AudioRouter? Start (or restart)
+  AudioRouter, then reload the extension (↻ in `chrome://extensions`).
+- Updating: replace the folder's contents with the new release (or run `npm run build` again), press ↻ on the
+  extension, then reload the tabs.
+
+What the extension can see and send is in the [README](../README.md#the-chrome-extension-optional).
+
 ## Next
 
 [Using AudioRouter](usage.md).

@@ -1,11 +1,45 @@
 # How it works
 
+**Control.** Raycast (or any script) talks to AudioRouter over a local socket; the rules are saved in
+`settings.json`, and the router turns them into routes.
+
+```mermaid
+flowchart LR
+    raycast["Raycast extension<br/>or a script"] -->|"HTTP/JSON over<br/>~/Library/Application Support/AudioRouter/ctl.sock"| app["AudioRouter<br/>(menu bar)"]
+    app -.->|"GET /v1/events:<br/>the whole state after every change"| raycast
+    app <--> store["RulesStore"]
+    store <--> json[("settings.json")]
+    app --> router["Router"]
+    router -->|"starts and stops"| routes["a route per app<br/>and device"]
 ```
-Raycast ── HTTP/JSON over ~/Library/Application Support/AudioRouter/ctl.sock ──▶ AudioRouter (menu bar)
-                                                                                     │
-        settings.json ◀── RulesStore                                                 │
-                                                                                     ▼
-   per rule:  process tap (mutes the app) ──▶ private aggregate device ──▶ IOProc copies tap → rule's device
+
+**Audio.** One route for each device a routed app plays on. Apps without a rule never go through AudioRouter.
+
+```mermaid
+flowchart LR
+    music["Routed app<br/>(Music)"] --> tap["Process tap<br/>takes the app's audio,<br/>mutes it everywhere else"]
+    tap --> aggregate["Private aggregate device<br/>around the output device"]
+    aggregate --> ioproc["IOProc<br/>copies the audio in real time,<br/>at the app's volume there"]
+    ioproc --> device["Rule's output device<br/>(EarPods)"]
+    other["Apps without a rule<br/>(Safari)"] --> default["Default output<br/>(speakers)"]
+```
+
+**Browser tabs.** What a tab plays goes from the page to the panel (solid arrows); the panel's buttons go back the
+same way (dotted). Details [below](#browser-tabs).
+
+```mermaid
+flowchart LR
+    subgraph browser["Chrome (or another Chromium browser)"]
+        hook["page-hook.ts<br/>the page's own world"] -->|"postMessage"| content["content.ts<br/>each frame"]
+        content -->|"runtime message"| worker["background.ts<br/>service worker"]
+    end
+    worker -->|"native messaging<br/>(stdin)"| host["AudioRouter's own binary<br/>as the host (NativeHost)"]
+    host -->|"PUT /v1/browsers/{id}/sessions<br/>over ctl.sock"| app["AudioRouter"]
+    app --> panel["Panel: a section<br/>per browser"]
+    app -.->|"GET /v1/browsers/{id}/commands<br/>(stream)"| host
+    host -.->|"native messaging<br/>(stdout)"| worker
+    worker -.->|"to the tab's frame"| content
+    content -.->|"the page's own button,<br/>if it has one"| hook
 ```
 
 For each device a routed app plays on, AudioRouter creates:
@@ -38,6 +72,30 @@ The source is commented for learning: start at
 [`RouteSession.swift`](../AudioRouter/AudioRouter/Routing/RouteSession.swift). The experiments behind the design are in
 the [spike notes](spike-notes.md).
 
+## Browser tabs
+
+macOS can't tell AudioRouter what a web page plays, and Chrome can't be asked over AppleScript without allowing
+JavaScript from Apple Events. So AudioRouter has its own Chrome extension ([`chrome-extension/`](../chrome-extension/)):
+
+1. **In each page**, a script in the page's own JavaScript world (`page-hook.ts`, before the page's scripts run)
+   wraps the page's Media Session (the title, artist and artwork it gives Chrome's media controls, and its ⏮ ⏭
+   handlers) and `HTMLMediaElement.prototype.play` (to see audio that's never added to the page, as Spotify Web's
+   isn't). A content script (`content.ts`) watches the page's `<video>`/`<audio>` events, builds the frame's session
+   and sends it only when it changed: steady playback sends nothing, the panel moves the progress bar on itself.
+2. **The service worker** (`background.ts`) keeps one session per tab (an embedded player's frame, or the page) and
+   sends the list to AudioRouter about half a second after the last change.
+3. **Native messaging.** Chrome starts AudioRouter's own binary as the extension's *host*: `Main.swift` sees Chrome's
+   arguments and runs `NativeHost` instead of the app. The host reads Chrome's messages on stdin and passes them on
+   over `ctl.sock` (`PUT /v1/browsers/{id}/sessions`), keeping a commands stream open
+   (`GET /v1/browsers/{id}/commands`). While that stream is open the browser counts as connected; when Chrome quits
+   or the extension is turned off, its tabs go. The host retries while AudioRouter isn't running.
+4. **Commands** from the panel go back the same way: AudioRouter ▸ commands stream ▸ host ▸ extension ▸ the tab's
+   frame, which presses the page's own button when it has one (YouTube's next), else plays, pauses or seeks the
+   element itself.
+
+The API is in [api.md](api.md#browser-sessions); the experiments behind it are in the
+[spike notes](spike-notes.md#spike-notes-chrome-tabs-phase-131-2026-12-22).
+
 ## Limitations
 
 - A personal tool: the Raycast extension runs in development mode (it isn't in the Store), and the app is signed for
@@ -50,3 +108,7 @@ the [spike notes](spike-notes.md).
 - Switching a rule's device, or changing the default under a default-following rule, rebuilds its tap: a gap of a
   few milliseconds, no crossfade.
 - While a rule is inactive (device missing, no permission) its app plays untapped, so at full volume.
+- Browser tabs: Chrome and the browsers built on it (Edge, Brave, Arc, Vivaldi, Chromium), not Safari or Firefox; the
+  extension is loaded unpacked, and only Chrome has been tested. Tabs opened before the extension was
+  loaded need a reload. A page that plays only through Web Audio (no `<audio>`/`<video>`) shows only what its Media
+  Session says, if anything.

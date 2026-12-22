@@ -26,7 +26,7 @@ struct NowPlayingSection: View {
         if !media.sessions.isEmpty || !media.notAllowed.isEmpty {
             // Spacing 0, with the 8 pt gaps as padding on the parts below the heading (see `CollapsibleContent`).
             VStack(alignment: .leading, spacing: 0) {
-                heading
+                PlayersHeading(title: "Currently Playing", count: media.sessions.count, isCollapsed: $isCollapsed)
                 CollapsibleContent(isCollapsed: isCollapsed || media.sessions.isEmpty) {
                     players
                 }
@@ -43,33 +43,6 @@ struct NowPlayingSection: View {
         }
     }
 
-    /// "Currently Playing", clickable along its whole width to hide or show the players. Collapsed, a badge counts
-    /// them (paused ones too), and the chevron points right instead of down. The notices aren't hidden: like the
-    /// panel's other notices, they're shown until fixed.
-    private var heading: some View {
-        Button {
-            // Animates everything the toggle changes: the players' slide, the chevron, the badge.
-            withAnimation(Collapsible.animation) { isCollapsed.toggle() }
-        } label: {
-            HStack(spacing: 6) {
-                SectionTitle("Currently Playing")
-                if isCollapsed, !media.sessions.isEmpty {
-                    Badge("\(media.sessions.count)")
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.down")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .rotationEffect(.degrees(isCollapsed ? -90 : 0))
-            }
-            .contentShape(Rectangle())  // the empty middle of the row is clickable too
-        }
-        .buttonStyle(.plain)
-        .help(isCollapsed ? "Show the players" : "Hide the players")
-        .accessibilityLabel("Currently Playing")
-        .accessibilityValue(isCollapsed ? "collapsed, \(media.sessions.count) playing" : "expanded")
-    }
-
     /// The players in one bordered box, a divider between each two. Each player has the same 10 pt on all four
     /// sides, and the dividers sit right between them. The notices stay outside the box: they aren't players.
     private var players: some View {
@@ -79,7 +52,7 @@ struct NowPlayingSection: View {
                     Divider()
                 }
                 NowPlayingRow(session: session, artwork: media.artwork[session.bundleID],
-                              appName: Self.appName(session.bundleID), coverSize: coverSize,
+                              openLabel: "open \(Self.appName(session.bundleID))", coverSize: coverSize,
                               onColumnHeight: { columnHeights[session.bundleID] = $0 },
                               onOpen: { Self.openApp(session.bundleID) }) { command in
                     Task { await media.send(command, to: session.bundleID) }
@@ -89,9 +62,7 @@ struct NowPlayingSection: View {
                 .padding(10)
             }
         }
-        .overlay {
-            RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.separator)
-        }
+        .playersBox()
     }
 
     /// The app's name as Finder shows it ("Spotify", "Music"); the bundle ID if it isn't installed.
@@ -114,13 +85,55 @@ struct NowPlayingSection: View {
     }
 }
 
+/// A players section's title: "Currently Playing", or a browser's name. Clickable along its whole width to hide or
+/// show the players. Collapsed, a badge counts them (paused ones too), and the chevron points right instead of down.
+struct PlayersHeading: View {
+    let title: String
+    let count: Int
+    @Binding var isCollapsed: Bool
+
+    var body: some View {
+        Button {
+            // Animates everything the toggle changes: the players' slide, the chevron, the badge.
+            withAnimation(Collapsible.animation) { isCollapsed.toggle() }
+        } label: {
+            HStack(spacing: 6) {
+                SectionTitle(title)
+                if isCollapsed, count > 0 {
+                    Badge("\(count)")
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.down")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .rotationEffect(.degrees(isCollapsed ? -90 : 0))
+            }
+            .contentShape(Rectangle())  // the empty middle of the row is clickable too
+        }
+        .buttonStyle(.plain)
+        .help(isCollapsed ? "Show the players" : "Hide the players")
+        .accessibilityLabel(title)
+        .accessibilityValue(isCollapsed ? "collapsed, \(count) playing" : "expanded")
+    }
+}
+
+extension View {
+    /// The players' bordered box. Each player has 10 pt on all four sides, with a divider between each two.
+    func playersBox() -> some View {
+        overlay {
+            RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.separator)
+        }
+    }
+}
+
 /// One player: artwork with the app's icon on its corner, then title, artist, the buttons and the progress bar.
-/// Clicking the artwork, the title or the artist opens the player (`onOpen`).
-private struct NowPlayingRow: View {
+/// Clicking the artwork, the title or the artist opens the player (`onOpen`). Used by Currently Playing and by the
+/// browser sections (a tab is a player too; see `BrowserSection`).
+struct NowPlayingRow: View {
     let session: MediaSession
     let artwork: NSImage?
-    /// The player's name, for the tooltip: "Open Spotify".
-    let appName: String
+    /// What clicking the cover, title or artist does, for the tooltip: "open Spotify", "show this tab in Google Chrome".
+    let openLabel: String
     /// The cover's width and height: the tallest text column of all players (see `NowPlayingSection.coverSize`), so
     /// the cover fills the row and the space around it is the row's padding on every side.
     let coverSize: CGFloat
@@ -129,6 +142,13 @@ private struct NowPlayingRow: View {
     let onOpen: () -> Void
     let onCommand: (MediaCommand) -> Void
     let onSeek: (TimeInterval) -> Void
+    /// Whether ⏮ and ⏭ do anything. A web page without a playlist has neither: the buttons are greyed out.
+    var canPrevious = true
+    var canNext = true
+    /// Whether the progress bar can be clicked or dragged. A page may not allow seeking (an ad, some live streams).
+    var canSeek = true
+    /// A muted browser tab: a crossed-out speaker after the title. It's "playing", but nothing is heard.
+    var isMuted = false
 
     var body: some View {
         HStack(spacing: 10) {
@@ -145,10 +165,19 @@ private struct NowPlayingRow: View {
                 .opensPlayer(onOpen, help: openHelp)
             VStack(alignment: .leading, spacing: 2) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: session.title.isEmpty ? "Unknown Track" : session.title)
-                        .font(.callout.weight(.medium))
-                        .lineLimit(1)
-                        .truncationMode(.tail)
+                    HStack(spacing: 4) {
+                        Text(verbatim: session.title.isEmpty ? "Unknown Track" : session.title)
+                            .font(.callout.weight(.medium))
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        if isMuted {
+                            Image(systemName: "speaker.slash.fill")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .help("The tab is muted")
+                                .accessibilityLabel("Muted")
+                        }
+                    }
                     if !session.artist.isEmpty {
                         Text(verbatim: session.artist)
                             .font(.caption)
@@ -162,7 +191,7 @@ private struct NowPlayingRow: View {
                 .opensPlayer(onOpen, help: openHelp)
                 controls.padding(.top, 2)
                 if session.duration != nil {
-                    ProgressRow(session: session, onSeek: onSeek)
+                    ProgressRow(session: session, canSeek: canSeek, onSeek: onSeek)
                 }
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { onColumnHeight($0) }
@@ -172,31 +201,33 @@ private struct NowPlayingRow: View {
 
     /// The tooltip on the artwork, title and artist: the album, if known, and what a click does.
     private var openHelp: String {
-        session.album.isEmpty ? "Open \(appName)" : "\(session.album)\nClick to open \(appName)"
+        session.album.isEmpty ? openLabel.prefix(1).uppercased() + openLabel.dropFirst() : "\(session.album)\nClick to \(openLabel)"
     }
 
     /// ⏮ ⏯ ⏭, centred under the text. Play/pause shows what a click will do: ▶ while paused, ⏸ while playing.
     private var controls: some View {
         HStack(spacing: 18) {
-            button(.previous, symbol: "backward.fill", label: "Previous")
+            button(.previous, symbol: "backward.fill", label: "Previous", isEnabled: canPrevious)
             if session.state == .playing {
                 button(.playPause, symbol: "pause.fill", label: "Pause").font(.title2)
             } else {
                 button(.playPause, symbol: "play.fill", label: "Play").font(.title2)
             }
-            button(.next, symbol: "forward.fill", label: "Next")
+            button(.next, symbol: "forward.fill", label: "Next", isEnabled: canNext)
         }
         .frame(maxWidth: .infinity)
     }
 
-    private func button(_ command: MediaCommand, symbol: String, label: String) -> some View {
+    private func button(_ command: MediaCommand, symbol: String, label: String, isEnabled: Bool = true) -> some View {
         Button { onCommand(command) } label: {
             Image(systemName: symbol)
                 .frame(width: 24, height: 20)
                 .contentShape(Rectangle())  // the whole frame is clickable, not just the glyph
         }
         .buttonStyle(.borderless)
-        .foregroundStyle(.primary)
+        // Greyed out by hand: the explicit style would otherwise keep a disabled button looking enabled.
+        .foregroundStyle(isEnabled ? HierarchicalShapeStyle.primary : .tertiary)
+        .disabled(!isEnabled)
         .help(label)
         .accessibilityLabel(label)
     }
@@ -227,6 +258,8 @@ private struct NowPlayingRow: View {
 /// failed), the bar goes back to the player's position after 1.5 s.
 private struct ProgressRow: View {
     let session: MediaSession
+    /// false: the bar only shows where the track is; clicks and hovering do nothing.
+    let canSeek: Bool
     let onSeek: (TimeInterval) -> Void
 
     /// Where the drag is, or where it was dropped until the player confirms; nil otherwise.
@@ -251,6 +284,7 @@ private struct ProgressRow: View {
                     droppedAt = .now
                     onSeek(fraction * duration)
                 }
+                .allowsHitTesting(canSeek)
                 // Rounded up, as Music does: a 3:00 track starts at 0:00 and -3:00, not -2:59.
                 time("-" + NowPlayingSection.formatTime(max(duration - elapsed, 0).rounded(.up)))
             }

@@ -36,9 +36,12 @@ extension to control it.
   audio, say).
 - **A small player for Spotify and Music** at the top of the menu bar panel: cover art, title and artist, previous,
   play/pause and next, and a progress bar you can click or drag to jump within the track.
+- **Browser tabs too**, with AudioRouter's Chrome extension: what YouTube, YouTube Music, Spotify Web, Twitch and
+  other sites play, in a section of their own per browser, with the same controls. Click a tab's cover to bring it to
+  the front.
 
-**The menu bar panel.** What Spotify and Music are playing, each output device with its own volume, the device the
-volume keys control, and every routed app with its level on each device it plays on.
+**The menu bar panel.** What Spotify, Music and browser tabs are playing, each output device with its own volume, the
+device the volume keys control, and every routed app with its level on each device it plays on.
 
 <img src="docs/audio-router-menu.png" alt="AudioRouter's menu bar panel: output devices with volume sliders, and routed apps (Music, Safari, Spotify) with a slider per device and their status" width="346">
 
@@ -66,6 +69,7 @@ devices you never use.
 |---|---|
 | [`AudioRouter/`](AudioRouter/) | **The AudioRouter app** (Swift 6). Lives in the menu bar, does the routing, and serves a JSON API on a local socket. Its panel has sliders per device and per routed app |
 | [`raycast-extension/`](raycast-extension/) | **The Audio Router Raycast extension.** Commands *Route App Audio*, *Active Audio Device* and *Reset Audio Device*, and widgets *Output Levels*, *Routed Apps* and *Audio Overview* |
+| [`chrome-extension/`](chrome-extension/) | **The AudioRouter Chrome extension** (TypeScript, optional). Tells AudioRouter what your tabs play, and carries out the panel's buttons |
 | [`scripts/install.sh`](scripts/install.sh) | Builds the app and installs it to `/Applications` |
 | [`docs/`](docs/) | Setup, usage, how it works, the API, troubleshooting and development |
 
@@ -79,6 +83,8 @@ use the [API](docs/api.md) too.
   prebuilt; a stable signature keeps its permissions across rebuilds.
 - **Raycast**, and **Node 23.6 or later** for the extension (it runs in Raycast's development mode; it isn't in the
   Raycast Store).
+- **Chrome** (or Edge, Brave, Arc, Vivaldi), only for the optional Chrome extension. It's loaded unpacked (it isn't
+  in the Chrome Web Store), from a release's zip, or built yourself with **Node 23.6 or later**.
 - **Permissions:** System Audio Recording, Accessibility if you use the volume keys feature, and Automation for
   Spotify and Music to show what they're playing. See below.
 
@@ -139,24 +145,48 @@ AudioRouter asks each player over AppleScript. macOS calls that controlling anot
 Allow it in System Settings ▸ Privacy & Security ▸ Automation ▸ AudioRouter. If you clicked *Don't Allow*, macOS
 doesn't ask again: switch the app on there (the panel's notice has a button that opens it).
 
+### The Chrome extension (optional)
+
+The panel can show what your Chrome tabs play, with AudioRouter's own Chrome extension
+([`chrome-extension/`](chrome-extension/)). Without it, nothing changes: there's simply no browser section. It isn't
+a macOS permission: Chrome shows what the extension may do when you load it.
+
+- **Chrome says it can "read and change all your data on all websites".** It has to, to find what a page plays: the
+  extension looks at every page's `<video>` and `<audio>` and at what the page tells Chrome's own media controls
+  (title, artist, cover art, ⏮ ⏭). Besides those it reads only the page's title (shown when the page names no
+  track). It changes nothing but the playback, and only when you press a button.
+- **Only tabs that are playing or paused are sent**: title, artist, album, the cover art's web address, position,
+  length, whether the tab is muted, and the tab's address. Nothing about other tabs, your history or what you type.
+- **Nothing leaves the Mac.** The extension talks only to AudioRouter, through Chrome's *native messaging*: Chrome
+  starts AudioRouter's own program and passes messages to it, and that program hands them to AudioRouter over its
+  local socket. AudioRouter keeps them in memory and drops them when the tab or browser closes.
+- **The cover art is downloaded** from the address the page gave (only `https` ones), like Spotify's.
+- **Chrome and the browsers built on it**: Edge, Brave, Arc, Vivaldi, Chromium, Chrome Beta and Canary. Each gets
+  its own section in the panel. AudioRouter registers its program with each one that's installed by writing one file
+  at launch, in the browser's own folder (Chrome's:
+  `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.tommyk.audiorouter.json`). The file names the
+  extension (by its fixed ID) as the only one allowed to start it. Tested in Chrome; the others use the same
+  extension and the folders they're known to read.
+
 ### Not needed
 
 No microphone, camera, contacts or access to your files. AudioRouter only writes its own settings
-(`settings.json`), and the Raycast extension talks to it over a local socket that only your own user account can open.
+(`settings.json`) and Chrome's file for the extension (above). The Raycast extension, and the Chrome extension
+through AudioRouter's own program, talk to it over a local socket that only your own user account can open.
 
-AudioRouter goes on the internet for two things only: Spotify's cover art (above), and checking for updates. Once a
-day it asks GitHub's public API for the latest release, with no account and nothing about you, and shows a notice in
-the panel when there's a newer version. It never downloads or installs anything itself.
+AudioRouter goes on the internet for two things only: cover art for Spotify and browser tabs (above), and checking
+for updates. Once a day it asks GitHub's public API for the latest release, with no account and nothing about you,
+and shows a notice in the panel when there's a newer version. It never downloads or installs anything itself.
 
 *Launch at Login* isn't a permission, but macOS may ask you to approve AudioRouter in System Settings ▸ General ▸
 Login Items the first time you turn it on.
 
 ## Documentation
 
-- [Setup](docs/setup.md): build and install the app and the extension.
+- [Setup](docs/setup.md): build and install the app, the Raycast extension and the Chrome extension.
 - [Using AudioRouter](docs/usage.md): the menu bar panel, the Raycast commands and widgets, settings, hidden devices.
 - [settings.json](docs/settings-json.md): where your rules are saved, and how to edit them by hand.
-- [How it works](docs/how-it-works.md): process taps, the router, and the limitations.
+- [How it works](docs/how-it-works.md): process taps, the router, browser tabs, and the limitations.
 - [API](docs/api.md): the socket API the extension uses, for scripts and other clients.
 - [Troubleshooting](docs/troubleshooting.md): logs and common problems.
 - [Development](docs/development.md): building, testing and running from Xcode.

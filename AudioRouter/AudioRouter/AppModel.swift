@@ -56,6 +56,8 @@ final class AppModel {
     /// Browsers connected through the extension's native messaging host, and what their tabs play (phase 13). Filled
     /// by the API (`/v1/browsers/…`, BrowserRoutes.swift); the panel shows them in a later step.
     let browsers = BrowserSessions()
+    /// The tabs' artwork for the panel's browser sections, downloaded once per address.
+    let browserArtwork = BrowserArtwork()
     /// Whether a newer AudioRouter is on GitHub, for the panel's notice. Started by the app (not under tests).
     let updates: UpdateChecker
     /// The HTTP API on the Unix socket (routes in API/APIRoutes.swift). nil when disabled (tests).

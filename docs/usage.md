@@ -11,6 +11,7 @@ Click the AudioRouter icon in the menu bar, a line splitting into two arrows.
 |---|---|
 | Update notice | At the very top, in blue, when a newer AudioRouter is on GitHub: **Download…** opens the release page, **Skip This Version** hides it until an even newer one, or until you pick **Check for Updates Now** in ⋯ |
 | **Currently Playing** | Only while Spotify or Music is playing or paused: a player for each, playing ones first. Cover art with the app's icon on its corner, title and artist (hover for the album; click any of them to bring the app to the front), ⏮ ⏯ ⏭, and a progress bar with the time played and the time left. Click or drag the bar to jump; while dragging only the bar moves, and the player jumps when you let go. In Music, ⏮ goes back to the start of the track first, as Music's own button does. If macOS doesn't allow AudioRouter to control one of them, a notice with a button to the Automation settings shows here instead |
+| A browser's section (**Google Chrome**) | Only with the [Chrome extension](setup.md#5-install-the-chrome-extension-optional), and only while a tab plays or is paused: a player per tab, like Currently Playing's, with the browser's icon on the cover's corner. Clicking the cover, title or artist brings the tab and its window to the front. ⏮ and ⏭ are greyed out when the page has none (a single video). A crossed-out speaker after the title: the tab is muted. Live streams have no progress bar, and on pages that don't allow jumping the bar only shows the position. Two Chrome profiles share one section |
 | Notices | Only when something needs you: System Audio Recording not allowed, the volume keys needing Accessibility, a `settings.json` that couldn't be read. Each has a button to fix it. |
 | **Output Devices** | Every output device, the default first, with a slider and a mute button for the device's own volume. Badges show *Default*, *Volume Keys* (the device the keys control) and *Hidden*. Devices without a volume control (often HDMI or DisplayPort) say so |
 | A device's icon | Click it to pick another icon: speakers, HomePod, headphones, earbuds, AirPods, laptop, display, TV, AirPlay. **Automatic** goes back to the one AudioRouter picks from how the device is connected (USB, Bluetooth, HDMI, …). Saved in `settings.json` |
@@ -23,16 +24,19 @@ Click the AudioRouter icon in the menu bar, a line splitting into two arrows.
 | ⋯ | The update check (when it last ran, what it found) with **Check for Updates Now**, and details for checking how routing works: the API socket, the permission's raw result, each rule's taps and learned helpers, every device's UID (with Copy UID), and how playing apps' processes were classified |
 | Bottom | Launch at Login, Show settings.json, Quit (⌘Q) |
 
-Click a section's title (Currently Playing, Output Devices, Routed Apps) to hide or show it. While hidden, a badge
-counts what's in it. The panel remembers which sections are hidden.
+Click a section's title (Currently Playing, a browser's, Output Devices, Routed Apps) to hide or show it. While
+hidden, a badge counts what's in it. The panel remembers which sections are hidden, each browser's on its own: Chrome
+can stay collapsed while Currently Playing is open.
 
 Hidden devices are left out of the panel's lists, unless one is in use (the default output, or the device the volume
 keys control).
 
 Currently Playing asks Spotify and Music what they're playing once a second, only while the panel is open, and never
 asks an app that isn't running (that would launch it). The first time, macOS asks whether AudioRouter may control
-each app; see [Permissions](../README.md#automation-spotify-and-music-optional). Other players (browsers, Podcasts)
-aren't shown: macOS has no way for one app to read what another is playing, so each player needs its own support.
+each app; see [Permissions](../README.md#automation-spotify-and-music-optional). Other players (Podcasts, Safari,
+Firefox) aren't shown: macOS has no way for one app to read what another is playing, so each player needs its own
+support. Browser tabs come from the extension instead: it sends AudioRouter what a tab plays as it changes, so the
+browser sections need no polling.
 
 ## Raycast: Route App Audio
 

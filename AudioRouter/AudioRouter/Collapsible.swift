@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// What the panel's collapsible sections share: the animation, the content's slide, and remembering which are
-/// collapsed. Currently Playing, Output Devices, Input Devices and Routed Apps all use it.
+/// collapsed. Currently Playing, each browser's section, Output Devices, Input Devices and Routed Apps all use it.
 ///
 /// **Remembering.** Each section keeps its state in a plain `@State`, read with `isCollapsed(_:)` when the view is
 /// created and written back with `save(_:_:)` on every change. Not `@AppStorage`: its changes reach the view through
@@ -10,12 +10,19 @@ enum Collapsible {
     /// Collapsing and expanding: the content's slide and fade, the chevron's turn, the badge.
     static let animation = Animation.easeInOut(duration: 0.2)
 
-    /// The UserDefaults keys, one per section.
-    enum Key: String {
-        case nowPlaying = "nowPlayingCollapsed"
-        case outputDevices = "outputDevicesCollapsed"
-        case inputDevices = "inputDevicesCollapsed"
-        case routedApps = "routedAppsCollapsed"
+    /// The UserDefaults keys, one per section. A struct rather than an enum: the browser sections come and go, one
+    /// key per browser app.
+    struct Key: Equatable, Sendable {
+        let rawValue: String
+
+        static let nowPlaying = Key(rawValue: "nowPlayingCollapsed")
+        static let outputDevices = Key(rawValue: "outputDevicesCollapsed")
+        static let inputDevices = Key(rawValue: "inputDevicesCollapsed")
+        static let routedApps = Key(rawValue: "routedAppsCollapsed")
+
+        /// A browser's section (13.5), by `BrowserPanel.Group.id`, its bundle ID:
+        /// "browserCollapsed.com.google.Chrome". Kept when the browser quits, so the section comes back as it was.
+        static func browser(_ groupID: String) -> Key { Key(rawValue: "browserCollapsed.\(groupID)") }
     }
 
     static func isCollapsed(_ key: Key) -> Bool {
