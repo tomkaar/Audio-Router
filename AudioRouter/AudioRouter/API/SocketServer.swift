@@ -293,21 +293,8 @@ final class SocketServer {
 
     /// Does something accept connections on the socket at `path`? A plain BSD `connect`, closed right away.
     nonisolated static func isAcceptingConnections(at path: String) -> Bool {
-        let fd = socket(AF_UNIX, SOCK_STREAM, 0)
-        guard fd >= 0 else { return false }
-        defer { close(fd) }
-
-        var address = sockaddr_un()
-        address.sun_family = sa_family_t(AF_UNIX)
-        let capacity = MemoryLayout.size(ofValue: address.sun_path)
-        withUnsafeMutableBytes(of: &address.sun_path) { buffer in
-            buffer.copyBytes(from: path.utf8.prefix(capacity - 1))  // the rest stays zero: NUL-terminated
-        }
-        let result = withUnsafePointer(to: &address) { pointer in
-            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
-            }
-        }
-        return result == 0
+        guard let fd = try? UnixSocket.connect(path: path) else { return false }
+        close(fd)
+        return true
     }
 }

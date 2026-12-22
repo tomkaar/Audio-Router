@@ -34,6 +34,9 @@ enum API {
         /// Inputs left out of the input lists, connected or not, in the order they were hidden. Separate from
         /// `hiddenDevices`. Always present (empty when none is).
         let hiddenInputs: [HiddenDevice]
+        /// What browser tabs play, from the browser extension (phase 13): every connected browser's sessions, oldest
+        /// connection first, each browser's in the order it sent them. Always present (empty without the extension).
+        let browserSessions: [BrowserSession]
     }
 
     /// Also the body of `PUT /v1/settings`, where every field is optional (what's left out keeps its value).

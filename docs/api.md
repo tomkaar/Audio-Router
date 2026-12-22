@@ -64,6 +64,14 @@ Every non-2xx response has this body:
 | 404 | `device_not_found` | `PUT /v1/devices/{deviceUID}/volume` or `/name`, or `PUT /v1/input-devices/{deviceUID}/volume`, for a device that isn't connected (the path names it, hence 404) |
 | 400 | `invalid_device` | the `{device}` path segment of a destination, or the `{deviceUID}` of a hidden device or hidden input, is empty |
 | 404 | `rule_not_found` | `PUT /v1/rules/{bundleId}/destinations/…` for an app without a rule |
+| 400 | `invalid_browser_id` | the `{id}` of a `/v1/browsers/{id}/…` path isn't 1–64 letters, digits and `-` |
+| 400 | `invalid_session` | `PUT /v1/browsers/{id}/sessions`: a `state` other than `playing`/`paused`, a negative or non-finite `position`/`duration`/`readAt`, or a `tabId` twice |
+| 400 | `too_many_sessions` | `PUT /v1/browsers/{id}/sessions` with more than 100 sessions |
+| 409 | `browser_not_connected` | `PUT /v1/browsers/{id}/sessions` while that browser's commands stream isn't open |
+| 400 | `invalid_command` | `POST /v1/browsers/{id}/commands`: `command` isn't `playPause`, `previous`, `next`, `seek` or `focus` |
+| 400 | `invalid_position` | `POST /v1/browsers/{id}/commands`: `seek` without a `position` of 0 or more |
+| 404 | `browser_not_found` | `POST /v1/browsers/{id}/commands` for a browser that isn't connected |
+| 404 | `tab_not_found` | `POST /v1/browsers/{id}/commands` for a tab that browser has no session for |
 | 400 | `bad_request` | malformed HTTP (request line, header, `Content-Length`, percent-encoding) |
 | 404 | `not_found` | no such path |
 | 405 | `method_not_allowed` | path exists, method doesn't; the `Allow` header lists the valid ones |
@@ -180,6 +188,7 @@ Everything a client shows, in one response.
 | `inputDevices[].muted` | optional: the input's mute. Absent if it can't mute |
 | `inputDevices[].isHidden` | hidden as an input (`hiddenInputs`); separate from the device's `isHidden` as an output |
 | `hiddenInputs` | every hidden input, connected or not, like `hiddenDevices`. `isConnected` means connected as an input |
+| `browserSessions` | what browser tabs play, from the browser extension (see [Browser sessions](#browser-sessions)): every connected browser's sessions, oldest connection first. Always present, empty without the extension. Absent from helpers older than it |
 | `activeAudioDevice.volumeKeys` | whether AudioRouter has the keys: `active`; `needs-accessibility` (not granted: the keys still change the default output; open `x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility`); `tap-failed` (granted, but macOS refused the tap: usually a stale grant, remove AudioRouter from the list and add it again) |
 
 ### `PUT /v1/rules/{bundleId}`
@@ -382,6 +391,74 @@ data: {…}
 curl -N --unix-socket "$S" http://localhost/v1/events
 ```
 
+### `GET /v1/browsers/{id}/commands`
+
+For the browser extension's native messaging host (one host process per browser, started by the browser; see
+[Browser sessions](#browser-sessions)), not for other clients. A Server-Sent Events stream like `GET /v1/events`:
+**while it's open, the browser `{id}` is connected**; when it closes, the browser and its sessions are dropped.
+`{id}` is the host's own ID for the connection (a UUID; 1–64 letters, digits and `-`). Query parameters, optional:
+`bundleID` and `name` of the browser app (`?bundleID=com.google.Chrome&name=Google%20Chrome`).
+
+```
+event: connected
+data: {"id":"3F2A…"}
+
+event: command
+data: {"command":"seek","position":60,"tabId":12}
+```
+
+- `event: connected` first, at once.
+- `event: command` for each `POST /v1/browsers/{id}/commands`: `command` is `playPause`, `previous`, `next`,
+  `seek` (with `position` in seconds) or `focus`, for the tab `tabId`.
+- Opening it again with the same `{id}` replaces the old stream (which ends); the sessions are kept.
+- `: keep-alive` comments every 15 seconds, as on `/v1/events`.
+
+### `PUT /v1/browsers/{id}/sessions`
+
+The browser's tab sessions, **the whole list** every time: a tab left out is gone. Needs the browser's commands
+stream open (else `409 browser_not_connected`). At most 100 sessions, each `tabId` once.
+
+```json
+{ "sessions": [ {
+  "tabId": 12, "title": "Self Aware", "artist": "Temper City", "album": "",
+  "artwork": [ { "src": "https://lh3.googleusercontent.com/…", "sizes": "544x544" } ],
+  "state": "playing", "position": 36.2, "duration": 181, "readAt": 1797962331019,
+  "isLive": false, "muted": false, "canPrevious": true, "canNext": true, "canSeek": true,
+  "url": "https://music.youtube.com/watch?v=…"
+} ] }
+```
+
+Required: `tabId`, `title`, `state` (`playing` | `paused`). The rest is optional: missing texts are empty, missing
+flags `false`. `position` is in seconds at `readAt` (milliseconds since 1970, the browser's `Date.now()`).
+
+Response `204`. Errors: `invalid_browser_id`, `invalid_body`, `invalid_session`, `too_many_sessions`,
+`browser_not_connected`.
+
+### `POST /v1/browsers/{id}/commands`
+
+A command for one tab: AudioRouter passes it to the browser over its commands stream.
+
+```json
+{ "tabId": 12, "command": "seek", "position": 60 }
+```
+
+`command`: `playPause`, `previous`, `next`, `seek` (needs `position`, seconds), or `focus` (brings the tab and
+its window to the front; AudioRouter's panel also activates the browser app). Response `202` with no body:
+accepted, not done. The tab carries it out, and its next session shows the result.
+
+Errors: `invalid_browser_id`, `invalid_body`, `invalid_command`, `invalid_position`, `browser_not_found`,
+`tab_not_found`.
+
+```sh
+# Pretend to be a browser: keep this open in one terminal…
+curl -N --unix-socket "$S" "http://localhost/v1/browsers/test/commands?name=Test"
+# …and in another, report a tab and send it a command (it shows up in the first terminal):
+curl --unix-socket "$S" -X PUT http://localhost/v1/browsers/test/sessions \
+  -H 'Content-Type: application/json' -d '{"sessions":[{"tabId":1,"title":"Song","state":"playing"}]}'
+curl --unix-socket "$S" -X POST http://localhost/v1/browsers/test/commands \
+  -H 'Content-Type: application/json' -d '{"tabId":1,"command":"playPause"}'
+```
+
 ### `DELETE /v1/rules/{bundleId}`
 
 Stop routing an app: it plays on the system default output again.
@@ -519,6 +596,32 @@ input, unless they have their own setting.
 A device with both a mic and a speaker (EarPods, AirPods, a headset) is listed in `devices` and in `inputDevices`
 under the same UID. Its name and icon are one per device; its levels and hiding are per side. Using a Bluetooth
 headset's mic switches it to its hands-free mode, which lowers its playback quality while the mic is in use.
+
+### Browser sessions
+
+Browser tabs don't tell macOS apps what they play, so AudioRouter's browser extension does (phase 13). In each page
+it reads the player and its Media Session, and sends one session per playing or paused tab. Chrome starts AudioRouter's
+own binary as the extension's native messaging host, and the host passes the sessions to the running AudioRouter
+(`PUT /v1/browsers/{id}/sessions`) and the commands back (`GET /v1/browsers/{id}/commands`).
+
+`browserSessions[]` in the state:
+
+| Field | |
+|---|---|
+| `browserId` | the connection it came over: one per browser host process |
+| `browserBundleId`, `browserName` | optional: the browser app (`com.google.Chrome`, `Google Chrome`); absent if the host couldn't tell |
+| `tabId` | the browser's ID for the tab, unique within that browser while it's open |
+| `title`, `artist`, `album` | from the page's Media Session; `title` falls back to the page title, the others may be empty |
+| `artwork` | the page's images, several sizes: `src` (an address) and optional `sizes` (`"300x300"`). May be empty |
+| `state` | `playing` or `paused` |
+| `position`, `duration` | optional: seconds. `duration` is absent while unknown and for live streams |
+| `readAt` | optional: when `position` was read, milliseconds since 1970. While playing, the position now is `position + (Date.now() - readAt) / 1000` |
+| `isLive` | a live stream: no length, no progress bar |
+| `muted` | the page's player is muted: the tab plays, silently |
+| `canPrevious`, `canNext`, `canSeek` | which controls the page offers |
+| `url` | optional: the tab's address, if the browser sent it |
+
+A browser that disconnects (it quits, the extension is turned off) takes its sessions with it.
 
 ### Device names
 

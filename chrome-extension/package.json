@@ -1,0 +1,21 @@
+{
+  "name": "audiorouter-chrome-extension",
+  "private": true,
+  "type": "module",
+  "description": "Tells AudioRouter what Chrome tabs are playing",
+  "license": "MIT",
+  "scripts": {
+    "build": "node build.ts",
+    "watch": "node build.ts --watch",
+    "typecheck": "tsc",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "format": "prettier --write src test build.ts"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.10",
+    "@types/node": "^26.6.12",
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}

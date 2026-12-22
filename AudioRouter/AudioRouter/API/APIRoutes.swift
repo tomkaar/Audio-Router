@@ -22,6 +22,7 @@ import Foundation
 ///                                  show it again
 ///   PUT    /v1/settings            the helper's preferences: body {"showVolumeHUD"?, "volumeHUDPosition"?}
 ///   GET    /v1/events              Server-Sent Events: `state` (the /v1/state JSON) on connect and on every change
+///   GET/PUT/POST /v1/browsers/{id}/… the browser extension's host: see BrowserRoutes.swift
 extension AppModel {
     func handleAPI(_ request: HTTPRequest) -> HTTPResponse {
         let segments = request.pathSegments
@@ -68,6 +69,9 @@ extension AppModel {
             case "DELETE": return showInput(uid: uid)
             default: return .methodNotAllowed(allow: ["PUT", "DELETE"])
             }
+
+        case _ where segments.count == 4 && segments[0] == "v1" && segments[1] == "browsers":
+            return handleBrowserAPI(request, id: segments[2], resource: segments[3])  // BrowserRoutes.swift
 
         case ["v1", "settings"]:
             guard request.method == "PUT" else { return .methodNotAllowed(allow: ["PUT"]) }
@@ -149,7 +153,8 @@ extension AppModel {
             hiddenDevices: store.hiddenDevices.map(hiddenDeviceForAPI),
             settings: settingsForAPI(),
             inputDevices: devices.inputDevices.map(inputDeviceForAPI),
-            hiddenInputs: store.hiddenInputs.map(hiddenInputForAPI)
+            hiddenInputs: store.hiddenInputs.map(hiddenInputForAPI),
+            browserSessions: browserSessionsForAPI()
         )
     }
 

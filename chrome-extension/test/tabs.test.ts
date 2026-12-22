@@ -1,0 +1,109 @@
+// Tests for src/tabs.ts. Run with `npm test`.
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { buildSession, type MediaInfo, type TabSession } from "../src/session.ts";
+import { pickFrame, reconnectDelay, toWire, wireSessions, type FrameEntry, type TabEntry } from "../src/tabs.ts";
+
+const T0 = 1_000_000;
+
+function session(overrides: Partial<MediaInfo> = {}, title = "Song"): TabSession {
+  const media: MediaInfo = {
+    kind: "video",
+    paused: false,
+    ended: false,
+    muted: false,
+    currentTime: 30,
+    duration: 200,
+    playbackRate: 1,
+    audioBytes: 1000,
+    seekable: null,
+    ...overrides,
+  };
+  return buildSession({
+    direct: {
+      title,
+      artist: "Artist",
+      album: "",
+      artwork: [{ src: "https://x/a.jpg", sizes: "300x300" }, { src: "https://x/b.jpg" }],
+    },
+    hook: null,
+    media,
+    pageTitle: "Page",
+    frame: { url: "https://example.com/", isTop: true },
+    now: T0,
+  })!;
+}
+
+const frames = (...entries: [number, TabSession | null, number][]): Map<number, FrameEntry> =>
+  new Map(entries.map(([id, s, receivedAt]) => [id, { session: s, receivedAt }]));
+
+test("pickFrame: playing and unmuted beats playing muted beats paused", () => {
+  const picked = pickFrame(
+    frames([0, session({ paused: true }), T0 + 9], [1, session({ muted: true }), T0 + 8], [2, session(), T0]),
+  );
+  assert.equal(picked?.frameId, 2);
+  assert.equal(
+    pickFrame(frames([0, session({ paused: true }), T0 + 9], [1, session({ muted: true }), T0]))?.frameId,
+    1,
+  );
+});
+
+test("pickFrame: among equals the one heard from last; frames that ended don't count", () => {
+  assert.equal(
+    pickFrame(frames([0, session({ paused: true }), T0], [5, session({ paused: true }), T0 + 1]))?.frameId,
+    5,
+  );
+  assert.equal(pickFrame(frames([0, null, T0 + 9], [3, session({ paused: true }), T0]))?.frameId, 3);
+  assert.equal(pickFrame(frames([0, null, T0])), null);
+});
+
+test("toWire: AudioRouter's fields only, unknown ones left out", () => {
+  const wire = toWire(12, session({ duration: Infinity }), "https://www.twitch.tv/x");
+  assert.deepEqual(wire, {
+    tabId: 12,
+    title: "Song",
+    artist: "Artist",
+    album: "",
+    artwork: [{ src: "https://x/a.jpg", sizes: "300x300" }, { src: "https://x/b.jpg" }],
+    state: "playing",
+    position: 30,
+    readAt: T0,
+    isLive: true,
+    muted: false,
+    canPrevious: false,
+    canNext: false,
+    canSeek: false,
+    url: "https://www.twitch.tv/x",
+  });
+  assert.equal("spike" in wire, false);
+  assert.equal("duration" in wire, false); // live: no length
+  assert.equal("url" in toWire(1, session()), false);
+});
+
+test("wireSessions: one per tab with a session, by tab ID", () => {
+  const tabs = new Map<number, TabEntry>([
+    [30, { frames: frames([0, session({}, "Thirty"), T0]) }],
+    [
+      7,
+      {
+        frames: frames([0, session({ muted: true }, "Preview"), T0], [4, session({}, "Embed"), T0]),
+        url: "https://a/",
+      },
+    ],
+    [9, { frames: frames([0, null, T0]) }],
+  ]);
+  const list = wireSessions(tabs);
+  assert.deepEqual(
+    list.map((s) => [s.tabId, s.title, s.url]),
+    [
+      [7, "Embed", "https://a/"],
+      [30, "Thirty", undefined],
+    ],
+  );
+});
+
+test("reconnectDelay: 1 s, doubling, at most a minute", () => {
+  assert.deepEqual([0, 1, 2, 3, 5, 6, 10].map(reconnectDelay), [1000, 2000, 4000, 8000, 32_000, 60_000, 60_000]);
+});

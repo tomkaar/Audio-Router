@@ -120,3 +120,71 @@ audio is read.
   Microphone Mute says it can't (like outputs without a volume control). Revisit if a real device lacks mute.
 - Changes made in System Settings weren't logged separately in this run, but they go through the same HAL properties
   and listeners as the output volume (verified in phase 10).
+
+# Spike notes: Chrome tabs (phase 13.1, 2026-12-22)
+
+Setup: the spike extension in `chrome-extension/` (unpacked), logging in its service worker's console. Round 1: YouTube
+(single video), Twitch (channel page), Google Search (video previews in the results).
+
+| Site | Metadata | Position from | Duration | Previous/next | Notes |
+|---|---|---|---|---|---|
+| YouTube, single video | ✅ read **directly** by the content script (the hook saw it too) | element | ✅ 2:18 | none offered (single video) | pause/play/seek-while-paused each sent once |
+| Twitch, recording of an old stream | ✅ directly, but only **after** playback started (first sessions use the page title) | element | ✅ 81:46 (a recording, so correct) | ? | `audible` flapped on/off while playing |
+| Google Search | none | element | 0:03–0:04 | — | short **preview videos** showed up as "playing" sessions |
+| YouTube, playlist (rounds 2–3) | ✅ directly | element; **no `setPositionState`** | ✅; seekable 0 – duration | ✅ **through the hook**: `next`/`previous` → `{ok: true, via: "handler"}`, the track changes | play/pause ✅ both through the element and the page's handler; seek to 1:00 through the `seekto` handler ✅ |
+| YouTube embedded in Google Search (round 4) | ✅ directly, **inside the iframe** (frame 31185, not 0) | element | ✅ | none (single video) | the session comes from the embed's own frame; again on YouTube Help (frame 31257): play, pause and a seek while paused all came through; `playPause` through the handler sent to frame 31257 ✅ |
+| Twitch, **live** (round 4) | ✅ directly (channel avatar as artwork, https png) | element, stays 0:00 | ✅ **Infinity → `isLive: true`**; seekable 0 – 2³⁰ s (an MSE placeholder, meaningless) | none; no handlers at all (`playbackState: "none"`), so play/pause goes to the element | autoplays **muted**: kept (it has metadata) with `muted: true` |
+| YouTube Music (round 5) | ✅ directly; album and bigger artwork arrive ~1 s after the title | element; **also calls `setPositionState`** every ~20 s | ✅ | ✅ actions offered | each `setPositionState` was sent as a change (its length jitters 3:01 ↔ 3:00): fixed, no longer compared |
+| Spotify Web (round 5) | ✅ directly (title, artists, album, 3 artwork sizes) | ❌ **wrong element**: a muted 0:07 looping video (very likely the Canvas loop), `audioBytes: 0` | ❌ 0:07 | actions: previoustrack nexttrack play pause (**no `seekto`**) | the music plays from an element that isn't in the page (or Web Audio): neither found nor heard. Play/pause state follows the Canvas loop, not the music |
+
+**Answers so far**
+1. **Q1 yes:** the isolated world sees the page's `navigator.mediaSession.metadata` itself. The hook is still needed
+   for the page's handlers (previous/next) and `setPositionState`.
+6. **Messages:** only on real changes (play, pause, seek, metadata arriving); none during steady playback.
+
+2. **Q2 yes on YouTube:** the wrapped `nexttrack`/`previoustrack` handlers work.
+
+5. **Q5 partly:** an embedded player's session comes from its own frame (its own content script reads its own
+   Media Session). A tab can have several frames with sessions, so 13.2 should send **one session per tab**,
+   chosen in the service worker (playing and unmuted first). Commands reach an embed: `send()` went to frame 31257 (the frame the session came from) and play/pause through the embed's own handler worked ✅.
+6. **Q6 yes:** steady playback ≈ 0 messages (Twitch live: 1 message in 1.1 min); bursts only on play/pause/seek/track
+   change.
+- **Live:** Twitch live has `duration` Infinity, so `isLive` works as built. Its seekable end is 2³⁰ s, so the
+  seekable range is no live signal (not needed). Recordings (Twitch VOD, round 1) have a real duration.
+- **Muted sessions:** Twitch autoplays muted. Show them marked muted, or leave them out until unmuted? Decide in 13.4.
+
+- **SoundCloud:** skipped (user's choice).
+- **Spotify Web's audio element is invisible** to the content script: not in the page (`new Audio()` or a detached
+  element), so `querySelectorAll` misses it, and its events never reach the document. Possible fix: page-hook.ts wraps
+  `HTMLMediaElement.prototype.play`, which sees every element that starts playing, attached or not, and reports
+  detached ones in its snapshot. **Fixed in 13.3 this way** (verified 2026-12-22): Spotify Web now shows the song's position and
+  length, and seeking works on the real audio element. A paused song also beats the muted Canvas loop now.
+
+4. **Q4:** artwork arrives as **https URLs with sizes**: Spotify Web gives `i.scdn.co` images at 640×640, 300×300 and
+   64×64 (no `type`); Twitch a 150×150 png. Nothing `blob:`/`data:` so far. The helper should pick the smallest size
+   that is at least the cover's pixel size (64 pt × 2 = 128 px → 300×300), and download it like Spotify's.
+   Spotify's picked video lasts 7.999999 s: an 8-second loop, which fits the Canvas guess.
+
+**YouTube track changes (round 2)**
+- YouTube **drops `nexttrack`/`previoustrack` for about a second** at each new track (actions: play pause seek…), then
+  sets them again. The panel's ⏮/⏭ would blink. For 13.2: send only after ~0.5 s without changes, or keep the
+  buttons while the tab is the same.
+- One track change = 3–4 messages: the old track again with the new URL (the address changes first), the new track
+  without next/previous, a repeat, then with next/previous. Round 3 named the repeat: `{changed: frame}`, YouTube
+  adds `&index=…` to the address a moment later. The frame URL is no longer compared (only top frame or not).
+- `webkitAudioDecodedByteCount` is **0 at the start of every track** and grows after a moment: it can't tell a silent
+  video at the start, so it's no filter.
+
+**Found and changed after round 1**
+- Muted preview videos (search results, feeds): Chrome only lets a page autoplay **muted**, and a real player sets
+  metadata. So a muted element without metadata makes no session now; with metadata it's kept, with `muted: true`.
+- The session carries `muted`. The log line now also shows actions, position state, seekable range and Chrome's
+  decoded audio bytes (`webkitAudioDecodedByteCount`), to tell silent videos and live streams apart.
+
+**Open:** Q2 (previous/next through the hook), Q3 per site (`setPositionState`), Q4 artwork form, Q5 embedded players,
+Q7 side effects. YouTube Music, SoundCloud, Spotify Web, a YouTube playlist, an embed, two tabs at once, and a real
+Twitch **live** stream (is its duration Infinity, or must live be told by the seekable range?).
+
+**Trap:** after the extension is reloaded, tabs that were already open keep orphaned content scripts. Commands to
+them fail with "Receiving end does not exist", and their sessions no longer arrive. Reload the tab. (13.2 could inject
+into open tabs on install with `chrome.scripting`, but a late page hook misses handlers the page already set.)

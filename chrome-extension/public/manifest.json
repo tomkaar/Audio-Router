@@ -1,0 +1,41 @@
+{
+  "manifest_version": 3,
+  "name": "AudioRouter",
+  "version": "0.1.0",
+  "description": "Tells AudioRouter what your tabs are playing, so its menu bar panel can show and control them.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAr97vH/kg4DFa+wUPUcFofM0I4oDlZ5XoWoAb91HTl5BugTBufArP4uJJbadxFRb2HW5njaP0VcJl0gX8c4GAdcHmSX8s7uZuRmuUB7utGWDoKiOfQGazalxdw0rOB2nHEsNV73ZXBvRwbvoZ+k5iEMkANDbuWGmq0cHJ0tj8VAIk7dvYlMmXx8VwVrgu3t/1D+YzRHzLjdcS5kzjL/G9pPe/nKFuTh/SK8iiJuaJdBJa9yC88qKYHE6TMsegz3DjdIB0h9MsAv9dKplX4VTkchZLnXGWynnO7W00cbo6+QuYTXUnfKMXvVYXwkqqGsSa6ahlcZGDGcrQwbrU3I7O5wIDAQAB",
+  "minimum_chrome_version": "111",
+  "permissions": [
+    "tabs",
+    "nativeMessaging"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "page-hook.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ]
+}

@@ -12,10 +12,12 @@ struct HTTPStatus: Hashable, Sendable, CustomStringConvertible {
     let reason: String
 
     static let ok = HTTPStatus(code: 200, reason: "OK")
+    static let accepted = HTTPStatus(code: 202, reason: "Accepted")
     static let noContent = HTTPStatus(code: 204, reason: "No Content")
     static let badRequest = HTTPStatus(code: 400, reason: "Bad Request")
     static let notFound = HTTPStatus(code: 404, reason: "Not Found")
     static let methodNotAllowed = HTTPStatus(code: 405, reason: "Method Not Allowed")
+    static let conflict = HTTPStatus(code: 409, reason: "Conflict")
     static let requestTimeout = HTTPStatus(code: 408, reason: "Request Timeout")
     static let contentTooLarge = HTTPStatus(code: 413, reason: "Content Too Large")
     static let headersTooLarge = HTTPStatus(code: 431, reason: "Request Header Fields Too Large")

@@ -53,6 +53,9 @@ final class AppModel {
     /// What Spotify and Music are playing, for the panel's "Currently Playing" section. Not part of routing; the
     /// panel starts and stops its polling.
     let media: MediaSessionManager
+    /// Browsers connected through the extension's native messaging host, and what their tabs play (phase 13). Filled
+    /// by the API (`/v1/browsers/…`, BrowserRoutes.swift); the panel shows them in a later step.
+    let browsers = BrowserSessions()
     /// Whether a newer AudioRouter is on GitHub, for the panel's notice. Started by the app (not under tests).
     let updates: UpdateChecker
     /// The HTTP API on the Unix socket (routes in API/APIRoutes.swift). nil when disabled (tests).
@@ -158,6 +161,7 @@ final class AppModel {
         media.stopPolling()
         updates.stop()
         stateEvents.finishAll()   // end open event streams cleanly before the server closes their connections
+        browsers.finishAll()      // the browser hosts' commands streams too: they reconnect to the next AudioRouter
         server?.stop()
         router.stopAll()
         deviceVolumes = [:]  // dropping the watchers removes their listeners

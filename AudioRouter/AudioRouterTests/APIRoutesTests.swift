@@ -46,7 +46,7 @@ struct APIRoutesTests {
         speakers = try #require(model.devices.device(withUID: uid))
     }
 
-    private func call(_ method: String, _ path: String, body: String? = nil) throws -> HTTPResponse {
+    func call(_ method: String, _ path: String, body: String? = nil) throws -> HTTPResponse {
         var raw = "\(method) \(path) HTTP/1.1\r\nHost: localhost\r\n"
         if let body { raw += "Content-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\n" }
         raw += "\r\n" + (body ?? "")
@@ -108,7 +108,7 @@ struct APIRoutesTests {
         _ = try call("PUT", "/v1/rules/com.example.app", body: putBody(speakers.uid, appName: "Example"))
         let json = try #require(try JSONSerialization.jsonObject(with: call("GET", "/v1/state").body) as? [String: Any])
         #expect(Set(json.keys) == ["version", "permission", "devices", "apps", "rules", "systemVolume", "hiddenDevices",
-                                   "settings", "inputDevices", "hiddenInputs"])
+                                   "settings", "inputDevices", "hiddenInputs", "browserSessions"])
         if let input = (json["inputDevices"] as? [[String: Any]])?.first {  // the same shape as an output
             #expect(Set(input.keys) == ["uid", "name", "systemName", "transport", "isDefault", "volume", "muted",
                                         "isHidden"])

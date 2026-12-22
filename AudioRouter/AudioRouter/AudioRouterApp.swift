@@ -2,8 +2,7 @@ import SwiftUI
 
 /// Entry point. AudioRouter is a menu-bar-only agent (`LSUIElement` in Config/Info.plist), so its only scene is a
 /// `MenuBarExtra` (a Control Center–style panel). No Dock icon. The main UI is the Raycast extension; the panel shows
-/// status and levels.
-@main
+/// status and levels. Started by `Main` (Main.swift), unless a browser started this binary as its extension's host.
 struct AudioRouterApp: App {
     @State private var model: AppModel
     @State private var shutdown: Shutdown
@@ -23,6 +22,7 @@ struct AudioRouterApp: App {
         OrphanCleanup.destroyLeftoverAggregates()
         model.start()
         model.updates.start()  // here, not in model.start(): tests start models too, and must never ask GitHub
+        BrowserHostManifest.installAll()  // tells Chrome where the extension's host is (this binary); see NativeHost
         shutdown.onTerminate { model.stop() }
     }
 
