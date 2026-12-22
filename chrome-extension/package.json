@@ -9,6 +9,7 @@
     "watch": "node build.ts --watch",
     "typecheck": "tsc",
     "test": "node --test \"test/**/*.test.ts\"",
+    "test:ci": "node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=test-results.xml \"test/**/*.test.ts\"",
     "format": "prettier --write src test build.ts"
   },
   "devDependencies": {

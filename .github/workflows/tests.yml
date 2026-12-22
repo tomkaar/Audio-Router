@@ -1,5 +1,5 @@
-# Runs the Raycast extension's tests on every push to main and every pull request, and shows the results as a
-# report on the run page (summary table, plus failed tests marked on the lines that failed).
+# Runs the Raycast extension's and the Chrome extension's tests on every push to main and every pull request, and
+# shows the results as a report on the run page (summary table, plus failed tests marked on the lines that failed).
 #
 # The Swift tests are not run here yet: they touch audio hardware and permissions a CI runner does not have.
 
@@ -53,3 +53,40 @@ jobs:
           annotate_only: true
           detailed_summary: true
           include_passed: true
+
+  chrome-extension:
+    name: Chrome extension
+    # Node only, like the Raycast extension's: the tests cover the pure session logic, no browser needed.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: chrome-extension
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "26" # same as release.yml: the tests and build.ts run as TypeScript through Node
+          cache: npm
+          cache-dependency-path: chrome-extension/package-lock.json
+
+      - run: npm ci
+
+      # Prints the usual test log and also writes test-results.xml (JUnit) for the report below.
+      - run: npm run test:ci
+
+      # The types (tsc --noEmit) and the build: the two other ways a change breaks the extension. The release
+      # workflow runs them too, but finding out there is late.
+      - run: npm run typecheck
+      - run: npm run build
+
+      # Runs even when tests failed (that is when the report matters), but not when the run was cancelled.
+      - name: Test report
+        if: ${{ !cancelled() }}
+        uses: mikepenz/action-junit-report@v5
+        with:
+          report_paths: chrome-extension/test-results.xml
+          annotate_only: true
+          detailed_summary: true
+          include_passed: true
+          check_name: Chrome extension tests

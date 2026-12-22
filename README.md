@@ -6,11 +6,14 @@
   <img src="https://img.shields.io/github/license/tomkaar/Audio-Router?style=flat-square" alt="License">
   <br>
   <img src="https://img.shields.io/github/actions/workflow/status/tomkaar/Audio-Router/release.yml?style=flat-square" alt="Build">
+  <img src="https://img.shields.io/github/actions/workflow/status/tomkaar/Audio-Router/tests.yml?branch=main&label=tests&style=flat-square" alt="Tests">
   <img src="https://img.shields.io/github/check-suites/tomkaar/Audio-Router/main?style=flat-square" alt="Check Suites">
   <br>
   <img src="https://img.shields.io/badge/macOS-26%2B-black?style=flat-square&logo=apple" alt="macOS">
   <img src="https://img.shields.io/badge/Swift-6.2-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift">
+  <br>
   <img src="https://img.shields.io/badge/Raycast-extension-FF6363?style=flat-square&logo=raycast&logoColor=white" alt="Raycast">
+  <img src="https://img.shields.io/badge/Chrome-extension-4285F4?style=flat-square&logo=googlechrome&logoColor=white" alt="Chrome extension">
   <p>&nbsp;</p>
 </div>
 

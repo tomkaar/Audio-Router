@@ -30,9 +30,11 @@ The API both sides use is specified in [api.md](api.md). How the routing works i
 
 ## Releases
 
-The [Release workflow](../.github/workflows/release.yml) builds the app and the extension, tags the commit and
-publishes a GitHub release. Run it from the Actions tab: **Release ▸ Run workflow**, enter a version like `v0.2.0`.
-Tick *dry run* to only build: the zips then stay on the run page as artifacts.
+The [Release workflow](../.github/workflows/release.yml) builds the app, the Raycast extension and the Chrome extension,
+tags the commit and publishes a GitHub release. The Chrome extension's zip holds the built folder to load unpacked, with
+the release's version in its manifest; its ID is the same as a local build's. Run it from the Actions tab: **Release ▸
+Run workflow**, enter a version like `v0.2.0`. Tick *dry run* to only build: the zips then stay on the run page as
+artifacts.
 
 Running apps notice a new release within a day: each asks GitHub for the repository's latest release
 (`releases/latest`) and compares its tag with its own version, number by number (`Support/UpdateChecker.swift`). So

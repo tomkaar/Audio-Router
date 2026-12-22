@@ -1,4 +1,5 @@
-# Builds AudioRouter.app and the Raycast extension, tags the commit and publishes a GitHub release.
+# Builds AudioRouter.app, the Raycast extension and the Chrome extension, tags the commit and publishes a GitHub
+# release.
 #
 # Run it from the Actions tab: "Release" → "Run workflow" → pick the branch → enter a version like v0.1.0.
 # Tick "dry run" to only build: the zips then stay on the run page as artifacts, and no tag or release is made.
@@ -282,9 +283,63 @@ jobs:
           path: out/*.zip
           if-no-files-found: error
 
-  # Runs only after both builds pass, so a failed build never leaves a tag behind.
+  # The Chrome extension, built to load unpacked (it isn't in the Chrome Web Store). Its ID stays the same in every
+  # build and on every Mac: it comes from the public `key` in public/manifest.json, which AudioRouter's host file
+  # allows.
+  chrome-extension:
+    needs: prepare
+    runs-on: macos-latest
+    env:
+      VERSION: ${{ needs.prepare.outputs.number }}
+    defaults:
+      run:
+        working-directory: chrome-extension
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "26" # the tests and build.ts run as TypeScript through Node's built-in type stripping
+          cache: npm
+          cache-dependency-path: chrome-extension/package-lock.json
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run build
+
+      # Chrome shows the manifest's version on chrome://extensions: make it the release's (0.2.0 from v0.2.0) instead
+      # of the one committed. Chrome wants 1–4 dot-separated numbers, which the tag check already guarantees.
+      - name: Set version
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const manifest = JSON.parse(fs.readFileSync("dist/manifest.json", "utf8"));
+            manifest.version = process.env.VERSION;
+            fs.writeFileSync("dist/manifest.json", JSON.stringify(manifest, null, 2) + "\n");
+          '
+          grep '"version"' dist/manifest.json
+
+      - name: Package
+        run: |
+          OUT="$GITHUB_WORKSPACE/out"
+          mkdir -p "$OUT"
+          # A folder inside the zip, ready for chrome://extensions ▸ Load unpacked. Source maps stay out: they're for
+          # debugging a local build.
+          FOLDER="$RUNNER_TEMP/audiorouter-chrome-extension"
+          rsync -a --exclude '*.map' dist/ "$FOLDER/"
+          # No resource forks or extended attributes: they'd come out as ._ files next to each script.
+          ditto -c -k --norsrc --noextattr --keepParent "$FOLDER" "$OUT/audiorouter-chrome-extension-$VERSION.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chrome-extension
+          path: out/*.zip
+          if-no-files-found: error
+
+  # Runs only after every build passes, so a failed build never leaves a tag behind.
   release:
-    needs: [prepare, app, extension]
+    needs: [prepare, app, extension, chrome-extension]
     if: ${{ !inputs.dry_run }}
     environment: Production
     runs-on: macos-latest
@@ -298,7 +353,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: out
-          merge-multiple: true # both artifacts' zips land side by side in out/
+          merge-multiple: true # every artifact's zips land side by side in out/
 
       - name: Tag and push
         run: |
@@ -321,6 +376,11 @@ jobs:
           Developer ID and notarized by Apple, so it opens like any downloaded app. Updating: quit AudioRouter first.
 
           **Raycast extension:** unzip the source zip, then run `npm ci && npm run dev` inside it once.
+          **Chrome extension (optional, for browser tabs in the panel):** unzip
+          `audiorouter-chrome-extension-@VERSION@.zip` and keep the folder somewhere permanent (Chrome loads it from
+          there). In Chrome open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose
+          the folder. Works the same in Edge, Brave, Arc and Vivaldi. Updating: replace the folder's contents, press ↻
+          on the extension, and reload your tabs.
           EOF
           else
             cat > "$RUNNER_TEMP/notes.md" <<'EOF'
@@ -336,8 +396,13 @@ jobs:
           Downloaded in a browser instead? Run `xattr -dr com.apple.quarantine /Applications/AudioRouter.app` once.
 
           **Raycast extension:** unzip the source zip, then run `npm ci && npm run dev` inside it once.
+          **Chrome extension (optional, for browser tabs in the panel):** unzip
+          `audiorouter-chrome-extension-@VERSION@.zip` and keep the folder somewhere permanent (Chrome loads it from
+          there). In Chrome open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose
+          the folder. Works the same in Edge, Brave, Arc and Vivaldi. Updating: replace the folder's contents, press ↻
+          on the extension, and reload your tabs.
           EOF
           fi
           sed -i '' -e "s|@APP_URL@|https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/AudioRouter-${TAG#v}.zip|" \
-            -e "s|@VERSION@|${TAG#v}|" "$RUNNER_TEMP/notes.md"
+            -e "s|@VERSION@|${TAG#v}|g" "$RUNNER_TEMP/notes.md"
           gh release create "$TAG" ./* --verify-tag --title "AudioRouter $TAG" --notes-file "$RUNNER_TEMP/notes.md" --generate-notes
