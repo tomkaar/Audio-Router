@@ -1,18 +1,18 @@
 // The extension's service worker: one per browser profile.
 //
-// It keeps every frame's last session (sent by content.ts), and sends AudioRouter **one session per tab** through
-// AudioRouter's native messaging host (NativeHost.swift in the app): the whole list, about half a second after the
+// It keeps every frame's last session (sent by content.ts), and sends Arlo Audio Router **one session per tab** through
+// Arlo Audio Router's native messaging host (NativeHost.swift in the app): the whole list, about half a second after the
 // last change (YouTube drops and re-adds next/previous on a track change; YouTube Music sends a track's title and its
-// album a moment apart: one message instead of several). AudioRouter's commands come back the same way and go to the
+// album a moment apart: one message instead of several). Arlo Audio Router's commands come back the same way and go to the
 // tab's frame.
 //
-// While the host connection is open, Chrome keeps this service worker running. When the connection drops (AudioRouter
+// While the host connection is open, Chrome keeps this service worker running. When the connection drops (Arlo Audio Router
 // isn't installed, the host crashed) it reconnects after 1 s, then 2, 4… up to a minute. If Chrome stops the worker
 // meanwhile, the next message from a page starts it again, and it connects at once.
 //
-// Console (chrome://extensions ▸ AudioRouter ▸ "service worker"):
+// Console (chrome://extensions ▸ Arlo Audio Router ▸ "service worker"):
 //
-//   status()                        the host connection, AudioRouter, and the list last sent
+//   status()                        the host connection, Arlo Audio Router, and the list last sent
 //   debug(true)                     log every session and message (off by default)
 //   playing()                       table of tabs that play or have a session, per frame
 //   send(tabId, "playPause")        also "previous", "next"; a third argument picks "element" or "handler"
@@ -84,7 +84,7 @@ void chrome.tabs.query({}).then((all) => {
   }
 });
 
-// --- Sending to AudioRouter ---
+// --- Sending to Arlo Audio Router ---
 
 let settleTimer: ReturnType<typeof setTimeout> | undefined;
 /** The list last given to the host, as JSON: an unchanged list isn't sent again. null: send whatever there is. */
@@ -112,23 +112,23 @@ function sendSessions() {
 let port: chrome.runtime.Port | undefined;
 let failedAttempts = 0;
 let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
-/** Whether the host reaches the running AudioRouter (its last status message). */
-let audioRouterConnected = false;
+/** Whether the host reaches the running Arlo Audio Router (its last status message). */
+let arloAudioRouterConnected = false;
 let hostInfo = "";
 
 function connect() {
   clearTimeout(reconnectTimer);
   const connection = chrome.runtime.connectNative(HOST_NAME);
   port = connection;
-  audioRouterConnected = false;
+  arloAudioRouterConnected = false;
   connection.onMessage.addListener((message: FromHost) => handleHost(message));
   connection.onDisconnect.addListener(() => {
-    // lastError says why: "Specified native messaging host not found." (no host manifest: AudioRouter never ran, or
+    // lastError says why: "Specified native messaging host not found." (no host manifest: Arlo Audio Router never ran, or
     // this extension's ID isn't in its allowed_origins), "Native host has exited." (the host quit or crashed), …
     const reason = chrome.runtime.lastError?.message ?? "no reason given";
     if (port !== connection) return; // replaced by reconnect()
     port = undefined;
-    audioRouterConnected = false;
+    arloAudioRouterConnected = false;
     const delay = reconnectDelay(failedAttempts++);
     console.warn(`[host] disconnected (${reason}); connecting again in ${delay / 1000} s`);
     reconnectTimer = setTimeout(connect, delay);
@@ -153,8 +153,8 @@ function handleHost(message: FromHost) {
       break;
     }
     case "status":
-      audioRouterConnected = message.connected;
-      console.log(`[host] AudioRouter ${message.connected ? "is running" : "isn't running (the host keeps trying)"}`);
+      arloAudioRouterConnected = message.connected;
+      console.log(`[host] Arlo Audio Router ${message.connected ? "is running" : "isn't running (the host keeps trying)"}`);
       break;
     case "command": {
       if (debugLogging) console.log(`[host] command for tab ${message.tabId}: ${message.command}`, message);
@@ -172,7 +172,7 @@ connect();
 
 // --- Commands ---
 
-/** Runs a command in the tab's frame: the one its session in AudioRouter came from. */
+/** Runs a command in the tab's frame: the one its session in Arlo Audio Router came from. */
 async function runCommand(tabId: number, command: Command, via: Via, position?: number): Promise<CommandResult> {
   const frameId = pickFrame(tabs.get(tabId)?.frames ?? new Map())?.frameId ?? 0;
   const message: CommandMessage = { type: "command", command, via, position };
@@ -188,7 +188,7 @@ async function runCommand(tabId: number, command: Command, via: Via, position?: 
   }
 }
 
-/** Brings a tab to the front: selects it in its window and focuses that window (AudioRouter also activates the
+/** Brings a tab to the front: selects it in its window and focuses that window (Arlo Audio Router also activates the
  * browser app). The service worker's job, not the page's: it needs chrome.tabs and chrome.windows. */
 async function focusTab(tabId: number): Promise<CommandResult> {
   try {
@@ -205,7 +205,7 @@ async function focusTab(tabId: number): Promise<CommandResult> {
 function status() {
   console.log(
     `host: ${port ? `connected (${hostInfo || "waiting for hello"})` : "not connected"}\n` +
-      `AudioRouter: ${audioRouterConnected ? "running" : "not reachable"}\n` +
+      `Arlo Audio Router: ${arloAudioRouterConnected ? "running" : "not reachable"}\n` +
       `tabs with a session: ${wireSessions(tabs).length}, last sent: ${lastSentList.length}`,
   );
   if (lastSentList.length > 0) console.table(lastSentList.map(({ artwork: _artwork, ...rest }) => rest));

@@ -254,7 +254,7 @@ export function withHidden(state: State, deviceUID: string, deviceName: string |
   return { ...state, devices, hiddenDevices };
 }
 
-/** Whether the device has a name of its own in AudioRouter (false for a helper too old to say). */
+/** Whether the device has a name of its own in Arlo Audio Router (false for a helper too old to say). */
 export function isRenamed(device: Device): boolean {
   return device.systemName !== undefined && device.name !== device.systemName;
 }

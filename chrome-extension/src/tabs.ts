@@ -1,4 +1,4 @@
-// From the frames' sessions to what AudioRouter gets: one session per tab, in the shape of
+// From the frames' sessions to what Arlo Audio Router gets: one session per tab, in the shape of
 // `PUT /v1/browsers/{id}/sessions` (docs/api.md). Pure, so `node --test` can test it.
 //
 // Why one per tab: a tab can have several frames with a player (search results with previews, a page with two embeds).
@@ -18,7 +18,7 @@ export interface TabEntry {
   url?: string;
 }
 
-/** One tab's session as AudioRouter takes it (API.PutBrowserSession). Optional fields are left out when unknown. */
+/** One tab's session as Arlo Audio Router takes it (API.PutBrowserSession). Optional fields are left out when unknown. */
 export interface WireSession {
   tabId: number;
   title: string;
@@ -57,7 +57,7 @@ export function pickFrame(frames: ReadonlyMap<number, FrameEntry>): { frameId: n
   return best && { frameId: best.frameId, session: best.session };
 }
 
-/** A tab's session in AudioRouter's shape; the spike fields stay behind. */
+/** A tab's session in Arlo Audio Router's shape; the spike fields stay behind. */
 export function toWire(tabId: number, session: TabSession, url?: string): WireSession {
   const wire: WireSession = {
     tabId,

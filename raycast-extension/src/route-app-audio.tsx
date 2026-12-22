@@ -84,7 +84,7 @@ interface Target {
  * default keeps the app where it was playing. Changing the volume of a muted app unmutes it, like the volume keys.
  *
  * Two states replace or extend the list:
- *   - helper not running → an empty view with "Start AudioRouter" (`HelperUnavailable`)
+ *   - helper not running → an empty view with "Start Arlo Audio Router" (`HelperUnavailable`)
  *   - permission not granted → a warning row on top, with "Open Privacy Settings"; the list stays usable
  *
  * The helper is the source of truth: this command keeps no state of its own. `useHelperState` shows the cached
@@ -461,7 +461,7 @@ export default function Command() {
         <List.Section title="Permission">
           <List.Item
             icon={{ source: Icon.Warning, tintColor: Color.Red }}
-            title="AudioRouter can't route audio"
+            title="Arlo Audio Router can't route audio"
             subtitle={permissionHint(state.permission)}
             keywords={["permission", "privacy"]}
             actions={
@@ -565,7 +565,7 @@ function permissionHint(permission: Permission): string {
     case "unknown":
       return "Allow it under System Audio Recording, then reopen";
     case "notDetermined":
-      return "Answer the prompt from AudioRouter, or allow it in Privacy Settings";
+      return "Answer the prompt from Arlo Audio Router, or allow it in Privacy Settings";
     case "granted":
       return "";
   }

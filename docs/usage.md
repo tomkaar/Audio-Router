@@ -1,20 +1,20 @@
-# Using AudioRouter
+# Using Arlo Audio Router
 
-AudioRouter is controlled from its menu bar panel or from the Audio Router Raycast extension. Both show the same
+Arlo Audio Router is controlled from its menu bar panel or from the Arlo Audio Router Raycast extension. Both show the same
 state, live: a change in one shows up in the other at once.
 
 ## Menu bar panel
 
-Click the AudioRouter icon in the menu bar, a line splitting into two arrows.
+Click the Arlo Audio Router icon in the menu bar, a line splitting into two arrows.
 
 | Part | What it does |
 |---|---|
-| Update notice | At the very top, in blue, when a newer AudioRouter is on GitHub: **Download…** opens the release page, **Skip This Version** hides it until an even newer one, or until you pick **Check for Updates Now** in ⋯ |
-| **Currently Playing** | Only while Spotify or Music is playing or paused: a player for each, playing ones first. Cover art with the app's icon on its corner, title and artist (hover for the album; click any of them to bring the app to the front), ⏮ ⏯ ⏭, and a progress bar with the time played and the time left. Click or drag the bar to jump; while dragging only the bar moves, and the player jumps when you let go. In Music, ⏮ goes back to the start of the track first, as Music's own button does. If macOS doesn't allow AudioRouter to control one of them, a notice with a button to the Automation settings shows here instead |
+| Update notice | At the very top, in blue, when a newer Arlo Audio Router is on GitHub: **Download…** opens the release page, **Skip This Version** hides it until an even newer one, or until you pick **Check for Updates Now** in ⋯ |
+| **Currently Playing** | Only while Spotify or Music is playing or paused: a player for each, playing ones first. Cover art with the app's icon on its corner, title and artist (hover for the album; click any of them to bring the app to the front), ⏮ ⏯ ⏭, and a progress bar with the time played and the time left. Click or drag the bar to jump; while dragging only the bar moves, and the player jumps when you let go. In Music, ⏮ goes back to the start of the track first, as Music's own button does. If macOS doesn't allow Arlo Audio Router to control one of them, a notice with a button to the Automation settings shows here instead |
 | A browser's section (**Google Chrome**) | Only with the [Chrome extension](setup.md#5-install-the-chrome-extension-optional), and only while a tab plays or is paused: a player per tab, like Currently Playing's, with the browser's icon on the cover's corner. Clicking the cover, title or artist brings the tab and its window to the front. ⏮ and ⏭ are greyed out when the page has none (a single video). A crossed-out speaker after the title: the tab is muted. Live streams have no progress bar, and on pages that don't allow jumping the bar only shows the position. Two Chrome profiles share one section |
 | Notices | Only when something needs you: System Audio Recording not allowed, the volume keys needing Accessibility, a `settings.json` that couldn't be read. Each has a button to fix it. |
 | **Output Devices** | Every output device, the default first, with a slider and a mute button for the device's own volume. Badges show *Default*, *Volume Keys* (the device the keys control) and *Hidden*. Devices without a volume control (often HDMI or DisplayPort) say so |
-| A device's icon | Click it to pick another icon: speakers, HomePod, headphones, earbuds, AirPods, laptop, display, TV, AirPlay. **Automatic** goes back to the one AudioRouter picks from how the device is connected (USB, Bluetooth, HDMI, …). Saved in `settings.json` |
+| A device's icon | Click it to pick another icon: speakers, HomePod, headphones, earbuds, AirPods, laptop, display, TV, AirPlay. **Automatic** goes back to the one Arlo Audio Router picks from how the device is connected (USB, Bluetooth, HDMI, …). Saved in `settings.json` |
 | 👁 next to Output Devices | **Show in Lists**: every device as a checklist; uncheck one to hide it from the panel, Raycast's lists and the widgets, check it to show it again. Unplugged hidden devices are listed too. The eye is crossed out while any device is hidden. Right-clicking a device also offers **Hide Device** (or **Show Device**) |
 | Renaming a device | Right-click it ▸ **Rename…**: the name becomes a text field. Return saves, Esc keeps the old name; an empty name goes back to macOS's. The new name shows everywhere: the panel, Raycast's lists, the widgets and the volume overlay. **Reset to macOS Name** in the same menu undoes it, and hovering a renamed device shows macOS's name. Saved in `settings.json` |
 | ⌨ next to Output Devices | **Volume Keys Control**: pick the device the volume keys control, or *System Default* to give them back to macOS. Green while a device is set |
@@ -32,10 +32,10 @@ Hidden devices are left out of the panel's lists, unless one is in use (the defa
 keys control).
 
 Currently Playing asks Spotify and Music what they're playing once a second, only while the panel is open, and never
-asks an app that isn't running (that would launch it). The first time, macOS asks whether AudioRouter may control
+asks an app that isn't running (that would launch it). The first time, macOS asks whether Arlo Audio Router may control
 each app; see [Permissions](../README.md#automation-spotify-and-music-optional). Other players (Podcasts, Safari,
 Firefox) aren't shown: macOS has no way for one app to read what another is playing, so each player needs its own
-support. Browser tabs come from the extension instead: it sends AudioRouter what a tab plays as it changes, so the
+support. Browser tabs come from the extension instead: it sends Arlo Audio Router what a tab plays as it changes, so the
 browser sections need no polling.
 
 ## Raycast: Route App Audio
@@ -61,7 +61,7 @@ Actions on every app:
   only. Each device is its own route: unplugging one leaves the others playing. Bluetooth plays about 0.2 s behind
   wired devices, so mixing them in one room echoes.
 - **⌃X Remove Rule**: the app plays normally again (default output, full volume), on every device it was routed to.
-- **⌘⇧C Copy Bundle ID**, **⌘R Refresh**. If AudioRouter isn't running, ↵ starts it.
+- **⌘⇧C Copy Bundle ID**, **⌘R Refresh**. If Arlo Audio Router isn't running, ↵ starts it.
 
 The list updates by itself while it's open: volume keys, devices plugged in, apps starting to play and changes from
 elsewhere show up without ⌘R.
@@ -76,7 +76,7 @@ Quieter** change any listed device's own volume in 5 % steps. **Reset Audio Devi
 keys back to macOS. The panel's ⌨ menu does the same.
 
 - The choice is saved and survives unplugging: while the device is missing, the keys work as usual.
-- Taking the keys needs **Accessibility** (System Settings ▸ Privacy & Security ▸ Accessibility). AudioRouter asks
+- Taking the keys needs **Accessibility** (System Settings ▸ Privacy & Security ▸ Accessibility). Arlo Audio Router asks
   the first time you pick a device, and only uses it while one is set.
 - ⌥⇧ + a volume key gives quarter steps, as on macOS.
 - **⌘E Rename…** gives a device a name of its own, as the panel's Rename… does: leave the field empty for macOS's
@@ -84,8 +84,8 @@ keys back to macOS. The panel's ⌨ menu does the same.
 
 ## Volume overlay
 
-macOS doesn't show its volume overlay for keys AudioRouter takes, so AudioRouter shows its own: the device's name
-and level, under the menu bar of the screen with the mouse. In Raycast Settings ▸ Extensions ▸ Audio Router:
+macOS doesn't show its volume overlay for keys Arlo Audio Router takes, so Arlo Audio Router shows its own: the device's name
+and level, under the menu bar of the screen with the mouse. In Raycast Settings ▸ Extensions ▸ Arlo Audio Router:
 
 - **Volume Overlay** turns it off or on.
 - **Volume Overlay Position** puts it top left, top middle or top right (the default).
@@ -104,7 +104,7 @@ the default output or the active device stays listed, tagged Hidden.
 
 ## Raycast widgets
 
-Add them in Raycast ▸ Manage Widgets ▸ Audio Router.
+Add them in Raycast ▸ Manage Widgets ▸ Arlo Audio Router.
 
 - **Output Levels** shows every output device as a ring filled to its own volume, live, the default first. Clicking a
   ring mutes or unmutes that device; its actions also have Louder/Quieter, Volume ▸, Make Active Audio Device and Hide

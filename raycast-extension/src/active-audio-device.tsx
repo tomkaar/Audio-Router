@@ -43,7 +43,7 @@ import {
  * Devices at the bottom lists them (unplugged ones too) with Show Device. A hidden device still in use (the default
  * output, the active device) stays in the list, tagged Hidden.
  *
- * Rename… (⌘E) gives a device AudioRouter's own name, as the menu bar panel's Rename… does; a renamed device shows
+ * Rename… (⌘E) gives a device Arlo Audio Router's own name, as the menu bar panel's Rename… does; a renamed device shows
  * macOS's name as its subtitle (and is found by it), and has Reset to macOS Name.
  *
  * Taking the keys needs Accessibility. Until it's granted (or when macOS refuses the tap anyway) a warning row on top
@@ -80,7 +80,7 @@ export default function Command() {
           // The helper has just shown the system's Accessibility dialog.
           await showToast({
             style: Toast.Style.Failure,
-            title: `${device.name} saved; allow Accessibility for AudioRouter`,
+            title: `${device.name} saved; allow Accessibility for Arlo Audio Router`,
             message: "Until then the volume keys still control the system output",
           });
           break;
@@ -374,11 +374,11 @@ const ACCESSIBILITY_SETTINGS_URL = "x-apple.systempreferences:com.apple.preferen
 function volumeKeysWarning(status: "needs-accessibility" | "tap-failed"): { title: string; subtitle: string } {
   return status === "needs-accessibility"
     ? {
-        title: "AudioRouter needs Accessibility",
+        title: "Arlo Audio Router needs Accessibility",
         subtitle: "To take over the volume keys. Until then they control the system output",
       }
     : {
         title: "macOS refused the volume key tap",
-        subtitle: "Remove AudioRouter from Accessibility and add it again",
+        subtitle: "Remove Arlo Audio Router from Accessibility and add it again",
       };
 }

@@ -28,9 +28,9 @@ export function useHelperState() {
     revalidate,
   } = useCachedPromise(getState, [], {
     keepPreviousData: true,
-    // The default failure toast would say "AudioRouter isn't running" on top of the empty view saying the same.
+    // The default failure toast would say "Arlo Audio Router isn't running" on top of the empty view saying the same.
     onError: (error) => {
-      if (!(error instanceof HelperNotRunningError)) showFailureToast(error, { title: "Couldn't load AudioRouter" });
+      if (!(error instanceof HelperNotRunningError)) showFailureToast(error, { title: "Couldn't load Arlo Audio Router" });
     },
   });
 
@@ -42,7 +42,7 @@ export function useHelperState() {
     const subscription = subscribeToState((next) => {
       const { mutate, revalidate, error } = latest.current;
       if (error) {
-        // An error view is showing (e.g. "AudioRouter isn't running") and the helper is back. mutate only replaces
+        // An error view is showing (e.g. "Arlo Audio Router isn't running") and the helper is back. mutate only replaces
         // data, so fetch properly once: that clears the error.
         revalidate();
         return;
@@ -57,7 +57,7 @@ export function useHelperState() {
     return () => subscription.close();
   }, []);
 
-  // Raycast's preferences for the helper (Settings ▸ Extensions ▸ Audio Router) win over what the helper has.
+  // Raycast's preferences for the helper (Settings ▸ Extensions ▸ Arlo Audio Router) win over what the helper has.
   useEffect(() => syncSettings(state), [state]);
 
   return { state, error, isLoading, mutate, revalidate };
@@ -72,7 +72,7 @@ export function isHelperUnavailable(error: unknown, state: State | undefined): b
 }
 
 /**
- * The view for when `isHelperUnavailable`: not running → "Start AudioRouter"; another error → the error, with
+ * The view for when `isHelperUnavailable`: not running → "Start Arlo Audio Router"; another error → the error, with
  * Try Again.
  */
 export function HelperUnavailable(props: {
@@ -85,15 +85,15 @@ export function HelperUnavailable(props: {
 
   async function start() {
     setStarting(true);
-    const toast = await showToast({ style: Toast.Style.Animated, title: "Starting AudioRouter…" });
+    const toast = await showToast({ style: Toast.Style.Animated, title: "Starting Arlo Audio Router…" });
     try {
       // mutate waits for the start (which itself waits until the socket answers), then fetches the state again.
       await mutate(startHelper());
       toast.style = Toast.Style.Success;
-      toast.title = "AudioRouter started";
+      toast.title = "Arlo Audio Router started";
     } catch (error) {
       toast.style = Toast.Style.Failure;
-      toast.title = "Couldn't start AudioRouter";
+      toast.title = "Couldn't start Arlo Audio Router";
       toast.message = messageOf(error);
     } finally {
       setStarting(false);
@@ -105,11 +105,11 @@ export function HelperUnavailable(props: {
       <List isLoading={starting}>
         <List.EmptyView
           icon={Icon.SpeakerOff}
-          title="AudioRouter isn't running"
+          title="Arlo Audio Router isn't running"
           description="The helper app does the work; this command only controls it. Press ↵ to start it."
           actions={
             <ActionPanel>
-              <Action title="Start AudioRouter" icon={Icon.Play} onAction={start} />
+              <Action title="Start Arlo Audio Router" icon={Icon.Play} onAction={start} />
               <Action
                 title="Try Again"
                 icon={Icon.ArrowClockwise}
@@ -127,7 +127,7 @@ export function HelperUnavailable(props: {
     <List>
       <List.EmptyView
         icon={Icon.Warning}
-        title="Couldn't reach AudioRouter"
+        title="Couldn't reach Arlo Audio Router"
         description={messageOf(error)}
         actions={
           <ActionPanel>

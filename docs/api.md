@@ -1,9 +1,9 @@
-# AudioRouter socket API (v1)
+# Arlo Audio Router socket API (v1)
 
-The contract between the AudioRouter helper app and its clients (the Raycast extension, curl). The helper is the
+The contract between the Arlo Audio Router helper app and its clients (the Raycast extension, curl). The helper is the
 single source of truth; clients hold no state of their own.
 
-Source: `AudioRouter/AudioRouter/API/` (`APIModels.swift` is the schema, `APIRoutes.swift` the behaviour). A test
+Source: `ArloAudioRouter/ArloAudioRouter/API/` (`APIModels.swift` is the schema, `APIRoutes.swift` the behaviour). A test
 (`APIRoutesTests.jsonFieldNamesAreTheContract`) pins the field names below.
 
 ## Connecting
@@ -11,13 +11,13 @@ Source: `AudioRouter/AudioRouter/API/` (`APIModels.swift` is the schema, `APIRou
 | | |
 |---|---|
 | Transport | HTTP/1.1 over a Unix domain socket |
-| Socket | `~/Library/Application Support/AudioRouter/ctl.sock` |
-| Access | File mode `0600`: only the user running AudioRouter |
+| Socket | `~/Library/Application Support/ArloAudioRouter/ctl.sock` |
+| Access | File mode `0600`: only the user running Arlo Audio Router |
 | Connection | One request per connection. The server answers with `Connection: close` and hangs up |
 | Host header | Ignored (curl requires a host in the URL; use `localhost`) |
 
 ```sh
-S=~/Library/Application\ Support/AudioRouter/ctl.sock
+S=~/Library/Application\ Support/ArloAudioRouter/ctl.sock
 curl -s --unix-socket "$S" http://localhost/v1/state
 ```
 
@@ -28,7 +28,7 @@ http.request({ socketPath, path: "/v1/state", method: "GET" }, …)
 ```
 
 **Helper not running.** Connecting fails with `ENOENT` (no socket file) or `ECONNREFUSED` (a stale file left by a
-crash; the next launch replaces it). Start the helper with `open -b com.tommyk.AudioRouter`, then retry for a few
+crash; the next launch replaces it). Start the helper with `open -b com.tommyk.ArloAudioRouter`, then retry for a few
 seconds: the socket opens last in the startup sequence, once routes are already in place.
 
 ## Conventions
@@ -148,16 +148,16 @@ Everything a client shows, in one response.
 |---|---|
 | `version` | helper version (`CFBundleShortVersionString`) |
 | `permission` | see [Permission](#permission). Anything but `granted` means nothing is routed |
-| `devices` | connected output devices, sorted by `name`. Excludes input-only devices, devices CoreAudio itself hides, and AudioRouter's own internal devices. Includes devices hidden with `PUT /v1/hidden-devices/…`, marked `isHidden` |
+| `devices` | connected output devices, sorted by `name`. Excludes input-only devices, devices CoreAudio itself hides, and Arlo Audio Router's own internal devices. Includes devices hidden with `PUT /v1/hidden-devices/…`, marked `isHidden` |
 | `devices[].uid` | stable identifier; survives reconnects and reboots. Use it in `PUT` |
-| `devices[].name` | the name to show: the one the user gave the device in AudioRouter, else macOS's (see [Device names](#device-names)) |
+| `devices[].name` | the name to show: the one the user gave the device in Arlo Audio Router, else macOS's (see [Device names](#device-names)) |
 | `devices[].systemName` | macOS's name for the device, from its driver. The same as `name` unless the device was renamed. Absent from helpers older than renaming |
 | `devices[].transport` | see [Transport](#transport) |
 | `devices[].isDefault` | the output selected in System Settings ▸ Sound. At most one device |
 | `devices[].volume` | optional: the device's **own** volume, 0…1 (what Control Center or the volume keys change for it), read live. Absent if it has no volume control (often HDMI/DisplayPort), or for a moment after it's plugged in |
 | `devices[].muted` | optional: the device's own mute. Absent if it can't mute |
 | `devices[].isHidden` | hidden from the device pickers (see [Hidden devices](#hidden-devices)): leave it out of lists to pick or browse devices, not out of what already uses it |
-| `apps` | apps with audio processes right now (connected to the audio system, playing or not), sorted by name. Helper processes (Safari's WebKit GPU process, Chrome's helpers) are folded into their app. Excludes AudioRouter itself |
+| `apps` | apps with audio processes right now (connected to the audio system, playing or not), sorted by name. Helper processes (Safari's WebKit GPU process, Chrome's helpers) are folded into their app. Excludes Arlo Audio Router itself |
 | `apps[].isPlaying` | the app, or one of its helpers, is sending audio to an output |
 | `rules` | every saved rule, sorted by app name |
 | `rules[]` | a rule's flat device, volume and mute fields describe its **main** destination, the first of `destinations` (see [Several devices](#several-devices)) |
@@ -180,7 +180,7 @@ Everything a client shows, in one response.
 | `activeAudioDevice.muted` | optional: absent while unplugged, or if the device can't mute (the mute key then goes to macOS) |
 | `hiddenDevices` | every hidden device, connected or not, in the order they were hidden; empty when none is. Each has `deviceUID`, `deviceName` (optional: the name to show, else the remembered one) and `isConnected`. Lists the unplugged ones too, so they can be shown again |
 | `settings` | the user's preferences for the helper, saved in settings.json (see `PUT /v1/settings`) |
-| `settings.showVolumeHUD` | `true` (the default, also for a settings.json without it): AudioRouter shows its own volume overlay for the volume keys it takes. `false`: no overlay for those keys |
+| `settings.showVolumeHUD` | `true` (the default, also for a settings.json without it): Arlo Audio Router shows its own volume overlay for the volume keys it takes. `false`: no overlay for those keys |
 | `settings.volumeHUDPosition` | where that overlay shows, under the menu bar of the screen with the mouse: `topLeft`, `topMiddle` or `topRight` (the default, also for a settings.json without it or with a value this version doesn't know). Absent from helpers older than the setting |
 | `inputDevices` | connected input devices (microphones), sorted by `name`, the same fields as `devices` for the input side (see [Input devices](#input-devices)). Absent from helpers older than inputs |
 | `inputDevices[].isDefault` | the input selected in System Settings ▸ Sound ▸ Input: what most apps record from. At most one device |
@@ -189,7 +189,7 @@ Everything a client shows, in one response.
 | `inputDevices[].isHidden` | hidden as an input (`hiddenInputs`); separate from the device's `isHidden` as an output |
 | `hiddenInputs` | every hidden input, connected or not, like `hiddenDevices`. `isConnected` means connected as an input |
 | `browserSessions` | what browser tabs play, from the browser extension (see [Browser sessions](#browser-sessions)): every connected browser's sessions, oldest connection first. Always present, empty without the extension. Absent from helpers older than it |
-| `activeAudioDevice.volumeKeys` | whether AudioRouter has the keys: `active`; `needs-accessibility` (not granted: the keys still change the default output; open `x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility`); `tap-failed` (granted, but macOS refused the tap: usually a stale grant, remove AudioRouter from the list and add it again) |
+| `activeAudioDevice.volumeKeys` | whether Arlo Audio Router has the keys: `active`; `needs-accessibility` (not granted: the keys still change the default output; open `x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility`); `tap-failed` (granted, but macOS refused the tap: usually a stale grant, remove Arlo Audio Router from the list and add it again) |
 
 ### `PUT /v1/rules/{bundleId}`
 
@@ -257,7 +257,7 @@ Errors: `invalid_body`, `invalid_volume`, `device_not_found` (404), `volume_unsu
 
 ### `PUT /v1/devices/{deviceUID}/name`
 
-Gives a connected device (an output, an input, or both) AudioRouter's own name (see
+Gives a connected device (an output, an input, or both) Arlo Audio Router's own name (see
 [Device names](#device-names)), as the menu bar panel's Rename… does. Percent-encode the UID, as for the volume.
 
 ```json
@@ -385,7 +385,7 @@ data: {…}
 - `: keep-alive` comment lines every 15 seconds; ignore lines starting with `:`. They let the helper notice a client
   that vanished.
 - The response has no `Content-Length`: the body runs until the connection closes. It ends when the client hangs up
-  or AudioRouter quits; reconnect after a short delay to resume (the first event brings you up to date).
+  or Arlo Audio Router quits; reconnect after a short delay to resume (the first event brings you up to date).
 
 ```sh
 curl -N --unix-socket "$S" http://localhost/v1/events
@@ -436,14 +436,14 @@ Response `204`. Errors: `invalid_browser_id`, `invalid_body`, `invalid_session`,
 
 ### `POST /v1/browsers/{id}/commands`
 
-A command for one tab: AudioRouter passes it to the browser over its commands stream.
+A command for one tab: Arlo Audio Router passes it to the browser over its commands stream.
 
 ```json
 { "tabId": 12, "command": "seek", "position": 60 }
 ```
 
 `command`: `playPause`, `previous`, `next`, `seek` (needs `position`, seconds), or `focus` (brings the tab and
-its window to the front; AudioRouter's panel also activates the browser app). Response `202` with no body:
+its window to the front; Arlo Audio Router's panel also activates the browser app). Response `202` with no body:
 accepted, not done. The tab carries it out, and its next session shows the result.
 
 Errors: `invalid_browser_id`, `invalid_body`, `invalid_command`, `invalid_position`, `browser_not_found`,
@@ -508,7 +508,7 @@ Errors: `invalid_bundle_id`, `invalid_device`, `save_failed`.
 |---|---|---|
 | `active` | routed, and the app has audio processes | on the rule's device |
 | `waiting-for-app` | routed, app not running. Takes effect the moment it starts | (app silent) |
-| `device-missing` | the rule's device isn't connected (default-following rule: there's no default output AudioRouter can use). Restored automatically when it reconnects | on the system default |
+| `device-missing` | the rule's device isn't connected (default-following rule: there's no default output Arlo Audio Router can use). Restored automatically when it reconnects | on the system default |
 | `no-permission` | System Audio Recording isn't granted; nothing is routed | on the system default |
 | `error` | starting the route failed; `error` has the reason. Retried on the next change of rules, devices, apps or permission | on the system default |
 | `pending` | saved but not yet evaluated (only seen in the instant before the helper finishes starting) | on the system default |
@@ -599,9 +599,9 @@ headset's mic switches it to its hands-free mode, which lowers its playback qual
 
 ### Browser sessions
 
-Browser tabs don't tell macOS apps what they play, so AudioRouter's browser extension does (phase 13). In each page
-it reads the player and its Media Session, and sends one session per playing or paused tab. Chrome starts AudioRouter's
-own binary as the extension's native messaging host, and the host passes the sessions to the running AudioRouter
+Browser tabs don't tell macOS apps what they play, so Arlo Audio Router's browser extension does (phase 13). In each page
+it reads the player and its Media Session, and sends one session per playing or paused tab. Chrome starts Arlo Audio Router's
+own binary as the extension's native messaging host, and the host passes the sessions to the running Arlo Audio Router
 (`PUT /v1/browsers/{id}/sessions`) and the commands back (`GET /v1/browsers/{id}/commands`).
 
 `browserSessions[]` in the state:
@@ -625,7 +625,7 @@ A browser that disconnects (it quits, the extension is turned off) takes its ses
 
 ### Device names
 
-macOS doesn't let apps rename most output devices, so AudioRouter keeps its own names (renamed in the menu bar
+macOS doesn't let apps rename most output devices, so Arlo Audio Router keeps its own names (renamed in the menu bar
 panel or with [`PUT /v1/devices/{deviceUID}/name`](#put-v1devicesdeviceuidname), saved in settings.json). Every name
 the API gives for a device is the name to show: `devices[].name`, a rule's and destination's `deviceName`,
 `systemVolume.deviceName`, `activeAudioDevice.deviceName`, `hiddenDevices[].deviceName`, and the same for inputs
@@ -724,7 +724,7 @@ export interface ApiError { error: { code: string; message: string } }
 ## Walkthrough
 
 ```sh
-S=~/Library/Application\ Support/AudioRouter/ctl.sock
+S=~/Library/Application\ Support/ArloAudioRouter/ctl.sock
 DEVICE='AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1'   # a uid from /v1/state
 
 curl -s --unix-socket "$S" http://localhost/v1/state                       # what's there

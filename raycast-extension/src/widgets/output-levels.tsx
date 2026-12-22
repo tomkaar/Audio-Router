@@ -72,7 +72,7 @@ export default function OutputLevels() {
       if (active.volumeKeys !== "active") {
         await showToast({
           style: Toast.Style.Failure,
-          title: `${device.name} saved; the volume keys need Accessibility for AudioRouter`,
+          title: `${device.name} saved; the volume keys need Accessibility for Arlo Audio Router`,
         });
       }
     } catch (error) {
