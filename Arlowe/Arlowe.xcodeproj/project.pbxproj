@@ -72,7 +72,7 @@
 				AA0000000000000000000021 /* Shared */,
 				AA0000000000000000000006 /* ArloweTests */,
 				AA0000000000000000000003 /* Config */,
-						AA0000000000000000000004 /* Products */,
+				AA0000000000000000000004 /* Products */,
 			);
 			sourceTree = "<group>";
 		};
@@ -90,7 +90,7 @@
 			children = (
 				AA0000000000000000000009 /* Arlowe.app */,
 				AA000000000000000000000A /* ArloweTests.xctest */,
-					);
+			);
 			name = Products;
 			sourceTree = "<group>";
 		};

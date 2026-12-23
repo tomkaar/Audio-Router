@@ -2,7 +2,7 @@ import Darwin
 import Foundation
 
 /// Plain blocking BSD sockets to a Unix domain socket: the client side, for the browser extension's host
-/// (HostBridge.swift) and the server's own "is someone already listening?" check.
+/// (HostBridge.swift), the API client (APIClient.swift) and the server's own "is someone already listening?" check.
 ///
 /// Blocking on purpose: the host runs a few threads that each do one thing (hold the commands stream, send a
 /// request), and a blocking read with a timeout is the simplest way to say that. Never call these on the main actor
@@ -10,6 +10,9 @@ import Foundation
 enum UnixSocket {
     struct Failure: Error, Equatable, CustomStringConvertible {
         let description: String
+        /// The `errno` of a failed `connect()`, so callers can tell "nobody is serving this path" (`ENOENT`: no
+        /// socket file; `ECONNREFUSED`: a stale file left by a crash) from other failures. nil for everything else.
+        var errorCode: Int32? = nil
     }
 
     /// A connected socket. `receiveTimeout`: a read that waits longer fails (nil: wait forever).
@@ -35,7 +38,7 @@ enum UnixSocket {
         guard result == 0 else {
             let code = errno
             close(fd)
-            throw Failure(description: "connect() failed: \(String(cString: strerror(code)))")
+            throw Failure(description: "connect() failed: \(String(cString: strerror(code)))", errorCode: code)
         }
         // A write to a socket whose other end has gone returns an error instead of killing the process (SIGPIPE).
         var on: Int32 = 1

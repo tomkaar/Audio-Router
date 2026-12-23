@@ -40,10 +40,9 @@ final class SocketServer {
         }
     }
 
-    /// `~/Library/Application Support/Arlowe/ctl.sock`, next to settings.json.
-    static var defaultSocketURL: URL {
-        RulesStore.defaultFileURL.deletingLastPathComponent().appending(path: "ctl.sock")
-    }
+    /// `~/Library/Application Support/Arlowe/ctl.sock`, next to settings.json. Defined in Shared/ (APIClient.swift)
+    /// so the server and its clients can't disagree about it.
+    static var defaultSocketURL: URL { API.defaultSocketURL }
 
     let socketURL: URL
     private let handler: Handler
