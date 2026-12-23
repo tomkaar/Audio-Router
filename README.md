@@ -43,28 +43,32 @@ extension to control it.
   other sites play, in a section of their own per browser, with the same controls. Click a tab's cover to bring it to
   the front.
 
-**The menu bar panel.** What Spotify, Music and browser tabs are playing, each output device with its own volume, the
-device the volume keys control, and every routed app with its level on each device it plays on.
+**The menu bar panel.** What Spotify, Music and browser tabs are playing, each output and input device with its own
+level, the device the volume keys control, and every routed app with its level on each device it plays on.
 
-<img src="docs/arlowe-audio-router-menu.png" alt="Arlowe Audio Router's menu bar panel: output devices with volume sliders, and routed apps (Music, Safari, Spotify) with a slider per device and their status" width="346">
+<img src="docs/arlowe-audio-router-menu.png" alt="Arlowe Audio Router's menu bar panel: Spotify and a Chrome tab playing, output and input devices with level sliders, and the routed apps Music and Spotify with their device, level and status" width="341">
 
 **Raycast widgets.** Output Levels, Routed Apps and Audio Overview, in Raycast's root search.
 
-<img src="docs/arlowe-audio-router-raycast-widgets.png" alt="The three Arlowe Audio Router widgets in Raycast's root search: device volume rings, routed apps with their status, and 3 of 5 routes active" width="774">
+<img src="docs/arlowe-audio-router-raycast-widgets.png" alt="The three Arlowe Audio Router widgets in Raycast's root search: device volume rings, routed apps with their status, and 1 of 2 routes active" width="751">
 
-**Raycast: Route App Audio.** The system volume, and each routed app with its device, level and status. Music plays on
-two devices at once.
+**Raycast: Route App Audio.** The system volume, and each routed app with its device, level and status. Its actions
+route, set the level, and mute.
 
-<img src="docs/arlowe-audio-router-raycast-rules.png" alt="Raycast's Route App Audio command listing the system volume and the saved rules for Music, Safari and Spotify" width="758">
+<img src="docs/arlowe-audio-router-raycast-rules.png" alt="Raycast's Route App Audio command: the system volume, the saved rules for Music and Spotify, and the actions Route to…, Volume…, Louder, Quieter, Mute and Remove Rule" width="751">
 
-**Raycast: Active Audio Device.** Pick the device the volume keys control, change any device's volume, and hide
-devices you never use.
+**Route to…** sends an app to a fixed device, or to the system default, following it when it changes.
 
-<img src="docs/arlowe-audio-router-raycast-output-devices.png" alt="Raycast's Active Audio Device command: output devices with volume bars, a hidden LG monitor, and the actions Set as Active Audio Device, Hide Device, Louder, Quieter and Reset Audio Device" width="764">
+<img src="docs/arlowe-audio-router-raycast-route-to.png" alt="Raycast's Route to… list for Spotify: System Default (Follows Changes), EarPods (selected) and MacBook Pro Speakers (Current Default)" width="751">
+
+**Raycast: Active Audio Device.** Pick the device the volume keys control, change any device's volume, and rename or
+hide devices.
+
+<img src="docs/arlowe-audio-router-raycast-output-devices.png" alt="Raycast's Active Audio Device command: output devices with volume bars, and the actions Set as Active Audio Device, Hide Device, Rename…, Louder and Quieter" width="751">
 
 **Raycast settings.** The volume overlay's settings, with the extension's widgets and commands.
 
-<img src="docs/arlowe-audio-router-raycacst-settings.png" alt="Raycast Settings for the Arlowe Audio Router extension: Volume Overlay on, position Top Right, the three widgets and the three commands" width="450">
+<img src="docs/arlowe-audio-router-raycast-settings.png" alt="Raycast Settings for the Arlowe Audio Router extension: Volume Overlay on, position Top Right, the three widgets and the three commands" width="640">
 
 ## What's in this repository
 
