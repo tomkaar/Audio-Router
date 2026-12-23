@@ -40,6 +40,9 @@ extension to control it.
 - **A small player for Spotify and Music** at the top of the menu bar panel: cover art, title and artist, previous,
   play/pause and next, and a progress bar you can click or drag to jump within the track.
 - **Browser tabs too**, with Arlowe Audio Router's [browser extension](#extensions).
+- **A command for the terminal**, `arlowe`, inside the app: `arlowe apps route Spotify EarPods`,
+  `arlowe devices default "AirPods Pro"`, with Tab completion of your apps and devices and `--json` for scripts.
+  Install it from the panel's ⋯ menu. [The `arlowe` command](docs/cli.md)
 
 **The menu bar panel.** What Spotify, Music and browser tabs are playing, each output and input device with its own
 level, the device the volume keys control, and every routed app with its level on each device it plays on.
@@ -215,12 +218,15 @@ Not a macOS permission: Chrome shows what the extension may do when you load it.
 ### Not needed
 
 No microphone, camera, contacts or access to your files. Arlowe Audio Router only writes its own settings
-(`settings.json`) and Chrome's file for the extension (above). The Raycast extension, and the Chrome extension
-through Arlowe Audio Router's own program, talk to it over a local socket that only your own user account can open.
+(`settings.json`) and Chrome's file for the extension (above). The Raycast extension, the `arlowe` command, and the
+Chrome extension through Arlowe Audio Router's own program, talk to it over a local socket that only your own user account can open.
 
 Arlowe Audio Router goes on the internet for two things only: cover art for Spotify and browser tabs (above), and checking
 for updates. Once a day it asks GitHub's public API for the latest release, with no account and nothing about you,
 and shows a notice in the panel when there's a newer version. It never downloads or installs anything itself.
+
+*Install Command Line Tool* (in the panel's ⋯ menu) asks for your administrator password once, to put two links
+in `/usr/local`: the `arlowe` command and its zsh completion. Nothing else is installed.
 
 *Launch at Login* isn't a permission, but macOS may ask you to approve Arlowe Audio Router in System Settings ▸ General ▸
 Login Items the first time you turn it on.
@@ -229,20 +235,21 @@ Login Items the first time you turn it on.
 
 | Folder | What |
 |---|---|
-| [`Arlowe/`](Arlowe/) | **The Arlowe Audio Router app** (Swift 6). Lives in the menu bar, does the routing, and serves a JSON API on a local socket. Its panel has sliders per device and per routed app |
+| [`Arlowe/`](Arlowe/) | **The Arlowe Audio Router app** (Swift 6). Lives in the menu bar, does the routing, and serves a JSON API on a local socket. Its panel has sliders per device and per routed app. Also the **`arlowe` command** ([`Arlowe/CLI/`](Arlowe/CLI/)), built into the app |
 | [`raycast-extension/`](raycast-extension/) | **The Arlowe Audio Router Raycast extension.** Commands *Route App Audio*, *Active Audio Device* and *Reset Audio Device*, and widgets *Output Levels*, *Routed Apps* and *Audio Overview* |
 | [`chrome-extension/`](chrome-extension/) | **The Arlowe Audio Router Chrome extension** (TypeScript, optional). Tells Arlowe Audio Router what your tabs play, and carries out the panel's buttons |
 | [`scripts/install.sh`](scripts/install.sh) | Builds the app and installs it to `/Applications` |
 | [`scripts/make-icons.swift`](scripts/make-icons.swift) | Makes the app, Raycast, Chrome and README icons from [`assets/icon-app.svg`](assets/icon-app.svg), and Arlowe's mood icons (menu bar, panel) from [`assets/svg/arlowe-<mood>-black.svg`](assets/svg) |
 | [`docs/`](docs/) | Setup, usage, how it works, the API, troubleshooting and development |
 
-The app does all the work; the Raycast extension is one way to control it. Anything that speaks HTTP over a Unix socket can
-use the [API](docs/api.md) too.
+The app does all the work; the Raycast extension and the `arlowe` command are two ways to control it. Anything that
+speaks HTTP over a Unix socket can use the [API](docs/api.md) too.
 
 ## Documentation
 
 - [Setup](docs/setup.md): build and install the app, the Raycast extension and the Chrome extension.
 - [Using Arlowe Audio Router](docs/usage.md): the menu bar panel, the Raycast commands and widgets, settings, hidden devices.
+- [The `arlowe` command](docs/cli.md): install it, the commands, names, output and exit codes, Tab completion.
 - [settings.json](docs/settings-json.md): where your rules are saved, and how to edit them by hand.
 - [How it works](docs/how-it-works.md): process taps, the router, browser tabs, and the limitations.
 - [API](docs/api.md): the socket API the extension uses, for scripts and other clients.

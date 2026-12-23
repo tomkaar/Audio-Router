@@ -1,11 +1,11 @@
 # How it works
 
-**Control.** Raycast (or any script) talks to Arlowe Audio Router over a local socket; the rules are saved in
+**Control.** Raycast, the `arlowe` command, or any script talks to Arlowe Audio Router over a local socket; the rules are saved in
 `settings.json`, and the router turns them into routes.
 
 ```mermaid
 flowchart LR
-    raycast["Raycast extension<br/>or a script"] -->|"HTTP/JSON over<br/>~/Library/Application Support/Arlowe/ctl.sock"| app["Arlowe Audio Router<br/>(menu bar)"]
+    raycast["Raycast extension,<br/>arlowe command<br/>or a script"] -->|"HTTP/JSON over<br/>~/Library/Application Support/Arlowe/ctl.sock"| app["Arlowe Audio Router<br/>(menu bar)"]
     app -.->|"GET /v1/events:<br/>the whole state after every change"| raycast
     app <--> store["RulesStore"]
     store <--> json[("settings.json")]
@@ -95,6 +95,28 @@ JavaScript from Apple Events. So Arlowe Audio Router has its own Chrome extensio
 
 The API is in [api.md](api.md#browser-sessions); the experiments behind it are in the
 [spike notes](spike-notes.md#spike-notes-chrome-tabs-phase-131-2026-12-22).
+
+## The `arlowe` command
+
+The command ([`Arlowe/CLI/`](../Arlowe/CLI/), usage in [cli.md](cli.md)) is a second program built from the same
+project and shipped inside the app as `Contents/Helpers/arlowe-cli`. It's only a client: it never touches
+CoreAudio or `settings.json`, so the app stays the one place that decides anything, and the command can't disagree
+with the panel or Raycast.
+
+1. **Shared code, not a copy.** The API's types and the socket client live in
+   [`Arlowe/Shared/`](../Arlowe/Shared/), compiled into both the app and the command, so both read and write the same
+   JSON by construction.
+2. **One request at a time.** The command reads the whole state (`GET /v1/state`), resolves the names you typed
+   (exact ID, exact name, then a unique start of one), and plans the requests a change needs: muting an app on
+   three devices is three `PUT`s, and a `route` that replaces devices sets the new one first, then removes the
+   others, so the app never goes silent in between. Then it sends them in order and reports what was done.
+3. **Starting the app.** If the socket isn't there, every command but `status` opens the app it's inside (found
+   from its own path, through the `/usr/local/bin/arlowe` link) and waits up to 5 seconds for the socket.
+4. **Tab completion** is ArgumentParser's generated script for each shell, built into the app. For app and device
+   names the script runs the command again, which reads the state with a 0.3-second limit and prints the names;
+   it never starts the app.
+5. **Installing** is two symbolic links, made by the app with the administrator password
+   (`App/Support/CommandLineTool.swift`).
 
 ## Limitations
 

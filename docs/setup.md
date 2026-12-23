@@ -63,6 +63,13 @@ in both): load it in each browser whose tabs you want in the panel. Each gets it
 
 What the extension can see and send is in the [README](../README.md#extensions) (*Browser Extension*).
 
+## 6. Install the `arlowe` command (optional)
+
+In Arlowe Audio Router's panel: **⋯ ▸ Install Command Line Tool…**, then your administrator password. It links
+`/usr/local/bin/arlowe` (and zsh's Tab completion) to the copy in /Applications, so updates keep it current. Then, in
+a new terminal, `arlowe status`. More, with bash and fish completion and the links by hand, in
+[The `arlowe` command](cli.md#install).
+
 ## Next
 
 [Using Arlowe Audio Router](usage.md).

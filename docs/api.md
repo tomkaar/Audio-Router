@@ -1,6 +1,7 @@
 # Arlowe Audio Router socket API (v1)
 
-The contract between the Arlowe Audio Router helper app and its clients (the Raycast extension, curl). The helper is the
+The contract between the Arlowe Audio Router helper app and its clients (the Raycast extension, the `arlowe`
+command, curl). The helper is the
 single source of truth; clients hold no state of their own.
 
 Source: the schema is in `Arlowe/Shared/` (`APIModels.swift`, `APIModels+Browser.swift`), shared with the command

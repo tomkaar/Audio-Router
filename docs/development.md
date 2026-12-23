@@ -1,7 +1,8 @@
 # Development
 
 ```sh
-# App: build and unit tests (no real taps: the Router runs against a fake backend, volumes against fakes)
+# App and arlowe command: build and unit tests, both test targets (no real taps: the Router runs against a fake
+# backend, volumes against fakes; the command's tests need no app or socket)
 cd Arlowe && xcodebuild test -scheme Arlowe -destination 'platform=macOS' -derivedDataPath build
 
 # Extension: API client and state tests against a fake app, lint, build
@@ -28,6 +29,40 @@ cd chrome-extension && npm test && npm run typecheck && npm run build
   mood in `Assets.xcassets/Arlowe`. After changing any of them, run `swift scripts/make-icons.swift` and rebuild.
 - Chrome starts Arlowe Audio Router's binary as the extension's host, so `scripts/install.sh` tells the app from its host
   processes (those have a `chrome-extension://` argument) and quits only the app; the hosts are stopped after.
+
+## Source layout
+
+The Xcode project has two targets that share code: the app (`Arlowe`) and the command line tool (`ArloweCLI`, built
+into the app as `Contents/Helpers/arlowe-cli`). Folders are synchronized groups: a new file joins its folder's
+target(s) without touching the project.
+
+| Folder | Target | What |
+|---|---|---|
+| `Arlowe/App/` | app | The menu bar app: `Model/` (AppModel, the hub), `Panel/`, `Server/` (the socket API), `Rules/`, `Media/`, `Browser/`, `VolumeKeys/`, `HUD/`, `Permission/`, `Support/` |
+| `Arlowe/AudioEngine/` | app | CoreAudio: `CoreAudio/` (property access), `Devices/`, `Processes/` (audio apps and their helpers), `Routing/` (Router, taps, aggregates) |
+| `Arlowe/Shared/` | app **and** tool | The API's types (`APIModels*.swift`), `APIClient` (blocking HTTP over the socket), the socket and HTTP parsing. Nothing here may use the app's types |
+| `Arlowe/CLI/` | tool | `ArloweCommand.swift` (the root command), `Commands/<Group>/` (one file per command, `Apps.Mute` in `AppsMute.swift`), `Core/` (pure logic: name matching, plans of requests, completion), `Output/` (tables, styles, JSON), `Options/` |
+| `Arlowe/ArloweTests/` | tests, in the app | The app's tests, and `APIClient` against a real `SocketServer` |
+| `Arlowe/ArloweCLITests/` | tests, no host | The command's tests: compiles `CLI/` (minus `main.swift`) and `Shared/` itself, so it needs no app |
+
+## The `arlowe` command
+
+- **A client of the API only.** It reads `GET /v1/state`, works out what to change in `CLI/Core` (pure: the tests
+  run it on made-up states), then sends the requests. Anything new it needs goes into the app's API first, and into
+  [api.md](api.md).
+- **Swift Argument Parser** is its one package dependency (`apple/swift-argument-parser`, up to the next major),
+  linked statically. `Package.resolved` is committed.
+- **Run a build's command** without installing it:
+  `Arlowe/build/Build/Products/Debug/Arlowe.app/Contents/Helpers/arlowe-cli status`. Commands other than `status`
+  start the app the command is in, so this starts the Debug app if nothing runs.
+- **Completion scripts** are written by the app target's *Generate Completion Scripts* build phase, from the tool
+  it just built, into `Contents/Resources/Completions/`. Name completion calls the tool back; to see what Tab would
+  offer: `arlowe ---completion apps route -- positional@1 2 2 arlowe apps route Spotify ""` (the shell's word list,
+  as ArgumentParser's generated script passes it).
+- **Versions.** `MARKETING_VERSION` is set at project level, so the app and the tool always share it; the tool's
+  `--version` reads it from an Info.plist section linked into the binary.
+- **The release** builds and signs the tool with the app (the same `xcodebuild` flags apply to every target), and
+  the workflow's signature check covers it: identity, timestamp, both architectures, `arlowe --version`.
 
 The API both sides use is specified in [api.md](api.md). How the routing works is in [How it works](how-it-works.md).
 

@@ -1,7 +1,7 @@
 # Using Arlowe Audio Router
 
 Arlowe Audio Router is controlled from its menu bar panel or from the Arlowe Audio Router Raycast extension. Both show the same
-state, live: a change in one shows up in the other at once.
+state, live: a change in one shows up in the other at once. The terminal has the [`arlowe` command](cli.md) too.
 
 ## Menu bar panel
 
@@ -21,7 +21,7 @@ Click the Arlowe Audio Router icon in the menu bar, a line splitting into two ar
 | **Routed Apps** | Each routed app with its status (*Active*, *Waiting for App*, *Device Missing*, *No Permission*, *Error*) and ▶ while it plays. Under it, every device it plays on, with a slider and mute button for the app's level there. Dragging plays the new level at once; it's saved when you let go |
 | 🔈 on an app | The devices it plays on, as a checklist: check one to add it at 100 %, uncheck to remove it (the last one stops routing the app). **Stop Routing** at the bottom |
 | ⊕ next to Routed Apps | **Route an App**: apps that are playing (or have played) sound and have no rule yet, each with the devices to route it to. **More Apps in Raycast…** opens Route App Audio, which lists every installed app |
-| ⋯ | The update check (when it last ran, what it found) with **Check for Updates Now**, and details for checking how routing works: the API socket, the permission's raw result, each rule's taps and learned helpers, every device's UID (with Copy UID), and how playing apps' processes were classified |
+| ⋯ | The update check (when it last ran, what it found) with **Check for Updates Now**; **Install Command Line Tool…** for the [`arlowe` command](cli.md) (or Uninstall, and a warning when `arlowe` points at another copy); and details for checking how routing works: the API socket, the permission's raw result, each rule's taps and learned helpers, every device's UID (with Copy UID), and how playing apps' processes were classified |
 | Bottom | Launch at Login, Show settings.json, Quit (⌘Q) |
 
 Click a section's title (Currently Playing, a browser's, Output Devices, Routed Apps) to hide or show it. While
