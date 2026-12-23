@@ -1,9 +1,9 @@
 # settings.json
 
-Everything Arlo Audio Router remembers is in `~/Library/Application Support/ArloAudioRouter/settings.json`: the rules, the device
+Everything Arlowe Audio Router remembers is in `~/Library/Application Support/Arlowe/settings.json`: the rules, the device
 the volume keys control, hidden devices, device icons and names, and settings. The panel's **Show settings.json** reveals it in Finder.
 
-It can be edited by hand. Relaunch Arlo Audio Router afterwards: it reads the file at startup.
+It can be edited by hand. Relaunch Arlowe Audio Router afterwards: it reads the file at startup.
 
 ```json
 {
@@ -33,12 +33,12 @@ It can be edited by hand. Relaunch Arlo Audio Router afterwards: it reads the fi
 | `helperBundleIDs` | Filled in automatically: helper processes learned for the app (Chrome's, say) |
 | `activeAudioDevice` | Optional: the device the volume keys control instead of the default output. `deviceName` is remembered for while it's unplugged |
 | `hiddenDevices` | Optional: devices left out of the device lists ([Hidden devices](usage.md#hidden-devices)) |
-| `deviceSettings` | Optional: one entry per device, for what you changed about it in the panel, and for every device a rule plays on. `deviceName` is macOS's name, remembered so the file says which device it is and so Arlo Audio Router (the panel, Raycast) can name the device while it's unplugged. An entry can hold only `deviceUID` and `deviceName`; it stays after its rule is removed |
+| `deviceSettings` | Optional: one entry per device, for what you changed about it in the panel, and for every device a rule plays on. `deviceName` is macOS's name, remembered so the file says which device it is and so Arlowe Audio Router (the panel, Raycast) can name the device while it's unplugged. An entry can hold only `deviceUID` and `deviceName`; it stays after its rule is removed |
 | `deviceSettings[].icon` | Optional: the icon instead of the automatic one. One of `speaker`, `hifiSpeaker`, `stereoSpeakers`, `homePod`, `headphones`, `earbuds`, `airPods`, `laptop`, `display`, `tv`, `airPlay`; any other value shows the automatic icon |
-| `deviceSettings[].name` | Optional: the device's name everywhere Arlo Audio Router shows it (the panel, Raycast, the widgets, the volume overlay) instead of macOS's. Missing or blank = macOS's name |
+| `deviceSettings[].name` | Optional: the device's name everywhere Arlowe Audio Router shows it (the panel, Raycast, the widgets, the volume overlay) instead of macOS's. Missing or blank = macOS's name |
 | `settings.showVolumeHUD` | The [volume overlay](usage.md#volume-overlay) on or off. Missing = on |
-| `settings.volumeHUDPosition` | `topLeft`, `topMiddle` or `topRight`. Missing, or a value Arlo Audio Router doesn't know, = `topRight` |
+| `settings.volumeHUDPosition` | `topLeft`, `topMiddle` or `topRight`. Missing, or a value Arlowe Audio Router doesn't know, = `topRight` |
 
 Device UIDs are in the panel's ⋯ ▸ Output Devices ▸ device ▸ Copy UID, or in [`GET /v1/state`](api.md).
 
-A file that can't be read is moved to `settings.corrupt.json`, and Arlo Audio Router starts with no rules.
+A file that can't be read is moved to `settings.corrupt.json`, and Arlowe Audio Router starts with no rules.

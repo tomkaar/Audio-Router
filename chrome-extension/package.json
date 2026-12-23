@@ -1,8 +1,8 @@
 {
-  "name": "arlo-audio-router-chrome-extension",
+  "name": "arlowe-audio-router-chrome-extension",
   "private": true,
   "type": "module",
-  "description": "Tells Arlo Audio Router what Chrome tabs are playing",
+  "description": "Tells Arlowe Audio Router what Chrome tabs are playing",
   "license": "MIT",
   "scripts": {
     "build": "node build.ts",

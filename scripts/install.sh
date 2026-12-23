@@ -1,9 +1,9 @@
 #!/bin/zsh
-# Builds Arlo Audio Router (Release) and installs it as /Applications/ArloAudioRouter.app, then starts it.
+# Builds Arlowe Audio Router (Release) and installs it as /Applications/Arlowe.app, then starts it.
 #
-# Why one installed copy: Xcode and xcodebuild leave several ArloAudioRouter.app builds around (DerivedData, build/),
+# Why one installed copy: Xcode and xcodebuild leave several Arlowe.app builds around (DerivedData, build/),
 # all with the same bundle ID. The login item (SMAppService) points at whichever copy registered it, and
-# `open -b com.tommyk.ArloAudioRouter` picks any of them. Installing to /Applications gives both one fixed place.
+# `open -b com.tommyk.Arlowe` picks any of them. Installing to /Applications gives both one fixed place.
 #
 # Permission (System Audio Recording) carries over: every build is signed with the same Apple Development identity,
 # and macOS ties the grant to the bundle ID + signing team, not the file path.
@@ -13,44 +13,44 @@
 set -euo pipefail
 
 REPO="${0:A:h:h}"
-PROJECT="$REPO/ArloAudioRouter/ArloAudioRouter.xcodeproj"
-BUILD_DIR="$REPO/ArloAudioRouter/build"
-BUILT_APP="$BUILD_DIR/Build/Products/Release/ArloAudioRouter.app"
-INSTALLED_APP="/Applications/ArloAudioRouter.app"
+PROJECT="$REPO/Arlowe/Arlowe.xcodeproj"
+BUILD_DIR="$REPO/Arlowe/build"
+BUILT_APP="$BUILD_DIR/Build/Products/Release/Arlowe.app"
+INSTALLED_APP="/Applications/Arlowe.app"
 
 step() { print -P "%F{cyan}==>%f $1"; }
 
 step "Building Release"
-xcodebuild -project "$PROJECT" -scheme ArloAudioRouter -configuration Release \
+xcodebuild -project "$PROJECT" -scheme Arlowe -configuration Release \
   -destination 'platform=macOS' -derivedDataPath "$BUILD_DIR" -quiet build
 codesign --verify --strict "$BUILT_APP"
 
 # The running app's process IDs. Not the browser extension's host processes: Chrome starts this same binary for
-# them (see Main.swift), so they're named ArloAudioRouter too, but always with a chrome-extension:// argument.
+# them (see Main.swift), so they're named Arlowe too, but always with a chrome-extension:// argument.
 app_pids() {
   local pid
-  for pid in $(pgrep -x ArloAudioRouter); do
+  for pid in $(pgrep -x Arlowe); do
     ps -o args= -p "$pid" | grep -q 'chrome-extension://' || print "$pid"
   done
 }
 host_pids() {
   local pid
-  for pid in $(pgrep -x ArloAudioRouter); do
+  for pid in $(pgrep -x Arlowe); do
     ps -o args= -p "$pid" | grep -q 'chrome-extension://' && print "$pid"
   done
 }
 
-# SIGTERM, not SIGKILL: Arlo Audio Router turns it into a normal quit (Shutdown.swift), which stops every route and
+# SIGTERM, not SIGKILL: Arlowe Audio Router turns it into a normal quit (Shutdown.swift), which stops every route and
 # removes the socket. Routed apps fall back to the default output until the new copy starts.
 if [[ -n "$(app_pids)" ]]; then
-  step "Quitting the running Arlo Audio Router"
+  step "Quitting the running Arlowe Audio Router"
   kill -TERM $(app_pids)
   for _ in {1..50}; do
     [[ -z "$(app_pids)" ]] && break
     sleep 0.1
   done
   if [[ -n "$(app_pids)" ]]; then
-    print -u2 "Arlo Audio Router didn't quit within 5 s (paused in the Xcode debugger?). Quit it and run this again."
+    print -u2 "Arlowe Audio Router didn't quit within 5 s (paused in the Xcode debugger?). Quit it and run this again."
     exit 1
   fi
 fi
@@ -65,19 +65,19 @@ step "Installing to $INSTALLED_APP"
 rm -rf "$INSTALLED_APP"
 ditto "$BUILT_APP" "$INSTALLED_APP"   # ditto keeps the code signature, extended attributes and symlinks intact
 
-step "Starting Arlo Audio Router"
+step "Starting Arlowe Audio Router"
 open "$INSTALLED_APP"
 
 # The socket opens last in the startup sequence: once it answers, rules are applied.
-SOCKET="$HOME/Library/Application Support/ArloAudioRouter/ctl.sock"
+SOCKET="$HOME/Library/Application Support/Arlowe/ctl.sock"
 for _ in {1..50}; do
   if curl -s --max-time 1 --unix-socket "$SOCKET" http://localhost/v1/state >/dev/null 2>&1; then
-    step "Done: Arlo Audio Router $(defaults read "$INSTALLED_APP/Contents/Info" CFBundleShortVersionString) is running from /Applications"
+    step "Done: Arlowe Audio Router $(defaults read "$INSTALLED_APP/Contents/Info" CFBundleShortVersionString) is running from /Applications"
     print "    Turn on \"Launch at Login\" in its menu to start it automatically."
     exit 0
   fi
   sleep 0.1
 done
-print -u2 "Arlo Audio Router started but its API socket didn't answer within 5 s. Check the menu (permission?) and the log:"
-print -u2 "    log stream --level info --predicate 'subsystem == \"com.tommyk.ArloAudioRouter\"'"
+print -u2 "Arlowe Audio Router started but its API socket didn't answer within 5 s. Check the menu (permission?) and the log:"
+print -u2 "    log stream --level info --predicate 'subsystem == \"com.tommyk.Arlowe\"'"
 exit 1

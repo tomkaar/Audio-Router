@@ -39,7 +39,7 @@ export function RenameDeviceForm(props: { device: Device; onRename: (name: strin
         placeholder={systemName}
         error={error}
         onChange={() => error && setError(undefined)}
-        info="Shown everywhere Arlo Audio Router names the device: its menu bar panel, these commands, the widgets and the volume overlay. Leave it empty for macOS's name."
+        info="Shown everywhere Arlowe Audio Router names the device: its menu bar panel, these commands, the widgets and the volume overlay. Leave it empty for macOS's name."
       />
       <Form.Description title="macOS Name" text={systemName} />
     </Form>

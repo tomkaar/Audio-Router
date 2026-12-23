@@ -62,7 +62,7 @@ Consequences:
   insurance (`OrphanCleanup`), but it doesn't address `kill -9` with private aggregates.
 - The SDK header says a private aggregate "is not persistent across launches of the process that created it". Whether
   coreaudiod also drops the private **tap** right away (so a `.mutedWhenTapped` app is audible again) is checked by ear:
-  route Music, `kill -9` Arlo Audio Router → does Music come back on the speakers? **Yes ✅** (verified 2026-12-07). Supporting
+  route Music, `kill -9` Arlowe Audio Router → does Music come back on the speakers? **Yes ✅** (verified 2026-12-07). Supporting
   evidence: after relaunch the new route got the *same* object IDs (tap 142, aggregate 143), so the HAL had destroyed
   and recycled the old ones. **Decision: no signal-handler CrashGuard.** coreaudiod drops a dead process's private tap
   and aggregate by itself, and destroying them from inside a signal handler would be IPC from a
@@ -110,7 +110,7 @@ audio is read.
 | c | Input mute | ✅ Both mics: `kAudioDevicePropertyMute` (input scope, main element) settable. |
 | d | Hardware rounding | EarPods: gain 50 % reads back **0.490** (their own dB steps), like the EarPods' output volume in phase 10. Stepping (Louder/Quieter, ⌥→/⌥←) must step on until the read-back level moves, as `VolumeKey.press` does. |
 | e | Notifications | ✅ The default-input listener fires on a change, and the gain and mute listeners (input scope) fire too, **several times per change** (default input 2×, mute 2×, gain 4×). Refreshes must stay idempotent and assign only on a real change (as `CoreAudioDeviceVolume.refresh` already does). |
-| f | Microphone permission / orange dot | ✅ **None from ArloAudioRouter.** No prompt. The orange dot appeared only while System Settings ▸ Sound was open (its own input level meter). |
+| f | Microphone permission / orange dot | ✅ **None from Arlowe.** No prompt. The orange dot appeared only while System Settings ▸ Sound was open (its own input level meter). |
 | g | Bluetooth mic (hands-free mode) | Not tested (no Bluetooth headset at hand). Known macOS behaviour: using a Bluetooth headset's mic lowers its playback quality; the plan keeps the tooltip note. |
 
 ## Decisions for 12.2–12.3

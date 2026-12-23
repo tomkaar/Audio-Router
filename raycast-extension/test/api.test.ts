@@ -306,7 +306,7 @@ test("subscribeToState waits for a helper that isn't running yet", async () => {
   try {
     await new Promise((resolve) => setTimeout(resolve, 80)); // a few attempts fail with ENOENT
     assert.equal(versions.length, 0);
-    await streamingHelper(late); // Arlo Audio Router starts
+    await streamingHelper(late); // Arlowe Audio Router starts
     await waitFor(() => versions.length === 1);
   } finally {
     subscription.close();

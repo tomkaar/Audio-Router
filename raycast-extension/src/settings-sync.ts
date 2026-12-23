@@ -1,4 +1,4 @@
-// Raycast Settings ▸ Extensions ▸ Arlo Audio Router is where the helper's settings are changed from Raycast. Raycast lets
+// Raycast Settings ▸ Extensions ▸ Arlowe Audio Router is where the helper's settings are changed from Raycast. Raycast lets
 // an extension read its preferences but never write them, so they're the source of truth: whenever a command or
 // widget gets the helper's state, a setting that differs is sent to the helper (which saves it in settings.json and
 // acts on it). Once per run: Raycast restarts a command after its preferences change.

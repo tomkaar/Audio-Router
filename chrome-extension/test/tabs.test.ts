@@ -59,7 +59,7 @@ test("pickFrame: among equals the one heard from last; frames that ended don't c
   assert.equal(pickFrame(frames([0, null, T0])), null);
 });
 
-test("toWire: Arlo Audio Router's fields only, unknown ones left out", () => {
+test("toWire: Arlowe Audio Router's fields only, unknown ones left out", () => {
   const wire = toWire(12, session({ duration: Infinity }), "https://www.twitch.tv/x");
   assert.deepEqual(wire, {
     tabId: 12,

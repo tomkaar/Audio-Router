@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Arlo Audio Router",
+  "name": "Arlowe Audio Router",
   "version": "0.1.0",
-  "description": "Tells Arlo Audio Router what your tabs are playing, so its menu bar panel can show and control them.",
+  "description": "Tells Arlowe Audio Router what your tabs are playing, so its menu bar panel can show and control them.",
   "icons": {
     "16": "icons/icon-16.png",
     "32": "icons/icon-32.png",

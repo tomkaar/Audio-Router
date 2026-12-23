@@ -1,4 +1,4 @@
-# <img src="assets/icon.svg" alt="" width="48" align="absmiddle"> Arlo Audio Router
+# <img src="assets/icon.svg" alt="" width="48" align="absmiddle"> Arlowe Audio Router
 
 <div>
   <img src="https://img.shields.io/github/v/release/tomkaar/Audio-Router?style=flat-square" alt="Release">
@@ -18,7 +18,7 @@
 </div>
 
 Per-app audio output for macOS: Music in the EarPods while Safari plays on the speakers, each app at its own volume.
-macOS has no setting for this. Arlo Audio Router adds one, with a small menu bar app that does the routing and a Raycast
+macOS has no setting for this. Arlowe Audio Router adds one, with a small menu bar app that does the routing and a Raycast
 extension to control it.
 
 - [What it does](#what-it-does)
@@ -39,42 +39,42 @@ extension to control it.
   audio, say).
 - **A small player for Spotify and Music** at the top of the menu bar panel: cover art, title and artist, previous,
   play/pause and next, and a progress bar you can click or drag to jump within the track.
-- **Browser tabs too**, with Arlo Audio Router's Chrome extension: what YouTube, YouTube Music, Spotify Web, Twitch and
+- **Browser tabs too**, with Arlowe Audio Router's Chrome extension: what YouTube, YouTube Music, Spotify Web, Twitch and
   other sites play, in a section of their own per browser, with the same controls. Click a tab's cover to bring it to
   the front.
 
 **The menu bar panel.** What Spotify, Music and browser tabs are playing, each output device with its own volume, the
 device the volume keys control, and every routed app with its level on each device it plays on.
 
-<img src="docs/arlo-audio-router-menu.png" alt="Arlo Audio Router's menu bar panel: output devices with volume sliders, and routed apps (Music, Safari, Spotify) with a slider per device and their status" width="346">
+<img src="docs/arlowe-audio-router-menu.png" alt="Arlowe Audio Router's menu bar panel: output devices with volume sliders, and routed apps (Music, Safari, Spotify) with a slider per device and their status" width="346">
 
 **Raycast widgets.** Output Levels, Routed Apps and Audio Overview, in Raycast's root search.
 
-<img src="docs/arlo-audio-router-raycast-widgets.png" alt="The three Arlo Audio Router widgets in Raycast's root search: device volume rings, routed apps with their status, and 3 of 5 routes active" width="774">
+<img src="docs/arlowe-audio-router-raycast-widgets.png" alt="The three Arlowe Audio Router widgets in Raycast's root search: device volume rings, routed apps with their status, and 3 of 5 routes active" width="774">
 
 **Raycast: Route App Audio.** The system volume, and each routed app with its device, level and status. Music plays on
 two devices at once.
 
-<img src="docs/arlo-audio-router-raycast-rules.png" alt="Raycast's Route App Audio command listing the system volume and the saved rules for Music, Safari and Spotify" width="758">
+<img src="docs/arlowe-audio-router-raycast-rules.png" alt="Raycast's Route App Audio command listing the system volume and the saved rules for Music, Safari and Spotify" width="758">
 
 **Raycast: Active Audio Device.** Pick the device the volume keys control, change any device's volume, and hide
 devices you never use.
 
-<img src="docs/arlo-audio-router-raycast-output-devices.png" alt="Raycast's Active Audio Device command: output devices with volume bars, a hidden LG monitor, and the actions Set as Active Audio Device, Hide Device, Louder, Quieter and Reset Audio Device" width="764">
+<img src="docs/arlowe-audio-router-raycast-output-devices.png" alt="Raycast's Active Audio Device command: output devices with volume bars, a hidden LG monitor, and the actions Set as Active Audio Device, Hide Device, Louder, Quieter and Reset Audio Device" width="764">
 
 **Raycast settings.** The volume overlay's settings, with the extension's widgets and commands.
 
-<img src="docs/arlo-audio-router-raycacst-settings.png" alt="Raycast Settings for the Arlo Audio Router extension: Volume Overlay on, position Top Right, the three widgets and the three commands" width="450">
+<img src="docs/arlowe-audio-router-raycacst-settings.png" alt="Raycast Settings for the Arlowe Audio Router extension: Volume Overlay on, position Top Right, the three widgets and the three commands" width="450">
 
 ## What's in this repository
 
 | Folder | What |
 |---|---|
-| [`ArloAudioRouter/`](ArloAudioRouter/) | **The Arlo Audio Router app** (Swift 6). Lives in the menu bar, does the routing, and serves a JSON API on a local socket. Its panel has sliders per device and per routed app |
-| [`raycast-extension/`](raycast-extension/) | **The Arlo Audio Router Raycast extension.** Commands *Route App Audio*, *Active Audio Device* and *Reset Audio Device*, and widgets *Output Levels*, *Routed Apps* and *Audio Overview* |
-| [`chrome-extension/`](chrome-extension/) | **The Arlo Audio Router Chrome extension** (TypeScript, optional). Tells Arlo Audio Router what your tabs play, and carries out the panel's buttons |
+| [`Arlowe/`](Arlowe/) | **The Arlowe Audio Router app** (Swift 6). Lives in the menu bar, does the routing, and serves a JSON API on a local socket. Its panel has sliders per device and per routed app |
+| [`raycast-extension/`](raycast-extension/) | **The Arlowe Audio Router Raycast extension.** Commands *Route App Audio*, *Active Audio Device* and *Reset Audio Device*, and widgets *Output Levels*, *Routed Apps* and *Audio Overview* |
+| [`chrome-extension/`](chrome-extension/) | **The Arlowe Audio Router Chrome extension** (TypeScript, optional). Tells Arlowe Audio Router what your tabs play, and carries out the panel's buttons |
 | [`scripts/install.sh`](scripts/install.sh) | Builds the app and installs it to `/Applications` |
-| [`scripts/make-icons.swift`](scripts/make-icons.swift) | Makes the app, Raycast, Chrome and README icons from [`assets/icon-app.svg`](assets/icon-app.svg), and Arlo's mood icons (menu bar, panel) from [`assets/svg/arlowe-<mood>-black.svg`](assets/svg) |
+| [`scripts/make-icons.swift`](scripts/make-icons.swift) | Makes the app, Raycast, Chrome and README icons from [`assets/icon-app.svg`](assets/icon-app.svg), and Arlowe's mood icons (menu bar, panel) from [`assets/svg/arlowe-<mood>-black.svg`](assets/svg) |
 | [`docs/`](docs/) | Setup, usage, how it works, the API, troubleshooting and development |
 
 The app does all the work; the extension is one way to control it. Anything that speaks HTTP over a Unix socket can
@@ -94,20 +94,20 @@ use the [API](docs/api.md) too.
 
 ## Permissions
 
-Arlo Audio Router asks for up to three macOS permissions. Each is asked for when it's first needed, and the menu bar panel
+Arlowe Audio Router asks for up to three macOS permissions. Each is asked for when it's first needed, and the menu bar panel
 shows a notice with a button while one is missing.
 
 | Permission | Needed for | Asked for |
 |---|---|---|
-| **System Audio Recording** | Routing any app | When Arlo Audio Router starts |
+| **System Audio Recording** | Routing any app | When Arlowe Audio Router starts |
 | **Accessibility** | Letting the volume keys control a device you choose | The first time you pick that device |
 | **Automation** (Spotify, Music) | Showing and controlling what they play, in the panel | The first time the panel opens while that app is running, once per app |
 
 ### System Audio Recording
 
-To play an app on a different device, Arlo Audio Router has to take the app's audio before macOS sends it to the default
+To play an app on a different device, Arlowe Audio Router has to take the app's audio before macOS sends it to the default
 output. macOS treats that as recording another app's audio, so it needs this permission, the same one screen
-recorders use to record system sound. Without it, Arlo Audio Router can't route anything; apps keep playing as usual.
+recorders use to record system sound. Without it, Arlowe Audio Router can't route anything; apps keep playing as usual.
 
 - **Only the apps you route** are captured. Every other app is left alone.
 - **Nothing is recorded or kept.** The audio is copied straight to the output device as it plays, and never saved,
@@ -121,11 +121,11 @@ Allow it in System Settings ▸ Privacy & Security ▸ Screen & System Audio Rec
 
 Only needed if you choose a device for the volume keys (F10/F11/F12) in Raycast's *Active Audio Device* or the
 panel's ⌨ menu. macOS sends those keys to the system's default output. To make them change another device instead,
-Arlo Audio Router has to catch them before macOS does, which needs Accessibility.
+Arlowe Audio Router has to catch them before macOS does, which needs Accessibility.
 
-- **Only the volume and mute keys.** Arlo Audio Router listens only for the special events media keys send, never for
+- **Only the volume and mute keys.** Arlowe Audio Router listens only for the special events media keys send, never for
   ordinary key presses, so it can't see what you type.
-- **Only while a device is chosen.** Pick *System Default* (or run *Reset Audio Device*) and Arlo Audio Router stops
+- **Only while a device is chosen.** Pick *System Default* (or run *Reset Audio Device*) and Arlowe Audio Router stops
   listening; the keys are macOS's again.
 - Not granted? Everything else works; the volume keys just keep changing the default output.
 
@@ -135,23 +135,23 @@ Allow it in System Settings ▸ Privacy & Security ▸ Accessibility.
 
 The panel's *Currently Playing* section shows what Spotify and Music are playing, with previous, play/pause and next
 buttons and a progress bar you can click or drag. macOS has no way for one app to read what another is playing, so
-Arlo Audio Router asks each player over AppleScript. macOS calls that controlling another app, and asks once per app:
-*"Arlo Audio Router" wants access to control "Spotify"*.
+Arlowe Audio Router asks each player over AppleScript. macOS calls that controlling another app, and asks once per app:
+*"Arlowe Audio Router" wants access to control "Spotify"*.
 
-- **Only what's playing and the playback controls.** Arlo Audio Router reads the track, artist, album, cover art and
+- **Only what's playing and the playback controls.** Arlowe Audio Router reads the track, artist, album, cover art and
   position, and uses play/pause, previous, next and seek. Nothing else in the app: not your library or playlists.
-- **Only while the panel is open, and only apps that are running.** Arlo Audio Router asks once a second while the panel
+- **Only while the panel is open, and only apps that are running.** Arlowe Audio Router asks once a second while the panel
   is open and not at all while it's closed. It never asks an app that isn't running, so it never launches one.
 - **Spotify's cover art is downloaded** from Spotify's image server: Spotify gives only a web address for it. Music
   hands over its cover art directly.
 - Not granted? Everything else works; that player just isn't shown in the panel.
 
-Allow it in System Settings ▸ Privacy & Security ▸ Automation ▸ Arlo Audio Router. If you clicked *Don't Allow*, macOS
+Allow it in System Settings ▸ Privacy & Security ▸ Automation ▸ Arlowe Audio Router. If you clicked *Don't Allow*, macOS
 doesn't ask again: switch the app on there (the panel's notice has a button that opens it).
 
 ### The Chrome extension (optional)
 
-The panel can show what your Chrome tabs play, with Arlo Audio Router's own Chrome extension
+The panel can show what your Chrome tabs play, with Arlowe Audio Router's own Chrome extension
 ([`chrome-extension/`](chrome-extension/)). Without it, nothing changes: there's simply no browser section. It isn't
 a macOS permission: Chrome shows what the extension may do when you load it.
 
@@ -161,34 +161,34 @@ a macOS permission: Chrome shows what the extension may do when you load it.
   track). It changes nothing but the playback, and only when you press a button.
 - **Only tabs that are playing or paused are sent**: title, artist, album, the cover art's web address, position,
   length, whether the tab is muted, and the tab's address. Nothing about other tabs, your history or what you type.
-- **Nothing leaves the Mac.** The extension talks only to Arlo Audio Router, through Chrome's *native messaging*: Chrome
-  starts Arlo Audio Router's own program and passes messages to it, and that program hands them to Arlo Audio Router over its
-  local socket. Arlo Audio Router keeps them in memory and drops them when the tab or browser closes.
+- **Nothing leaves the Mac.** The extension talks only to Arlowe Audio Router, through Chrome's *native messaging*: Chrome
+  starts Arlowe Audio Router's own program and passes messages to it, and that program hands them to Arlowe Audio Router over its
+  local socket. Arlowe Audio Router keeps them in memory and drops them when the tab or browser closes.
 - **The cover art is downloaded** from the address the page gave (only `https` ones), like Spotify's.
 - **Chrome and the browsers built on it**: Edge, Brave, Arc, Vivaldi, Chromium, Chrome Beta and Canary. Each gets
-  its own section in the panel. Arlo Audio Router registers its program with each one that's installed by writing one file
+  its own section in the panel. Arlowe Audio Router registers its program with each one that's installed by writing one file
   at launch, in the browser's own folder (Chrome's:
-  `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.tommyk.arloaudiorouter.json`). The file names the
+  `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.tommyk.arloweaudiorouter.json`). The file names the
   extension (by its fixed ID) as the only one allowed to start it. Tested in Chrome; the others use the same
   extension and the folders they're known to read.
 
 ### Not needed
 
-No microphone, camera, contacts or access to your files. Arlo Audio Router only writes its own settings
+No microphone, camera, contacts or access to your files. Arlowe Audio Router only writes its own settings
 (`settings.json`) and Chrome's file for the extension (above). The Raycast extension, and the Chrome extension
-through Arlo Audio Router's own program, talk to it over a local socket that only your own user account can open.
+through Arlowe Audio Router's own program, talk to it over a local socket that only your own user account can open.
 
-Arlo Audio Router goes on the internet for two things only: cover art for Spotify and browser tabs (above), and checking
+Arlowe Audio Router goes on the internet for two things only: cover art for Spotify and browser tabs (above), and checking
 for updates. Once a day it asks GitHub's public API for the latest release, with no account and nothing about you,
 and shows a notice in the panel when there's a newer version. It never downloads or installs anything itself.
 
-*Launch at Login* isn't a permission, but macOS may ask you to approve Arlo Audio Router in System Settings ▸ General ▸
+*Launch at Login* isn't a permission, but macOS may ask you to approve Arlowe Audio Router in System Settings ▸ General ▸
 Login Items the first time you turn it on.
 
 ## Documentation
 
 - [Setup](docs/setup.md): build and install the app, the Raycast extension and the Chrome extension.
-- [Using Arlo Audio Router](docs/usage.md): the menu bar panel, the Raycast commands and widgets, settings, hidden devices.
+- [Using Arlowe Audio Router](docs/usage.md): the menu bar panel, the Raycast commands and widgets, settings, hidden devices.
 - [settings.json](docs/settings-json.md): where your rules are saved, and how to edit them by hand.
 - [How it works](docs/how-it-works.md): process taps, the router, browser tabs, and the limitations.
 - [API](docs/api.md): the socket API the extension uses, for scripts and other clients.

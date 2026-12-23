@@ -4,7 +4,7 @@
 //
 //   swift scripts/make-icons.swift [path/to/icon.svg]     (default: assets/icon-app.svg)
 //
-// Arlo's moods in the menu bar and the panel header come from the bare glyphs instead, assets/svg/arlowe-<mood>-black.svg
+// Arlowe's moods in the menu bar and the panel header come from the bare glyphs instead, assets/svg/arlowe-<mood>-black.svg
 // (see the end).
 //
 // The source is a full-bleed square (no rounded corners, no margin). Two shapes are made from it:
@@ -73,7 +73,7 @@ func render(_ svg: String, width: Int, height: Int, to path: String) throws {
 // README
 try write(rounded, to: "assets/icon.svg")
 
-// Large PNGs to use elsewhere (not by the build): the app icon on Apple's grid, and Arlo's listening face (the app
+// Large PNGs to use elsewhere (not by the build): the app icon on Apple's grid, and Arlowe's listening face (the app
 // icon's) on its own, black on transparent, centred on a 2:1 canvas with the glyph about three quarters of its height.
 try render(macOSGrid, size: 1024, to: "assets/icon-app-rounded.png")
 let face = try String(contentsOf: repo.appending(path: "assets/svg/arlowe-listening-black.svg"), encoding: .utf8)
@@ -91,7 +91,7 @@ try render("""
     """, width: 1774, height: 887, to: "assets/icon-app-glyph.png")
 
 // App icon: the file names Assets.xcassets/AppIcon.appiconset/Contents.json lists.
-let appIcon = "ArloAudioRouter/ArloAudioRouter/Assets.xcassets/AppIcon.appiconset"
+let appIcon = "Arlowe/Arlowe/Assets.xcassets/AppIcon.appiconset"
 for points in [16, 32, 128, 256, 512] {
     for scale in [1, 2] {
         try render(macOSGrid, size: points * scale, to: "\(appIcon)/icon_\(points)x\(points)@\(scale)x.png")
@@ -107,16 +107,16 @@ for size in [16, 32, 48] {
 }
 try render(macOSGrid, size: 128, to: "chrome-extension/public/icons/icon-128.png")
 
-// Arlo's moods (menu bar and panel header, see ArloMood.swift): one image set per mood, the SVG itself rather than
+// Arlowe's moods (menu bar and panel header, see ArloweMood.swift): one image set per mood, the SVG itself rather than
 // PNGs, so it stays sharp at any size ("preserves-vector-representation"). Template images ("template-rendering-intent"):
 // macOS keeps only the alpha and tints them for light and dark menu bars and the open (highlighted) state, so the
 // glyph's colour doesn't matter; the black versions are used, the white ones are for elsewhere. `currentColor` becomes
 // plain black: the asset compiler's SVG support for it is unreliable.
 let moods = ["idle", "listening", "muted", "connecting", "confused", "sleeping", "happy", "winking"]
-let moodSets = "ArloAudioRouter/ArloAudioRouter/Assets.xcassets/Arlo"
+let moodSets = "Arlowe/Arlowe/Assets.xcassets/Arlowe"
 for mood in moods {
     let glyph = try String(contentsOf: repo.appending(path: "assets/svg/arlowe-\(mood)-black.svg"), encoding: .utf8)
-    let set = "\(moodSets)/Arlo\(mood.prefix(1).uppercased())\(mood.dropFirst()).imageset"
+    let set = "\(moodSets)/Arlowe\(mood.prefix(1).uppercased())\(mood.dropFirst()).imageset"
     try FileManager.default.createDirectory(at: repo.appending(path: set), withIntermediateDirectories: true)
     try write(glyph.replacingOccurrences(of: "currentColor", with: "#000000"), to: "\(set)/\(mood).svg")
     try write("""

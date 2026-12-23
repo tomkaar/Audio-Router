@@ -11,7 +11,7 @@ import { syncSettings } from "./settings-sync";
 
 /**
  * The helper's state, live: fetched once (that's how an error such as "not running" is noticed; the event stream
- * just retries quietly), then replaced by every state the event stream sends. When Arlo Audio Router starts later, the
+ * just retries quietly), then replaced by every state the event stream sends. When Arlowe Audio Router starts later, the
  * stream's first state clears the error. Closed when Raycast stops the widget.
  *
  * `update` applies an action's result at once (an answer from the helper, or what it will do), before the event
@@ -53,8 +53,8 @@ export function isLoadingState(live: { state?: State; error?: unknown }): boolea
 /** The card's text when the helper can't be reached (not running, or another error); undefined when it can. */
 export function helperEmptyState(error: unknown): Widget.EmptyState.Props | undefined {
   if (error instanceof HelperNotRunningError) {
-    return { title: "Arlo Audio Router isn't running", subtitle: "This shows up as soon as it starts" };
+    return { title: "Arlowe Audio Router isn't running", subtitle: "This shows up as soon as it starts" };
   }
-  if (error !== undefined) return { title: "Couldn't reach Arlo Audio Router", subtitle: messageOf(error) };
+  if (error !== undefined) return { title: "Couldn't reach Arlowe Audio Router", subtitle: messageOf(error) };
   return undefined;
 }

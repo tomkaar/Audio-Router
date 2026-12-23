@@ -1,4 +1,4 @@
-# Builds ArloAudioRouter.app, the Raycast extension and the Chrome extension, tags the commit and publishes a GitHub
+# Builds Arlowe.app, the Raycast extension and the Chrome extension, tags the commit and publishes a GitHub
 # release.
 #
 # Run it from the Actions tab: "Release" → "Run workflow" → pick the branch → enter a version like v0.1.0.
@@ -111,7 +111,7 @@ jobs:
             echo "::warning::SIGNING_CERT_PASSWORD starts or ends with a space. Pasted by accident?"
           fi
           # "passphrase not correct" also appears when the file itself is wrong. Compare this with
-          # `shasum -a 256 ArloAudioRouter.p12` on your Mac: same hash → the password secret is off, else the file secret.
+          # `shasum -a 256 Arlowe.p12` on your Mac: same hash → the password secret is off, else the file secret.
           echo "Decoded .p12: $(wc -c < "$RUNNER_TEMP/cert.p12" | tr -d ' ') bytes, sha256 $(shasum -a 256 < "$RUNNER_TEMP/cert.p12" | cut -d' ' -f1)"
 
           security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" -P "$P12_PASSWORD" -f pkcs12 -T /usr/bin/codesign
@@ -162,7 +162,7 @@ jobs:
           # project.pbxproj. The build number is the run number: it only ever goes up.
           # CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO keeps Xcode from adding get-task-allow (lets a debugger attach),
           # which a release shouldn't have and notarization rejects. The Hardened Runtime is on in the project.
-          xcodebuild -project ArloAudioRouter/ArloAudioRouter.xcodeproj -scheme ArloAudioRouter -configuration Release \
+          xcodebuild -project Arlowe/Arlowe.xcodeproj -scheme Arlowe -configuration Release \
             -destination 'generic/platform=macOS' -derivedDataPath build \
             MARKETING_VERSION="$VERSION" \
             CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
@@ -173,10 +173,10 @@ jobs:
 
       - name: Verify signature
         run: |
-          APP=build/Build/Products/Release/ArloAudioRouter.app
+          APP=build/Build/Products/Release/Arlowe.app
           codesign --verify --strict --verbose=2 "$APP"
           codesign -dvv "$APP" 2>&1 | grep -E '^(Identifier|Authority|TeamIdentifier|Signature|Timestamp)'
-          lipo -archs "$APP/Contents/MacOS/ArloAudioRouter"
+          lipo -archs "$APP/Contents/MacOS/Arlowe"
           ENTITLEMENTS="$(codesign -d --entitlements - --xml "$APP" 2>/dev/null)"
           echo "$ENTITLEMENTS"
           if [[ "$ENTITLEMENTS" == *get-task-allow* ]]; then
@@ -199,7 +199,7 @@ jobs:
             echo "::error::Signed with Developer ID, but the NOTARY_KEY_P8_BASE64, NOTARY_KEY_ID and NOTARY_ISSUER_ID secrets aren't all set. Without notarization Gatekeeper blocks the app."
             exit 1
           fi
-          APP=build/Build/Products/Release/ArloAudioRouter.app
+          APP=build/Build/Products/Release/Arlowe.app
           KEY="$RUNNER_TEMP/AuthKey.p8"
           echo "$KEY_P8_BASE64" | base64 --decode > "$KEY"
 
@@ -230,7 +230,7 @@ jobs:
         run: |
           mkdir -p out
           # ditto, not zip: it keeps the bundle's symlinks, code signature and stapled ticket intact.
-          ditto -c -k --keepParent build/Build/Products/Release/ArloAudioRouter.app "out/ArloAudioRouter-$VERSION.zip"
+          ditto -c -k --keepParent build/Build/Products/Release/Arlowe.app "out/Arlowe-$VERSION.zip"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -264,7 +264,7 @@ jobs:
 
       # `npm run build` is `ray build`, whose default environment is dev. A release wants dist.
       - name: Build
-        run: npx ray build -e dist -o "$RUNNER_TEMP/arlo-audio-router" -I
+        run: npx ray build -e dist -o "$RUNNER_TEMP/arlowe-audio-router" -I
 
       - name: Package
         run: |
@@ -272,10 +272,10 @@ jobs:
           mkdir -p "$OUT"
           # The source as committed (no node_modules): unzip it, then `npm ci && npm run dev` once.
           # -C to the repo root: run from a subfolder, git archive limits itself to that folder and the zip comes out empty.
-          git -C "$GITHUB_WORKSPACE" archive --format=zip --prefix=arlo-audio-router-extension/ \
-            -o "$OUT/arlo-audio-router-extension-$VERSION-source.zip" HEAD:raycast-extension
+          git -C "$GITHUB_WORKSPACE" archive --format=zip --prefix=arlowe-audio-router-extension/ \
+            -o "$OUT/arlowe-audio-router-extension-$VERSION-source.zip" HEAD:raycast-extension
           # The ray build output: compiled JS, package.json and assets.
-          ditto -c -k --keepParent "$RUNNER_TEMP/arlo-audio-router" "$OUT/arlo-audio-router-extension-$VERSION-dist.zip"
+          ditto -c -k --keepParent "$RUNNER_TEMP/arlowe-audio-router" "$OUT/arlowe-audio-router-extension-$VERSION-dist.zip"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -284,7 +284,7 @@ jobs:
           if-no-files-found: error
 
   # The Chrome extension, built to load unpacked (it isn't in the Chrome Web Store). Its ID stays the same in every
-  # build and on every Mac: it comes from the public `key` in public/manifest.json, which Arlo Audio Router's host file
+  # build and on every Mac: it comes from the public `key` in public/manifest.json, which Arlowe Audio Router's host file
   # allows.
   chrome-extension:
     needs: prepare
@@ -326,10 +326,10 @@ jobs:
           mkdir -p "$OUT"
           # A folder inside the zip, ready for chrome://extensions ▸ Load unpacked. Source maps stay out: they're for
           # debugging a local build.
-          FOLDER="$RUNNER_TEMP/arlo-audio-router-chrome-extension"
+          FOLDER="$RUNNER_TEMP/arlowe-audio-router-chrome-extension"
           rsync -a --exclude '*.map' dist/ "$FOLDER/"
           # No resource forks or extended attributes: they'd come out as ._ files next to each script.
-          ditto -c -k --norsrc --noextattr --keepParent "$FOLDER" "$OUT/arlo-audio-router-chrome-extension-$VERSION.zip"
+          ditto -c -k --norsrc --noextattr --keepParent "$FOLDER" "$OUT/arlowe-audio-router-chrome-extension-$VERSION.zip"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -360,7 +360,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # Annotated tag on exactly the commit that was built, not whatever the branch points at by now.
-          git tag -a "$TAG" -m "Arlo Audio Router $TAG" "$GITHUB_SHA"
+          git tag -a "$TAG" -m "Arlowe Audio Router $TAG" "$GITHUB_SHA"
           git push origin "refs/tags/$TAG"
 
       - name: Create release
@@ -372,12 +372,12 @@ jobs:
             cat > "$RUNNER_TEMP/notes.md" <<'EOF'
           ## Install
 
-          **App:** download `ArloAudioRouter-@VERSION@.zip`, open it, and drag **ArloAudioRouter** to Applications. Signed with
-          Developer ID and notarized by Apple, so it opens like any downloaded app. Updating: quit Arlo Audio Router first.
+          **App:** download `Arlowe-@VERSION@.zip`, open it, and drag **Arlowe** to Applications. Signed with
+          Developer ID and notarized by Apple, so it opens like any downloaded app. Updating: quit Arlowe Audio Router first.
 
           **Raycast extension:** unzip the source zip, then run `npm ci && npm run dev` inside it once.
           **Chrome extension (optional, for browser tabs in the panel):** unzip
-          `arlo-audio-router-chrome-extension-@VERSION@.zip` and keep the folder somewhere permanent (Chrome loads it from
+          `arlowe-audio-router-chrome-extension-@VERSION@.zip` and keep the folder somewhere permanent (Chrome loads it from
           there). In Chrome open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose
           the folder. Works the same in Edge, Brave, Arc and Vivaldi. Updating: replace the folder's contents, press ↻
           on the extension, and reload your tabs.
@@ -389,20 +389,20 @@ jobs:
           **App:** download with `curl` (no quarantine flag, so Gatekeeper doesn't block a development-signed app):
 
           ```sh
-          pkill -TERM -x ArloAudioRouter; curl -fL -o /tmp/ArloAudioRouter.zip @APP_URL@
-          rm -rf /Applications/ArloAudioRouter.app && ditto -x -k /tmp/ArloAudioRouter.zip /Applications && open /Applications/ArloAudioRouter.app
+          pkill -TERM -x Arlowe; curl -fL -o /tmp/Arlowe.zip @APP_URL@
+          rm -rf /Applications/Arlowe.app && ditto -x -k /tmp/Arlowe.zip /Applications && open /Applications/Arlowe.app
           ```
 
-          Downloaded in a browser instead? Run `xattr -dr com.apple.quarantine /Applications/ArloAudioRouter.app` once.
+          Downloaded in a browser instead? Run `xattr -dr com.apple.quarantine /Applications/Arlowe.app` once.
 
           **Raycast extension:** unzip the source zip, then run `npm ci && npm run dev` inside it once.
           **Chrome extension (optional, for browser tabs in the panel):** unzip
-          `arlo-audio-router-chrome-extension-@VERSION@.zip` and keep the folder somewhere permanent (Chrome loads it from
+          `arlowe-audio-router-chrome-extension-@VERSION@.zip` and keep the folder somewhere permanent (Chrome loads it from
           there). In Chrome open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose
           the folder. Works the same in Edge, Brave, Arc and Vivaldi. Updating: replace the folder's contents, press ↻
           on the extension, and reload your tabs.
           EOF
           fi
-          sed -i '' -e "s|@APP_URL@|https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/ArloAudioRouter-${TAG#v}.zip|" \
+          sed -i '' -e "s|@APP_URL@|https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/Arlowe-${TAG#v}.zip|" \
             -e "s|@VERSION@|${TAG#v}|g" "$RUNNER_TEMP/notes.md"
-          gh release create "$TAG" ./* --verify-tag --title "Arlo Audio Router $TAG" --notes-file "$RUNNER_TEMP/notes.md" --generate-notes
+          gh release create "$TAG" ./* --verify-tag --title "Arlowe Audio Router $TAG" --notes-file "$RUNNER_TEMP/notes.md" --generate-notes

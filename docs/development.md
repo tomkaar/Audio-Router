@@ -2,7 +2,7 @@
 
 ```sh
 # App: build and unit tests (no real taps: the Router runs against a fake backend, volumes against fakes)
-cd ArloAudioRouter && xcodebuild test -scheme ArloAudioRouter -destination 'platform=macOS' -derivedDataPath build
+cd Arlowe && xcodebuild test -scheme Arlowe -destination 'platform=macOS' -derivedDataPath build
 
 # Extension: API client and state tests against a fake app, lint, build
 cd raycast-extension && npm test && npm run lint && npm run build
@@ -13,7 +13,7 @@ cd chrome-extension && npm test && npm run typecheck && npm run build
 
 - The app's tests see the Mac's real output devices (read-only); nothing in them changes a real volume or taps a real
   app.
-- Running Arlo Audio Router from Xcode (⌘R) while the installed copy runs: quit the installed one first, as the second copy
+- Running Arlowe Audio Router from Xcode (⌘R) while the installed copy runs: quit the installed one first, as the second copy
   can't open the API socket.
 - After changing the app, `scripts/install.sh` installs the new build. The extension rebuilds itself while
   `npm run dev` runs.
@@ -21,12 +21,12 @@ cd chrome-extension && npm test && npm run typecheck && npm run build
   changing the `preferences` in `package.json`.
 - The Chrome extension: after `npm run build` (or while `npm run watch` runs), press ↻ on it in `chrome://extensions`
   and reload the tabs you test. Its ID, `oonpihdjfcceobdjooiehggbdkfblknl`, comes from the public `key` in
-  `public/manifest.json`; Arlo Audio Router allows only that ID to start its host (`BrowserHostManifest.swift`). Keep the
+  `public/manifest.json`; Arlowe Audio Router allows only that ID to start its host (`BrowserHostManifest.swift`). Keep the
   key, or the ID changes and Chrome refuses the host. More in its [README](../chrome-extension/README.md).
 - The icons (app, Raycast, Chrome, README, and the large `assets/icon-app-*.png`) all come from `assets/icon-app.svg`.
-  Arlo's moods in the menu bar and the panel header come from `assets/svg/arlowe-<mood>-black.svg`, one image set per
-  mood in `Assets.xcassets/Arlo`. After changing any of them, run `swift scripts/make-icons.swift` and rebuild.
-- Chrome starts Arlo Audio Router's binary as the extension's host, so `scripts/install.sh` tells the app from its host
+  Arlowe's moods in the menu bar and the panel header come from `assets/svg/arlowe-<mood>-black.svg`, one image set per
+  mood in `Assets.xcassets/Arlowe`. After changing any of them, run `swift scripts/make-icons.swift` and rebuild.
+- Chrome starts Arlowe Audio Router's binary as the extension's host, so `scripts/install.sh` tells the app from its host
   processes (those have a `chrome-extension://` argument) and quits only the app; the hosts are stopped after.
 
 The API both sides use is specified in [api.md](api.md). How the routing works is in [How it works](how-it-works.md).
@@ -59,7 +59,7 @@ Apple Developer Program membership.
 
 | Secret | What, and how to make it |
 |---|---|
-| `SIGNING_CERT_P12_BASE64` | The **Developer ID Application** certificate with its private key. Create it in Xcode ▸ Settings ▸ Accounts ▸ Manage Certificates ▸ + (the team's Account Holder can). Export it from Keychain Access (the certificate *with* its key ▸ Export ▸ .p12), then `base64 -i ArloAudioRouter.p12 \| pbcopy` |
+| `SIGNING_CERT_P12_BASE64` | The **Developer ID Application** certificate with its private key. Create it in Xcode ▸ Settings ▸ Accounts ▸ Manage Certificates ▸ + (the team's Account Holder can). Export it from Keychain Access (the certificate *with* its key ▸ Export ▸ .p12), then `base64 -i Arlowe.p12 \| pbcopy` |
 | `SIGNING_CERT_PASSWORD` | The password you gave the .p12 when exporting |
 | `NOTARY_KEY_P8_BASE64` | An App Store Connect API key for `notarytool`: App Store Connect ▸ Users and Access ▸ Integrations ▸ App Store Connect API ▸ Team Keys ▸ +, access *Developer*. Download the `.p8` (only possible once), then `base64 -i AuthKey_XXXXXXXXXX.p8 \| pbcopy` |
 | `NOTARY_KEY_ID` | That key's Key ID (10 characters, also in the file name) |

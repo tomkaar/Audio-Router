@@ -20,7 +20,7 @@ export default async function Command() {
   } catch (error) {
     // Not running: nothing is taking over the keys right now, but the setting is still saved and would come back
     // with the helper, so say so rather than pretend it's reset.
-    const title = error instanceof HelperNotRunningError ? "Arlo Audio Router isn't running" : "Couldn't reset";
+    const title = error instanceof HelperNotRunningError ? "Arlowe Audio Router isn't running" : "Couldn't reset";
     await showFailureToast(error, { title });
   }
 }

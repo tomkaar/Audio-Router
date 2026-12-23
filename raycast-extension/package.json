@@ -1,7 +1,7 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
-  "name": "arlo-audio-router",
-  "title": "Arlo Audio Router",
+  "name": "arlowe-audio-router",
+  "title": "Arlowe Audio Router",
   "private": true,
   "owner": "zamy",
   "description": "Route each app's audio to its own output device",
@@ -62,7 +62,7 @@
       "default": true,
       "title": "Volume Overlay",
       "label": "Show the volume overlay for the volume keys",
-      "description": "Arlo Audio Router's own overlay, when the volume keys change the active audio device."
+      "description": "Arlowe Audio Router's own overlay, when the volume keys change the active audio device."
     },
     {
       "name": "volumeHUDPosition",
@@ -70,7 +70,7 @@
       "required": false,
       "default": "topRight",
       "title": "Volume Overlay Position",
-      "description": "Where Arlo Audio Router's volume overlay shows, under the menu bar of the screen with the mouse.",
+      "description": "Where Arlowe Audio Router's volume overlay shows, under the menu bar of the screen with the mouse.",
       "data": [
         {
           "title": "Top Left",

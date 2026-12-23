@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Agent app: no Dock icon and no app menu. It lives only in the menu bar. -->
+	<key>LSUIElement</key>
+	<true/>
+	<!-- Required for CoreAudio process taps. It is shown in the "System Audio Recording" permission prompt.
+	     Without this key, AudioHardwareCreateProcessTap fails or delivers silence. -->
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>Arlowe Audio Router captures audio from the apps you choose so it can play them on a different output device.</string>
+</dict>
+</plist>

@@ -95,7 +95,7 @@ jobs:
     - name: Build Swift
       if: matrix.language == 'swift'
       run: |
-        xcodebuild -project ArloAudioRouter/ArloAudioRouter.xcodeproj -scheme ArloAudioRouter \
+        xcodebuild -project Arlowe/Arlowe.xcodeproj -scheme Arlowe \
           -configuration Release -destination 'generic/platform=macOS' \
           CODE_SIGNING_ALLOWED=NO build
 

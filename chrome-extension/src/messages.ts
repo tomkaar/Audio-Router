@@ -9,7 +9,7 @@
 import type { HookSnapshot, TabSession } from "./session.ts";
 import type { WireSession } from "./tabs.ts";
 
-export const HOOK_TAG = "arlo-audio-router:page-hook";
+export const HOOK_TAG = "arlowe-audio-router:page-hook";
 
 /** Media Session actions the content script asks the hook to run. */
 export type HookAction = "play" | "pause" | "previoustrack" | "nexttrack" | "seekto";
@@ -67,10 +67,10 @@ export function isTagged(data: unknown): data is { tag: typeof HOOK_TAG; dir: st
   return typeof data === "object" && data !== null && (data as { tag?: unknown }).tag === HOOK_TAG;
 }
 
-// --- Service worker ⇄ Arlo Audio Router's native messaging host (Main.swift / NativeHost.swift in the app) ---
+// --- Service worker ⇄ Arlowe Audio Router's native messaging host (Main.swift / NativeHost.swift in the app) ---
 
-/** The host's name: Chrome finds it through the host manifest Arlo Audio Router writes (BrowserHostManifest.swift). */
-export const HOST_NAME = "com.tommyk.arloaudiorouter";
+/** The host's name: Chrome finds it through the host manifest Arlowe Audio Router writes (BrowserHostManifest.swift). */
+export const HOST_NAME = "com.tommyk.arloweaudiorouter";
 
 export type ToHost = { type: "hello" } | { type: "sessions"; sessions: WireSession[] };
 
@@ -82,9 +82,9 @@ export type FromHost =
       /** The browser that started the host (its parent process); empty when unknown. */
       browser: { bundleID?: string; name?: string };
     }
-  /** Whether the host reaches the running Arlo Audio Router; sent when it changes. */
+  /** Whether the host reaches the running Arlowe Audio Router; sent when it changes. */
   | { type: "status"; connected: boolean }
-  /** From Arlo Audio Router, for one tab (its menu bar panel, or `POST /v1/browsers/{id}/commands`). */
+  /** From Arlowe Audio Router, for one tab (its menu bar panel, or `POST /v1/browsers/{id}/commands`). */
   | { type: "command"; tabId: number; command: Command | "focus"; position?: number };
 
 /** Service worker → content script: send your session again even if unchanged (the service worker restarted and

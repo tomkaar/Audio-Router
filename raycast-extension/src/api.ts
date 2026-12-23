@@ -1,4 +1,4 @@
-// Client for the Arlo Audio Router helper's socket API. The contract is docs/api.md; the types below are copied from it.
+// Client for the Arlowe Audio Router helper's socket API. The contract is docs/api.md; the types below are copied from it.
 //
 // Deliberately imports only Node built-ins (no @raycast/api), so `node --test` can exercise it against a fake server
 // without Raycast. Plain TypeScript only (no enums, no parameter properties): Node runs the tests by stripping types.
@@ -30,7 +30,7 @@ export type Transport =
 
 export interface Device {
   uid: string;
-  /** The name to show: the one given to the device in Arlo Audio Router, else macOS's. */
+  /** The name to show: the one given to the device in Arlowe Audio Router, else macOS's. */
   name: string;
   /** macOS's name for the device (the same as `name` unless it was renamed). Absent from a helper older than renaming. */
   systemName?: string;
@@ -126,12 +126,12 @@ export interface ActiveAudioDevice {
   volume?: number;
   /** Absent while unplugged or if the device can't mute. */
   muted?: boolean;
-  /** Whether Arlo Audio Router has the volume keys, or why not. */
+  /** Whether Arlowe Audio Router has the volume keys, or why not. */
   volumeKeys: VolumeKeysStatus;
 }
 
 /** "needs-accessibility": not granted, the keys still change the default output. "tap-failed": granted, but macOS
- * refused the tap (usually a stale grant: remove Arlo Audio Router from the Accessibility list and add it again). */
+ * refused the tap (usually a stale grant: remove Arlowe Audio Router from the Accessibility list and add it again). */
 export type VolumeKeysStatus = "active" | "needs-accessibility" | "tap-failed";
 
 export interface State {
@@ -151,7 +151,7 @@ export interface State {
 }
 
 export interface Settings {
-  /** Arlo Audio Router's own volume overlay for the volume keys it takes. */
+  /** Arlowe Audio Router's own volume overlay for the volume keys it takes. */
   showVolumeHUD: boolean;
   /** Where that overlay shows. Absent from helpers older than the setting. */
   volumeHUDPosition?: VolumeHUDPosition;
@@ -197,7 +197,7 @@ export interface PutDeviceVolumeBody {
 /** The helper isn't running: no socket file (ENOENT) or nobody listening on it (ECONNREFUSED, a stale file). */
 export class HelperNotRunningError extends Error {
   constructor(cause?: unknown) {
-    super("Arlo Audio Router isn't running", { cause });
+    super("Arlowe Audio Router isn't running", { cause });
     this.name = "HelperNotRunningError";
   }
 }
@@ -217,8 +217,8 @@ export class ApiError extends Error {
 
 // MARK: - Requests
 
-export const HELPER_BUNDLE_ID = "com.tommyk.ArloAudioRouter";
-export const DEFAULT_SOCKET_PATH = path.join(os.homedir(), "Library", "Application Support", "ArloAudioRouter", "ctl.sock");
+export const HELPER_BUNDLE_ID = "com.tommyk.Arlowe";
+export const DEFAULT_SOCKET_PATH = path.join(os.homedir(), "Library", "Application Support", "Arlowe", "ctl.sock");
 
 export interface ClientOptions {
   /** Defaults to the helper's socket. Tests point this at a fake server. */
@@ -287,7 +287,7 @@ export function putDeviceVolume(
 export const MAX_DEVICE_NAME_LENGTH = 100;
 
 /**
- * Gives a connected device Arlo Audio Router's own name, shown everywhere instead of macOS's. Trimmed by the helper; blank,
+ * Gives a connected device Arlowe Audio Router's own name, shown everywhere instead of macOS's. Trimmed by the helper; blank,
  * or macOS's own name, goes back to macOS's. Resolves with the device as `devices[]` lists it.
  */
 export function putDeviceName(deviceUID: string, name: string, options: ClientOptions = {}): Promise<Device> {
@@ -325,7 +325,7 @@ export async function showDevice(deviceUID: string, options: ClientOptions = {})
 }
 
 /** Where scripts/install.sh puts the helper. */
-export const INSTALLED_APP_PATH = "/Applications/ArloAudioRouter.app";
+export const INSTALLED_APP_PATH = "/Applications/Arlowe.app";
 
 /**
  * Launches the helper, then waits until its socket answers. The socket opens last in the helper's startup, so once
@@ -339,7 +339,7 @@ export async function startHelper(options: ClientOptions & { waitMs?: number } =
   await new Promise<void>((resolve, reject) => {
     execFile("open", args, (error) =>
       error
-        ? reject(new Error(`Couldn't launch Arlo Audio Router. Install it with scripts/install.sh in the repo.`))
+        ? reject(new Error(`Couldn't launch Arlowe Audio Router. Install it with scripts/install.sh in the repo.`))
         : resolve(),
     );
   });
@@ -373,7 +373,7 @@ export interface SubscribeOptions extends ClientOptions {
 /**
  * Listens to `GET /v1/events` and calls `onState` with every state the helper sends: at once on connect, then after
  * each change. Reconnects by itself when the connection drops or the helper isn't running (yet), backing off up to
- * a few seconds, so starting Arlo Audio Router while the list is open brings it to life.
+ * a few seconds, so starting Arlowe Audio Router while the list is open brings it to life.
  */
 export function subscribeToState(onState: (state: State) => void, options: SubscribeOptions = {}): StateSubscription {
   const firstRetry = options.retryMs ?? 500;
@@ -451,7 +451,7 @@ export interface ServerSentEvent {
  * Parses Server-Sent Events from text arriving in any chunks. The format
  * (https://html.spec.whatwg.org/multipage/server-sent-events.html): a blank line ends an event; "field: value" lines,
  * of which only `event` and `data` matter here; several data lines join with "\n"; lines starting with ':' are
- * comments (Arlo Audio Router's keep-alives). Lines may end with \n or \r\n.
+ * comments (Arlowe Audio Router's keep-alives). Lines may end with \n or \r\n.
  */
 export class SSEParser {
   private buffer = "";
@@ -523,7 +523,7 @@ function request<T>(method: string, urlPath: string, body: unknown, options: Cli
           try {
             json = text ? JSON.parse(text) : undefined;
           } catch {
-            reject(new Error(`Arlo Audio Router sent invalid JSON (${status}): ${text.slice(0, 200)}`));
+            reject(new Error(`Arlowe Audio Router sent invalid JSON (${status}): ${text.slice(0, 200)}`));
             return;
           }
 
@@ -537,7 +537,7 @@ function request<T>(method: string, urlPath: string, body: unknown, options: Cli
       },
     );
 
-    req.on("timeout", () => req.destroy(new Error("Arlo Audio Router didn't answer in time")));
+    req.on("timeout", () => req.destroy(new Error("Arlowe Audio Router didn't answer in time")));
     req.on("error", (error: NodeJS.ErrnoException) => {
       const notRunning = error.code === "ENOENT" || error.code === "ECONNREFUSED" || error.code === "ENOTSOCK";
       reject(notRunning ? new HelperNotRunningError(error) : error);
