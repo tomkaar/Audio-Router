@@ -1,7 +1,7 @@
 import ArgumentParser
 
 /// `arlowe`: the root command. It does nothing on its own (no arguments prints the help); the work is in its
-/// subcommands, which arrive with steps 14.4–14.6.
+/// subcommands (CLI/Commands/).
 ///
 /// ArgumentParser gives every command `--help`, and the root also `--version` (from `version` below) and
 /// `--generate-completion-script zsh|bash|fish`. `commandName` is what help and completion scripts call the tool,
@@ -14,6 +14,7 @@ struct ArloweCommand: ParsableCommand {
         discussion: """
             Talks to the running Arlowe Audio Router over its local socket, like the Raycast extension does.
             """,
-        version: CLIVersion.current
+        version: CLIVersion.current,
+        subcommands: [Status.self, Apps.self, Devices.self]
     )
 }
