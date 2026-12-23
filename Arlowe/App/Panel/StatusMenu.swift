@@ -56,6 +56,7 @@ struct StatusMenu: View {
         model.permission.refresh()
         model.accessibility.refresh()
         model.launchAtLogin.refresh()  // the user may have changed it in System Settings
+        model.commandLineTool.refresh()  // or the link, in a terminal
     }
 
     // MARK: - Header and notices

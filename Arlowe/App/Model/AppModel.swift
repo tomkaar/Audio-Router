@@ -50,6 +50,8 @@ final class AppModel {
     private(set) var volumeKeys: VolumeKeysStatus = .off
     /// The login item toggle. Not part of routing; here so the menu finds everything in one place.
     let launchAtLogin = LaunchAtLogin()
+    /// The `arlowe` link in /usr/local/bin, for the ⋯ menu's Install Command Line Tool item. Not part of routing.
+    let commandLineTool = CommandLineTool()
     /// What Spotify and Music are playing, for the panel's "Currently Playing" section. Not part of routing; the
     /// panel starts and stops its polling.
     let media: MediaSessionManager
