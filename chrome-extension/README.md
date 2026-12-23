@@ -5,7 +5,7 @@ embedded players, …), so its menu bar panel can show and control them: one sec
 
 It sends Arlowe Audio Router what each tab plays (one session per tab) through Arlowe Audio Router's native messaging host, and
 carries out the panel's buttons. What it can see and send is in the main
-[README](../README.md#the-chrome-extension-optional); how it works in [How it works](../docs/how-it-works.md#browser-tabs).
+[README](../README.md#extensions) (*Browser Extension*); how it works in [How it works](../docs/how-it-works.md#browser-tabs).
 The sessions are also in Arlowe Audio Router's API: `curl --unix-socket ~/Library/Application\ Support/Arlowe/ctl.sock http://localhost/v1/state`
 (`browserSessions`).
 

@@ -33,7 +33,7 @@ keys control).
 
 Currently Playing asks Spotify and Music what they're playing once a second, only while the panel is open, and never
 asks an app that isn't running (that would launch it). The first time, macOS asks whether Arlowe Audio Router may control
-each app; see [Permissions](../README.md#automation-spotify-and-music-optional). Other players (Podcasts, Safari,
+each app; see [Permissions](../README.md#permissions) (*Automation: Spotify and Music*). Other players (Podcasts, Safari,
 Firefox) aren't shown: macOS has no way for one app to read what another is playing, so each player needs its own
 support. Browser tabs come from the extension instead: it sends Arlowe Audio Router what a tab plays as it changes, so the
 browser sections need no polling.

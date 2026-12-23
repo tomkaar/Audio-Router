@@ -61,7 +61,7 @@ in both): load it in each browser whose tabs you want in the panel. Each gets it
 - Updating: replace the folder's contents with the new release (or run `npm run build` again), press ↻ on the
   extension, then reload the tabs.
 
-What the extension can see and send is in the [README](../README.md#the-chrome-extension-optional).
+What the extension can see and send is in the [README](../README.md#extensions) (*Browser Extension*).
 
 ## Next
 

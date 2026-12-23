@@ -1,0 +1,134 @@
+/* Styles for arlowe-intro.tsx. data-phase on .icon drives the animation:
+   waiting (white) → painting (the video reveals the gradient) → painted
+   (Arlowe draws in, blinks, the paint texture fades) → finished (still). */
+
+.icon {
+  position: relative;
+  isolation: isolate;
+  aspect-ratio: 1;
+  max-width: 100%;
+  border-radius: 22%;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.curtain,
+.character {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.curtain {
+  pointer-events: none;
+}
+.icon[data-phase="waiting"] .curtain {
+  background: white;
+}
+.character {
+  color: white;
+  fill: currentColor;
+  pointer-events: none;
+}
+.video {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+/* A dash as long as the path (pathLength="1") and a gap twice that. With an
+   equal gap, the hidden state (offset 1) put the next dash, zero long, at the
+   path's end, and its round cap showed as a dot on each headphone pad. */
+.stem,
+.branch {
+  stroke-dasharray: 1 2;
+  stroke-dashoffset: 1;
+  opacity: 0;
+}
+.pad,
+.eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  scale: 0;
+}
+.icon[data-phase="painted"] .stem {
+  animation: draw 0.13s both;
+}
+.icon[data-phase="painted"] .branch {
+  animation: draw 0.6s 0.1s both;
+}
+.icon[data-phase="painted"] .pad {
+  animation: grow 0.25s 0.61s both;
+}
+/* The blink animates scale too, not transform: Chrome let a transform
+   animation on the same element show the eyes before they had popped in.
+   No fill, so before 1.18s the pop-in alone decides the eyes' size. */
+.icon[data-phase="painted"] .eye {
+  animation:
+    grow 0.22s 0.88s both,
+    blink 0.24s 1.18s;
+}
+.icon[data-phase="painted"] .curtain {
+  animation: polish 0.6s 1.46s ease-in-out both;
+}
+.icon[data-phase="finished"] .curtain {
+  display: none;
+}
+.icon[data-phase="finished"] .stem,
+.icon[data-phase="finished"] .branch {
+  opacity: 1;
+  stroke-dashoffset: 0;
+}
+.icon[data-phase="finished"] .pad,
+.icon[data-phase="finished"] .eye {
+  scale: 1;
+}
+
+@keyframes draw {
+  from {
+    opacity: 1;
+    stroke-dashoffset: 1;
+  }
+  to {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes grow {
+  to {
+    scale: 1;
+  }
+}
+@keyframes blink {
+  0%,
+  100% {
+    scale: 1;
+  }
+  50% {
+    scale: 1 0.13;
+  }
+}
+@keyframes polish {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .icon .curtain {
+    display: none;
+    animation: none !important;
+  }
+  .icon .stem,
+  .icon .branch {
+    opacity: 1;
+    stroke-dashoffset: 0;
+    animation: none !important;
+  }
+  .icon .pad,
+  .icon .eye {
+    scale: 1;
+    animation: none !important;
+  }
+}

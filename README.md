@@ -22,9 +22,9 @@ macOS has no setting for this. Arlowe Audio Router adds one, with a small menu b
 extension to control it.
 
 - [What it does](#what-it-does)
-- [What's in this repository](#whats-in-this-repository)
 - [Requirements](#requirements)
 - [Permissions](#permissions)
+- [What's in this repository](#whats-in-this-repository)
 - [Documentation](#documentation)
 
 ## What it does
@@ -39,21 +39,31 @@ extension to control it.
   audio, say).
 - **A small player for Spotify and Music** at the top of the menu bar panel: cover art, title and artist, previous,
   play/pause and next, and a progress bar you can click or drag to jump within the track.
-- **Browser tabs too**, with Arlowe Audio Router's Chrome extension: what YouTube, YouTube Music, Spotify Web, Twitch and
-  other sites play, in a section of their own per browser, with the same controls. Click a tab's cover to bring it to
-  the front.
+- **Browser tabs too**, with Arlowe Audio Router's [browser extension](#extensions).
 
 **The menu bar panel.** What Spotify, Music and browser tabs are playing, each output and input device with its own
 level, the device the volume keys control, and every routed app with its level on each device it plays on.
 
 <img src="docs/arlowe-audio-router-menu.png" alt="Arlowe Audio Router's menu bar panel: Spotify and a Chrome tab playing, output and input devices with level sliders, and the routed apps Music and Spotify with their device, level and status" width="341">
 
-**Raycast widgets.** Output Levels, Routed Apps and Audio Overview, in Raycast's root search.
+### Extensions
+
+Both are optional: the app does the routing on its own. Click one to read more.
+
+<details>
+<summary><img src="assets/raycast.svg" alt="" width="24" align="absmiddle">&nbsp; <b>Raycast Extension</b>: route apps, pick the volume keys' device, and widgets</summary>
+<br>
+
+Three commands and three widgets for Raycast. It needs **Raycast** and **Node 23.6 or later**, and runs in Raycast's
+development mode: it isn't in the Raycast Store. [Setup](docs/setup.md#4-install-the-raycast-extension) ·
+[Usage](docs/usage.md) · [`raycast-extension/`](raycast-extension/)
+
+**Widgets.** Output Levels, Routed Apps and Audio Overview, in Raycast's root search.
 
 <img src="docs/arlowe-audio-router-raycast-widgets.png" alt="The three Arlowe Audio Router widgets in Raycast's root search: device volume rings, routed apps with their status, and 1 of 2 routes active" width="751">
 
-**Raycast: Route App Audio.** The system volume, and each routed app with its device, level and status. Its actions
-route, set the level, and mute.
+**Route App Audio.** The system volume, and each routed app with its device, level and status. Its actions route,
+set the level, and mute.
 
 <img src="docs/arlowe-audio-router-raycast-rules.png" alt="Raycast's Route App Audio command: the system volume, the saved rules for Music and Spotify, and the actions Route to…, Volume…, Louder, Quieter, Mute and Remove Rule" width="751">
 
@@ -61,38 +71,64 @@ route, set the level, and mute.
 
 <img src="docs/arlowe-audio-router-raycast-route-to.png" alt="Raycast's Route to… list for Spotify: System Default (Follows Changes), EarPods (selected) and MacBook Pro Speakers (Current Default)" width="751">
 
-**Raycast: Active Audio Device.** Pick the device the volume keys control, change any device's volume, and rename or
-hide devices.
+**Active Audio Device.** Pick the device the volume keys control, change any device's volume, and rename or hide
+devices. **Reset Audio Device** hands the volume keys back to macOS.
 
 <img src="docs/arlowe-audio-router-raycast-output-devices.png" alt="Raycast's Active Audio Device command: output devices with volume bars, and the actions Set as Active Audio Device, Hide Device, Rename…, Louder and Quieter" width="751">
 
-**Raycast settings.** The volume overlay's settings, with the extension's widgets and commands.
+**Settings.** The volume overlay's settings, with the extension's widgets and commands.
 
 <img src="docs/arlowe-audio-router-raycast-settings.png" alt="Raycast Settings for the Arlowe Audio Router extension: Volume Overlay on, position Top Right, the three widgets and the three commands" width="640">
 
-## What's in this repository
+</details>
 
-| Folder | What |
-|---|---|
-| [`Arlowe/`](Arlowe/) | **The Arlowe Audio Router app** (Swift 6). Lives in the menu bar, does the routing, and serves a JSON API on a local socket. Its panel has sliders per device and per routed app |
-| [`raycast-extension/`](raycast-extension/) | **The Arlowe Audio Router Raycast extension.** Commands *Route App Audio*, *Active Audio Device* and *Reset Audio Device*, and widgets *Output Levels*, *Routed Apps* and *Audio Overview* |
-| [`chrome-extension/`](chrome-extension/) | **The Arlowe Audio Router Chrome extension** (TypeScript, optional). Tells Arlowe Audio Router what your tabs play, and carries out the panel's buttons |
-| [`scripts/install.sh`](scripts/install.sh) | Builds the app and installs it to `/Applications` |
-| [`scripts/make-icons.swift`](scripts/make-icons.swift) | Makes the app, Raycast, Chrome and README icons from [`assets/icon-app.svg`](assets/icon-app.svg), and Arlowe's mood icons (menu bar, panel) from [`assets/svg/arlowe-<mood>-black.svg`](assets/svg) |
-| [`docs/`](docs/) | Setup, usage, how it works, the API, troubleshooting and development |
+<br />
 
-The app does all the work; the extension is one way to control it. Anything that speaks HTTP over a Unix socket can
-use the [API](docs/api.md) too.
+<details>
+<summary><img src="assets/browser.svg" alt="" width="24" align="absmiddle">&nbsp; <b>Browser Extension</b>: what your tabs play, in the menu bar panel</summary>
+<br>
+
+What YouTube, YouTube Music, Spotify Web, Twitch and other sites play, in a section of its own per browser, with the
+same controls as Spotify and Music: previous, play/pause, next, and a progress bar to jump within the track. Click a
+tab's cover to bring it to the front.
+
+<img src="docs/arlowe-audio-router-browser-tabs.png" alt="The Google Chrome section of the menu bar panel: a YouTube video playing, with its cover, title, artist, playback buttons and progress bar" width="341">
+
+- **Chrome and the browsers built on it:** Edge, Brave, Arc, Vivaldi, Chromium, Chrome Beta and Canary, each with
+  its own section in the panel. Tested in Chrome; the others use the same extension.
+- **Loaded unpacked** (it isn't in the Chrome Web Store), from a release's zip, or built yourself with **Node 23.6 or
+  later**.
+- **Optional.** Without it, nothing changes: there's simply no browser section in the panel.
+
+**What it can see and send.** It isn't a macOS permission: Chrome shows what the extension may do when you load it.
+
+- **Chrome says it can "read and change all your data on all websites".** It has to, to find what a page plays: the
+  extension looks at every page's `<video>` and `<audio>` and at what the page tells Chrome's own media controls
+  (title, artist, cover art, ⏮ ⏭). Besides those it reads only the page's title (shown when the page names no
+  track). It changes nothing but the playback, and only when you press a button.
+- **Only tabs that are playing or paused are sent**: title, artist, album, the cover art's web address, position,
+  length, whether the tab is muted, and the tab's address. Nothing about other tabs, your history or what you type.
+- **Nothing leaves the Mac.** The extension talks only to Arlowe Audio Router, through Chrome's *native messaging*: Chrome
+  starts Arlowe Audio Router's own program and passes messages to it, and that program hands them to Arlowe Audio Router over its
+  local socket. Arlowe Audio Router keeps them in memory and drops them when the tab or browser closes.
+- **The cover art is downloaded** from the address the page gave (only `https` ones), like Spotify's.
+- **One file per browser.** Arlowe Audio Router registers its program with each browser that's installed by writing
+  one file at launch, in the browser's own folder (Chrome's:
+  `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.tommyk.arloweaudiorouter.json`). The file names the
+  extension (by its fixed ID) as the only one allowed to start it.
+
+[Setup](docs/setup.md#5-install-the-chrome-extension-optional) · [How it works](docs/how-it-works.md#browser-tabs) ·
+[`chrome-extension/`](chrome-extension/)
+
+</details>
 
 ## Requirements
 
 - **macOS 26 or later.** Routing uses CoreAudio process taps that follow an app by bundle ID, new in macOS 26.
 - **Xcode 26** with an Apple Development signing identity, to build the app. It isn't notarized or distributed
   prebuilt; a stable signature keeps its permissions across rebuilds.
-- **Raycast**, and **Node 23.6 or later** for the extension (it runs in Raycast's development mode; it isn't in the
-  Raycast Store).
-- **Chrome** (or Edge, Brave, Arc, Vivaldi), only for the optional Chrome extension. It's loaded unpacked (it isn't
-  in the Chrome Web Store), from a release's zip, or built yourself with **Node 23.6 or later**.
+- **The extensions** have their own requirements (Raycast, a Chrome-based browser, Node), in their sections under
+  [Extensions](#extensions).
 - **Permissions:** System Audio Recording, Accessibility if you use the volume keys feature, and Automation for
   Spotify and Music to show what they're playing. See below.
 
@@ -107,7 +143,11 @@ shows a notice with a button while one is missing.
 | **Accessibility** | Letting the volume keys control a device you choose | The first time you pick that device |
 | **Automation** (Spotify, Music) | Showing and controlling what they play, in the panel | The first time the panel opens while that app is running, once per app |
 
-### System Audio Recording
+Click one to read what each is for, what Arlowe Audio Router does with it, and where to allow it.
+
+<details>
+<summary><b>System Audio Recording</b>: needed to route any app</summary>
+<br>
 
 To play an app on a different device, Arlowe Audio Router has to take the app's audio before macOS sends it to the default
 output. macOS treats that as recording another app's audio, so it needs this permission, the same one screen
@@ -121,7 +161,11 @@ recorders use to record system sound. Without it, Arlowe Audio Router can't rout
 
 Allow it in System Settings ▸ Privacy & Security ▸ Screen & System Audio Recording ▸ *System Audio Recording Only*.
 
-### Accessibility (optional)
+</details>
+
+<details>
+<summary><b>Accessibility</b> (optional): the volume keys, for a device you choose</summary>
+<br>
 
 Only needed if you choose a device for the volume keys (F10/F11/F12) in Raycast's *Active Audio Device* or the
 panel's ⌨ menu. macOS sends those keys to the system's default output. To make them change another device instead,
@@ -135,7 +179,11 @@ Arlowe Audio Router has to catch them before macOS does, which needs Accessibili
 
 Allow it in System Settings ▸ Privacy & Security ▸ Accessibility.
 
-### Automation: Spotify and Music (optional)
+</details>
+
+<details>
+<summary><b>Automation: Spotify and Music</b> (optional): what they play, in the panel</summary>
+<br>
 
 The panel's *Currently Playing* section shows what Spotify and Music are playing, with previous, play/pause and next
 buttons and a progress bar you can click or drag. macOS has no way for one app to read what another is playing, so
@@ -153,28 +201,16 @@ Arlowe Audio Router asks each player over AppleScript. macOS calls that controll
 Allow it in System Settings ▸ Privacy & Security ▸ Automation ▸ Arlowe Audio Router. If you clicked *Don't Allow*, macOS
 doesn't ask again: switch the app on there (the panel's notice has a button that opens it).
 
-### The Chrome extension (optional)
+</details>
 
-The panel can show what your Chrome tabs play, with Arlowe Audio Router's own Chrome extension
-([`chrome-extension/`](chrome-extension/)). Without it, nothing changes: there's simply no browser section. It isn't
-a macOS permission: Chrome shows what the extension may do when you load it.
+<details>
+<summary><b>The Chrome extension</b> (optional): not a macOS permission</summary>
+<br>
 
-- **Chrome says it can "read and change all your data on all websites".** It has to, to find what a page plays: the
-  extension looks at every page's `<video>` and `<audio>` and at what the page tells Chrome's own media controls
-  (title, artist, cover art, ⏮ ⏭). Besides those it reads only the page's title (shown when the page names no
-  track). It changes nothing but the playback, and only when you press a button.
-- **Only tabs that are playing or paused are sent**: title, artist, album, the cover art's web address, position,
-  length, whether the tab is muted, and the tab's address. Nothing about other tabs, your history or what you type.
-- **Nothing leaves the Mac.** The extension talks only to Arlowe Audio Router, through Chrome's *native messaging*: Chrome
-  starts Arlowe Audio Router's own program and passes messages to it, and that program hands them to Arlowe Audio Router over its
-  local socket. Arlowe Audio Router keeps them in memory and drops them when the tab or browser closes.
-- **The cover art is downloaded** from the address the page gave (only `https` ones), like Spotify's.
-- **Chrome and the browsers built on it**: Edge, Brave, Arc, Vivaldi, Chromium, Chrome Beta and Canary. Each gets
-  its own section in the panel. Arlowe Audio Router registers its program with each one that's installed by writing one file
-  at launch, in the browser's own folder (Chrome's:
-  `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.tommyk.arloweaudiorouter.json`). The file names the
-  extension (by its fixed ID) as the only one allowed to start it. Tested in Chrome; the others use the same
-  extension and the folders they're known to read.
+Not a macOS permission: Chrome shows what the extension may do when you load it. What it can see and send is under
+[Extensions](#extensions) ▸ *Browser Extension*.
+
+</details>
 
 ### Not needed
 
@@ -188,6 +224,20 @@ and shows a notice in the panel when there's a newer version. It never downloads
 
 *Launch at Login* isn't a permission, but macOS may ask you to approve Arlowe Audio Router in System Settings ▸ General ▸
 Login Items the first time you turn it on.
+
+## What's in this repository
+
+| Folder | What |
+|---|---|
+| [`Arlowe/`](Arlowe/) | **The Arlowe Audio Router app** (Swift 6). Lives in the menu bar, does the routing, and serves a JSON API on a local socket. Its panel has sliders per device and per routed app |
+| [`raycast-extension/`](raycast-extension/) | **The Arlowe Audio Router Raycast extension.** Commands *Route App Audio*, *Active Audio Device* and *Reset Audio Device*, and widgets *Output Levels*, *Routed Apps* and *Audio Overview* |
+| [`chrome-extension/`](chrome-extension/) | **The Arlowe Audio Router Chrome extension** (TypeScript, optional). Tells Arlowe Audio Router what your tabs play, and carries out the panel's buttons |
+| [`scripts/install.sh`](scripts/install.sh) | Builds the app and installs it to `/Applications` |
+| [`scripts/make-icons.swift`](scripts/make-icons.swift) | Makes the app, Raycast, Chrome and README icons from [`assets/icon-app.svg`](assets/icon-app.svg), and Arlowe's mood icons (menu bar, panel) from [`assets/svg/arlowe-<mood>-black.svg`](assets/svg) |
+| [`docs/`](docs/) | Setup, usage, how it works, the API, troubleshooting and development |
+
+The app does all the work; the Raycast extension is one way to control it. Anything that speaks HTTP over a Unix socket can
+use the [API](docs/api.md) too.
 
 ## Documentation
 
