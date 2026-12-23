@@ -31,16 +31,21 @@ final class DeviceMonitor {
     /// Makes a device the default input. The HAL in the app; tests record instead (they must never change the real
     /// default input).
     @ObservationIgnored private let writeDefaultInput: @MainActor (AudioDeviceID) throws -> Void
+    /// Makes a device the default output; as `writeDefaultInput`, tests record instead.
+    @ObservationIgnored private let writeDefaultOutput: @MainActor (AudioDeviceID) throws -> Void
 
     /// - Parameters:
     ///   - customName: looked up each time `devices` is read. When it reads observable state (the `RulesStore`),
     ///     whoever observes `devices` also sees renames: observation tracks every observable property read while the
     ///     getter runs, the store's included.
     ///   - writeDefaultInput: what `setDefaultInput` does once the device is resolved; the HAL by default.
+    ///   - writeDefaultOutput: the same for `setDefaultOutput`.
     init(customName: @escaping @MainActor (String) -> String? = { _ in nil },
-         writeDefaultInput: @escaping @MainActor (AudioDeviceID) throws -> Void = DeviceMonitor.writeDefaultInputToHAL) {
+         writeDefaultInput: @escaping @MainActor (AudioDeviceID) throws -> Void = DeviceMonitor.writeDefaultInputToHAL,
+         writeDefaultOutput: @escaping @MainActor (AudioDeviceID) throws -> Void = DeviceMonitor.writeDefaultOutputToHAL) {
         self.customName = customName
         self.writeDefaultInput = writeDefaultInput
+        self.writeDefaultOutput = writeDefaultOutput
     }
 
     /// The output devices under the names Arlowe Audio Router shows (the user's, else macOS's), sorted by those names.
@@ -95,6 +100,29 @@ final class DeviceMonitor {
     /// A connected device in either direction: for what's kept per UID whatever the direction (names, icons).
     func anyDevice(withUID uid: String) -> AudioDevice? {
         device(withUID: uid) ?? inputDevice(withUID: uid)
+    }
+
+    // MARK: - Default output
+
+    /// Makes a connected output the default output, as System Settings ▸ Sound ▸ Output does: where every app without a
+    /// rule plays, and where rules that follow the default go. `defaultOutputUID` follows at once (the listener
+    /// confirms it a moment later, and the Router moves those rules then).
+    func setDefaultOutput(uid: String) throws(DefaultOutputError) {
+        guard let device = systemDevices.first(where: { $0.uid == uid }) else { throw .notConnected(uid) }
+        // Resolved again from the UID: the ID in the list may be stale if the device was just replugged.
+        guard let id = try? AudioObjectID.deviceID(forUID: uid) else { throw .notConnected(uid) }
+        do {
+            try writeDefaultOutput(id)
+        } catch {
+            throw .failed("Couldn't make \(device.systemName) the output: \(error)")
+        }
+        Log.devices.info("Default output set: \(uid, privacy: .public)")
+        refresh()
+    }
+
+    /// The real `writeDefaultOutput`.
+    static func writeDefaultOutputToHAL(_ id: AudioDeviceID) throws {
+        try AudioObjectID.system.write(kAudioHardwarePropertyDefaultOutputDevice, value: id)
     }
 
     // MARK: - Default input
@@ -164,6 +192,19 @@ final class DeviceMonitor {
         }
         for device in diff.removed {
             Log.devices.info("\(kind, privacy: .public)Disconnected: \(device.name, privacy: .public) [\(device.uid, privacy: .public)]")
+        }
+    }
+}
+
+/// Why the default output couldn't be set.
+enum DefaultOutputError: Error, Equatable, CustomStringConvertible {
+    case notConnected(String)
+    case failed(String)
+
+    var description: String {
+        switch self {
+        case .notConnected(let uid): "No connected output device with UID \(uid)"
+        case .failed(let message): message
         }
     }
 }

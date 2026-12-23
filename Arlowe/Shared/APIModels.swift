@@ -90,6 +90,11 @@ enum API {
         let deviceUID: String
     }
 
+    /// Body of `PUT /v1/default-output`.
+    struct PutDefaultOutput: Codable, Equatable, Sendable {
+        let deviceUID: String
+    }
+
     /// Body of `PUT /v1/default-input`.
     struct PutDefaultInput: Codable, Equatable, Sendable {
         let deviceUID: String

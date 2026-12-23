@@ -7,7 +7,7 @@ enum RoutePlan {
     static func route(_ app: AppTarget, to device: DeviceTarget, add: Bool) -> Plan {
         let name = device.displayName
         guard let rule = app.rule else {
-            return Plan(requests: [PlannedRequest(bundleId: app.bundleId, action: .putRule(putRule(device, app: app)),
+            return Plan(requests: [PlannedRequest(action: .putRule(bundleId: app.bundleId, putRule(device, app: app)),
                                                   label: name)],
                         message: "\(app.name) now plays on \(name).")
         }
@@ -15,8 +15,7 @@ enum RoutePlan {
         let existing = rule.destinations.first(where: device.isSame)
         if add {
             guard existing == nil else { return Plan(requests: [], message: "\(app.name) already plays on \(name).") }
-            let request = PlannedRequest(bundleId: app.bundleId,
-                                         action: .putDestination(device: device.ref,
+            let request = PlannedRequest(action: .putDestination(bundleId: app.bundleId, device: device.ref,
                                                                  API.PutDestination(volume: nil, muted: nil)),
                                          label: name)
             return Plan(requests: [request], message: "\(app.name) now also plays on \(name).")
@@ -28,7 +27,7 @@ enum RoutePlan {
             others = rule.destinations.filter { !device.isSame(as: $0) }
             if others.isEmpty { return Plan(requests: [], message: "\(app.name) already plays on \(name).") }
         } else {
-            requests.append(PlannedRequest(bundleId: app.bundleId, action: .putRule(putRule(device, app: app)),
+            requests.append(PlannedRequest(action: .putRule(bundleId: app.bundleId, putRule(device, app: app)),
                                            label: name))
             others = Array(rule.destinations.dropFirst())  // the main one was just replaced
         }
@@ -42,7 +41,7 @@ enum RoutePlan {
         guard let rule = app.rule else { return Plan(requests: [], message: "\(app.name) isn't routed.") }
         let backToDefault = "\(app.name) plays on the system default again."
         guard let destination else {
-            return Plan(requests: [PlannedRequest(bundleId: app.bundleId, action: .deleteRule, label: app.name)],
+            return Plan(requests: [PlannedRequest(action: .deleteRule(bundleId: app.bundleId), label: app.name)],
                         message: backToDefault)
         }
         let name = LevelText.destinationName(destination)
@@ -62,8 +61,8 @@ enum RoutePlan {
 
     private static func remove(from app: AppTarget) -> (API.Destination) -> PlannedRequest {
         { destination in
-            PlannedRequest(bundleId: app.bundleId,
-                           action: .deleteDestination(device: destination.followsSystemDefault ? "default" : destination.deviceUID ?? ""),
+            PlannedRequest(action: .deleteDestination(bundleId: app.bundleId,
+                                                      device: destination.followsSystemDefault ? "default" : destination.deviceUID ?? ""),
                            label: LevelText.destinationName(destination))
         }
     }

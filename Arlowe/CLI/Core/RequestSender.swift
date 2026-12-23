@@ -8,8 +8,10 @@ struct RequestSender {
     static func live(client: APIClient = APIClient()) -> RequestSender {
         RequestSender { (request) throws(APIClient.Failure) in
             switch request.action {
-            case .putRule(let body): try client.put(request.path, body: body)
-            case .putDestination(_, let body): try client.put(request.path, body: body)
+            case .putRule(_, let body): try client.put(request.path, body: body)
+            case .putDestination(_, _, let body): try client.put(request.path, body: body)
+            case .putDeviceVolume(_, let body): try client.put(request.path, body: body)
+            case .putDefaultOutput(let body): try client.put(request.path, body: body)
             case .deleteRule, .deleteDestination: try client.delete(request.path)
             }
         }

@@ -4,6 +4,6 @@ import ArgumentParser
 struct Devices: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "List output devices and control them.",
-        subcommands: [List.self]
+        subcommands: [List.self, Default.self, Volume.self, Mute.self, Unmute.self]
     )
 }

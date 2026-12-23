@@ -13,7 +13,7 @@ struct LevelPlanTests {
 
     @Test func anUnroutedAppGetsARuleThatFollowsTheDefault() throws {
         let plan = try LevelPlan.plan(.mute, app: unrouted, destination: nil)
-        #expect(plan.requests.map(\.action) == [.putRule(API.PutRule(deviceUID: nil, followsSystemDefault: true,
+        #expect(plan.requests.map(\.action) == [.putRule(bundleId: "com.spotify.client", API.PutRule(deviceUID: nil, followsSystemDefault: true,
                                                                      appName: "Spotify", volume: nil, muted: true))])
         #expect(plan.requests[0].path == "/v1/rules/com.spotify.client")
         #expect(plan.message == "Spotify muted (now routed: follows the system default).")
@@ -22,8 +22,8 @@ struct LevelPlanTests {
     @Test func muteGoesToEveryDestination() throws {
         let plan = try LevelPlan.plan(.mute, app: app([pods, followsDefault]), destination: nil)
         #expect(plan.requests.map(\.action) == [
-            .putDestination(device: "pods", API.PutDestination(volume: nil, muted: true)),
-            .putDestination(device: "default", API.PutDestination(volume: nil, muted: true)),
+            .putDestination(bundleId: "com.spotify.client", device: "pods", API.PutDestination(volume: nil, muted: true)),
+            .putDestination(bundleId: "com.spotify.client", device: "default", API.PutDestination(volume: nil, muted: true)),
         ])
         #expect(plan.requests[1].path == "/v1/rules/com.spotify.client/destinations/default")
         #expect(plan.message == "Spotify muted on AirPods Pro and default (MacBook Pro Speakers).")
@@ -31,7 +31,7 @@ struct LevelPlanTests {
 
     @Test func volumeAlsoUnmutes() throws {
         let plan = try LevelPlan.plan(.volume(0.5), app: app([desk]), destination: nil)
-        #expect(plan.requests.map(\.action) == [.putDestination(device: "desk", API.PutDestination(volume: 0.5, muted: false))])
+        #expect(plan.requests.map(\.action) == [.putDestination(bundleId: "com.spotify.client", device: "desk", API.PutDestination(volume: 0.5, muted: false))])
         #expect(plan.message == "Spotify set to 50% on Desk Speakers (unmuted).")
     }
 
@@ -63,7 +63,7 @@ struct RoutePlanTests {
     }
 
     func putMain(_ uid: String) -> PlannedRequest.Action {
-        .putRule(API.PutRule(deviceUID: uid, followsSystemDefault: nil, appName: "Spotify", volume: nil, muted: nil))
+        .putRule(bundleId: "com.spotify.client", API.PutRule(deviceUID: uid, followsSystemDefault: nil, appName: "Spotify", volume: nil, muted: nil))
     }
 
     @Test func aNewRule() {
@@ -74,20 +74,20 @@ struct RoutePlanTests {
 
     @Test func aNewRuleFollowingTheDefault() {
         let plan = RoutePlan.route(app(nil), to: .systemDefault(currentName: "MacBook Pro Speakers"), add: false)
-        #expect(plan.requests.map(\.action) == [.putRule(API.PutRule(deviceUID: nil, followsSystemDefault: true,
+        #expect(plan.requests.map(\.action) == [.putRule(bundleId: "com.spotify.client", API.PutRule(deviceUID: nil, followsSystemDefault: true,
                                                                      appName: "Spotify", volume: nil, muted: nil))])
         #expect(plan.message == "Spotify now plays on the system default (MacBook Pro Speakers).")
     }
 
     @Test func replacingSwitchesTheMainDeviceFirstThenRemovesTheRest() {
         let plan = RoutePlan.route(app([desk, pods]), to: tvTarget, add: false)
-        #expect(plan.requests.map(\.action) == [putMain("tv"), .deleteDestination(device: "pods")])
+        #expect(plan.requests.map(\.action) == [putMain("tv"), .deleteDestination(bundleId: "com.spotify.client", device: "pods")])
         #expect(plan.message == "Spotify now plays only on AirPlay TV.")
     }
 
     @Test func replacingWithADeviceItAlreadyPlaysOnRemovesTheOthers() {
         let plan = RoutePlan.route(app([desk, pods]), to: podsTarget, add: false)
-        #expect(plan.requests.map(\.action) == [.deleteDestination(device: "desk")])
+        #expect(plan.requests.map(\.action) == [.deleteDestination(bundleId: "com.spotify.client", device: "desk")])
     }
 
     @Test func routingWhereItAlreadyOnlyPlaysChangesNothing() {
@@ -98,15 +98,15 @@ struct RoutePlanTests {
 
     @Test func addAddsADestination() {
         let plan = RoutePlan.route(app([pods]), to: deskTarget, add: true)
-        #expect(plan.requests.map(\.action) == [.putDestination(device: "desk", API.PutDestination(volume: nil, muted: nil))])
+        #expect(plan.requests.map(\.action) == [.putDestination(bundleId: "com.spotify.client", device: "desk", API.PutDestination(volume: nil, muted: nil))])
         #expect(plan.message == "Spotify now also plays on Desk Speakers.")
         #expect(RoutePlan.route(app([pods]), to: podsTarget, add: true).requests.isEmpty)
     }
 
     @Test func unrouteTheWholeRuleOrOneDevice() {
-        #expect(RoutePlan.unroute(app([pods, desk]), destination: nil).requests.map(\.action) == [.deleteRule])
+        #expect(RoutePlan.unroute(app([pods, desk]), destination: nil).requests.map(\.action) == [.deleteRule(bundleId: "com.spotify.client")])
         let one = RoutePlan.unroute(app([pods, desk]), destination: desk)
-        #expect(one.requests.map(\.action) == [.deleteDestination(device: "desk")])
+        #expect(one.requests.map(\.action) == [.deleteDestination(bundleId: "com.spotify.client", device: "desk")])
         #expect(one.message == "Spotify no longer plays on Desk Speakers.")
         #expect(RoutePlan.unroute(app([pods]), destination: pods).message == "Spotify plays on the system default again.")
         #expect(RoutePlan.unroute(app(nil), destination: nil) == Plan(requests: [], message: "Spotify isn't routed."))
@@ -122,7 +122,7 @@ struct RoutePlanTests {
 
 struct RequestSenderTests {
     let requests = ["AirPods Pro", "Desk Speakers", "AirPlay TV"].map {
-        PlannedRequest(bundleId: "x.y", action: .deleteDestination(device: $0), label: $0)
+        PlannedRequest(action: .deleteDestination(bundleId: "x.y", device: $0), label: $0)
     }
 
     @Test func aFailureAfterSomeChangesSaysWhatWasDone() {

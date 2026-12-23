@@ -15,7 +15,7 @@ extension Apps {
         var device: String?
 
         func run() throws {
-            try AppAction.run { state in
+            try ChangeCommand.run { state in
                 let app = try Targets.app(app, in: state)
                 return RoutePlan.unroute(app, destination: try device.map { try Targets.destination($0, of: app) })
             }

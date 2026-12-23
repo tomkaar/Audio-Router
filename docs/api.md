@@ -61,7 +61,7 @@ Every non-2xx response has this body:
 | 400 | `volume_unsupported` | `PUT /v1/system-volume` or `/v1/devices/{deviceUID}/volume`: the device has no (settable) volume or mute control |
 | 500 | `coreaudio_error` | a device's volume couldn't be set (the message has the CoreAudio error) |
 | 400 | `invalid_bundle_id` | the `{bundleId}` path segment isn't a bundle ID |
-| 400 | `device_not_found` | `deviceUID` isn't a connected output device right now (rules, a new destination, active device), or a connected input (`PUT /v1/default-input`) |
+| 400 | `device_not_found` | `deviceUID` isn't a connected output device right now (rules, a new destination, active device, `PUT /v1/default-output`), or a connected input (`PUT /v1/default-input`) |
 | 404 | `device_not_found` | `PUT /v1/devices/{deviceUID}/volume` or `/name`, or `PUT /v1/input-devices/{deviceUID}/volume`, for a device that isn't connected (the path names it, hence 404) |
 | 400 | `invalid_device` | the `{device}` path segment of a destination, or the `{deviceUID}` of a hidden device or hidden input, is empty |
 | 404 | `rule_not_found` | `PUT /v1/rules/{bundleId}/destinations/…` for an app without a rule |
@@ -274,6 +274,23 @@ Errors: `invalid_body` (no `name` string), `invalid_name` (too long), `device_no
 ### `DELETE /v1/devices/{deviceUID}/name`
 
 Back to macOS's name. Any UID, connected or not. Response `204`, whether or not the device was renamed.
+
+### `PUT /v1/default-output`
+
+Makes a connected output the default output, as System Settings ▸ Sound ▸ Output does: where every app without a
+rule plays. Rules that follow the system default move with it.
+
+```json
+{ "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1" }
+```
+
+Response `200`: the device as listed in `devices[]` (with `isDefault: true`). The change reaches `GET /v1/events`, also
+when it's made in System Settings.
+
+Errors: `invalid_body`, `device_not_found` (400: not a connected output; an input-only device isn't one),
+`coreaudio_error`.
+
+New after 0.4.1, for the `arlowe` command line tool's `devices default`. Older versions answer `404 not_found`.
 
 ### `PUT /v1/active-device`
 

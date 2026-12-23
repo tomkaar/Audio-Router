@@ -12,7 +12,8 @@ struct APIRoutesTests {
     let activeVolume = FakeDeviceVolume(target: nil, current: nil)
     let accessibility = FakeAccessibility()
     let keyTap = FakeVolumeKeyTap()
-    let inputWrites = InputWrites()
+    let inputWrites = DeviceWrites()
+    let outputWrites = DeviceWrites()
     let model: AppModel
     let speakers: AudioDevice
 
@@ -38,6 +39,8 @@ struct APIRoutesTests {
                                  current: DeviceVolume(deviceUID: uid, deviceName: uid, volume: 0.5, muted: false))
             },
             writeDefaultInput: { [inputWrites] id in inputWrites.ids.append(id) },
+            // Nor the real default output.
+            writeDefaultOutput: { [outputWrites] id in outputWrites.ids.append(id) },
             socketURL: nil
         )
         model.start(requestPermission: false, permissionPollInterval: nil)
@@ -598,6 +601,29 @@ struct APIRoutesTests {
         #expect(state.inputDevices.filter(\.isDefault).map(\.uid) == model.devices.defaultInputUID.map { [$0] } ?? [])
         #expect(state.inputDevices.allSatisfy { $0.volume == 0.5 && $0.muted == false && !$0.isHidden })
         #expect(state.hiddenInputs.isEmpty)
+    }
+
+    /// The writer gets the device (a recorder here); the answer is the device as listed.
+    @Test func putDefaultOutputWritesItAndAnswersWithTheDevice() throws {
+        let device = try decode(API.Device.self,
+                                try call("PUT", "/v1/default-output", body: #"{"deviceUID":"\#(speakers.uid)"}"#))
+        #expect(device.uid == speakers.uid)
+        #expect(outputWrites.ids == [try #require(try AudioObjectID.deviceID(forUID: speakers.uid))])
+        #expect(inputWrites.ids.isEmpty)
+    }
+
+    @Test func putDefaultOutputErrors() throws {
+        #expect(errorCode(try call("PUT", "/v1/default-output", body: "nope")) == "invalid_body")
+        #expect(errorCode(try call("PUT", "/v1/default-output", body: #"{"deviceUID":""}"#)) == "invalid_body")
+        let unknown = try call("PUT", "/v1/default-output", body: #"{"deviceUID":"Unplugged:1"}"#)
+        #expect(unknown.status == .badRequest)
+        #expect(errorCode(unknown) == "device_not_found")
+        if let inputOnly = model.devices.systemInputDevices.first(where: { model.devices.device(withUID: $0.uid) == nil }) {
+            #expect(errorCode(try call("PUT", "/v1/default-output", body: #"{"deviceUID":"\#(inputOnly.uid)"}"#))
+                    == "device_not_found")  // the microphone isn't an output
+        }
+        #expect(try call("GET", "/v1/default-output").status == .methodNotAllowed)
+        #expect(outputWrites.ids.isEmpty)
     }
 
     /// The writer gets the device (a recorder here); the answer is the input as listed.

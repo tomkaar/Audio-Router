@@ -84,6 +84,32 @@ struct DeviceMonitorTests {
         #expect(monitor.anyDevice(withUID: defaultUID)?.uid == defaultUID)
     }
 
+    /// Setting the default output resolves the UID the same way, with its own writer (a recorder here: a test must
+    /// never change the real output). A UID that isn't a connected output writes nothing.
+    @Test func setDefaultOutputWritesTheResolvedDevice() throws {
+        var written: [AudioDeviceID] = []
+        var inputsWritten: [AudioDeviceID] = []
+        let monitor = DeviceMonitor(writeDefaultInput: { inputsWritten.append($0) },
+                                    writeDefaultOutput: { written.append($0) })
+        monitor.start()
+        defer { monitor.stop() }
+        guard let output = monitor.systemDevices.first else { return }
+
+        try monitor.setDefaultOutput(uid: output.uid)
+        #expect(written == [try #require(try AudioObjectID.deviceID(forUID: output.uid))])
+        #expect(inputsWritten.isEmpty)
+
+        #expect(throws: DefaultOutputError.notConnected("no-such-output")) {
+            try monitor.setDefaultOutput(uid: "no-such-output")
+        }
+        if let inputOnly = monitor.systemInputDevices.first(where: { monitor.device(withUID: $0.uid) == nil }) {
+            #expect(throws: DefaultOutputError.notConnected(inputOnly.uid)) {
+                try monitor.setDefaultOutput(uid: inputOnly.uid)  // the microphone isn't an output
+            }
+        }
+        #expect(written.count == 1)
+    }
+
     /// Setting the default input resolves the UID to the device's current ID and hands it to the writer (a recorder
     /// here: a test must never change the real input). A UID that isn't a connected input writes nothing.
     @Test func setDefaultInputWritesTheResolvedDevice() throws {

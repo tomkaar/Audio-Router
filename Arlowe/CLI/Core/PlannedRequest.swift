@@ -5,34 +5,45 @@ import Foundation
 struct PlannedRequest: Equatable {
     enum Action: Equatable {
         /// `PUT /v1/rules/{bundleId}`: create a rule, or change its main destination or level.
-        case putRule(API.PutRule)
+        case putRule(bundleId: String, API.PutRule)
         /// `PUT /v1/rules/{bundleId}/destinations/{device}`: add a device, or change the level on one.
-        case putDestination(device: String, API.PutDestination)
+        case putDestination(bundleId: String, device: String, API.PutDestination)
         /// `DELETE /v1/rules/{bundleId}`: stop routing the app.
-        case deleteRule
+        case deleteRule(bundleId: String)
         /// `DELETE /v1/rules/{bundleId}/destinations/{device}`: stop playing it on one device.
-        case deleteDestination(device: String)
+        case deleteDestination(bundleId: String, device: String)
+        /// `PUT /v1/devices/{uid}/volume`: a device's own volume and/or mute.
+        case putDeviceVolume(uid: String, API.PutVolume)
+        /// `PUT /v1/default-output`: make a device the default output.
+        case putDefaultOutput(API.PutDefaultOutput)
     }
 
-    let bundleId: String
     let action: Action
     /// What it's about, for a partial-failure message: a device name.
     let label: String
 
     var method: String {
         switch action {
-        case .putRule, .putDestination: "PUT"
+        case .putRule, .putDestination, .putDeviceVolume, .putDefaultOutput: "PUT"
         case .deleteRule, .deleteDestination: "DELETE"
         }
     }
 
     var path: String {
-        let rule = "/v1/rules/\(APIClient.pathSegment(bundleId))"
         switch action {
-        case .putRule, .deleteRule: return rule
-        case .putDestination(let device, _), .deleteDestination(let device):
-            return "\(rule)/destinations/\(APIClient.pathSegment(device))"
+        case .putRule(let bundleId, _), .deleteRule(let bundleId):
+            Self.rule(bundleId)
+        case .putDestination(let bundleId, let device, _), .deleteDestination(let bundleId, let device):
+            "\(Self.rule(bundleId))/destinations/\(APIClient.pathSegment(device))"
+        case .putDeviceVolume(let uid, _):
+            "/v1/devices/\(APIClient.pathSegment(uid))/volume"
+        case .putDefaultOutput:
+            "/v1/default-output"
         }
+    }
+
+    private static func rule(_ bundleId: String) -> String {
+        "/v1/rules/\(APIClient.pathSegment(bundleId))"
     }
 }
 

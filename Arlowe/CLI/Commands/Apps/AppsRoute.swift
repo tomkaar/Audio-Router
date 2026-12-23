@@ -21,7 +21,7 @@ extension Apps {
         var add = false
 
         func run() throws {
-            try AppAction.run { state in
+            try ChangeCommand.run { state in
                 RoutePlan.route(try Targets.app(app, in: state), to: try Targets.device(device, in: state), add: add)
             }
         }

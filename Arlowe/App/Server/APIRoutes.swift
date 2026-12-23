@@ -14,6 +14,7 @@ import Foundation
 ///   PUT    /v1/system-volume       the default output's own volume/mute: body {"volume"?, "muted"?}
 ///   PUT    /v1/devices/{deviceUID}/volume
 ///                                  any connected output's own volume/mute: body {"volume"?, "muted"?}
+///   PUT    /v1/default-output      make a connected output the default output: body {"deviceUID"}
 ///   PUT    /v1/active-device       the device the volume keys control: body {"deviceUID"}
 ///   DELETE /v1/active-device       back to normal: the keys control the default output
 ///   PUT    /v1/hidden-devices/{deviceUID}
@@ -50,6 +51,10 @@ extension AppModel {
             case "DELETE": return deleteDeviceName(uid: segments[2])
             default: return .methodNotAllowed(allow: ["PUT", "DELETE"])
             }
+
+        case ["v1", "default-output"]:
+            guard request.method == "PUT" else { return .methodNotAllowed(allow: ["PUT"]) }
+            return putDefaultOutput(body: request.body)
 
         case ["v1", "default-input"]:
             guard request.method == "PUT" else { return .methodNotAllowed(allow: ["PUT"]) }
@@ -242,6 +247,28 @@ extension AppModel {
         }
         if let error = Self.apply(put, to: watcher) {
             return Self.volumeError(error, noDevice: (.notFound, "device_not_found"))
+        }
+        return Self.respond(json: deviceForAPI(device))
+    }
+
+    // MARK: - PUT /v1/default-output
+
+    /// Makes a connected output the default output. 400 `device_not_found` for anything else, as for the default input:
+    /// the UID is in the body. Answers with the device as `devices[]` lists it.
+    private func putDefaultOutput(body: Data) -> HTTPResponse {
+        guard let put = try? JSONDecoder().decode(API.PutDefaultOutput.self, from: body), !put.deviceUID.isEmpty else {
+            return .error(.badRequest, code: "invalid_body", message: #"Expected a JSON body like {"deviceUID": "…"}"#)
+        }
+        do {
+            try setDefaultOutput(uid: put.deviceUID)
+        } catch {
+            switch error {
+            case .notConnected: return .error(.badRequest, code: "device_not_found", message: error.description)
+            case .failed: return .error(.internalServerError, code: "coreaudio_error", message: error.description)
+            }
+        }
+        guard let device = devices.device(withUID: put.deviceUID) else {
+            return .error(.badRequest, code: "device_not_found", message: "No connected output device with UID \(put.deviceUID)")
         }
         return Self.respond(json: deviceForAPI(device))
     }

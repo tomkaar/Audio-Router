@@ -5,8 +5,8 @@ import Testing
 
 /// What the menu bar panel's controls do (`AppModel.setDeviceVolume`, `toggleDeviceMute`). Fake volume watchers for
 /// every device: a test must never change the real volume.
-/// What reached the default-input writer instead of the HAL.
-@MainActor final class InputWrites {
+/// What reached a default-device writer (input or output) instead of the HAL: tests must never change the real defaults.
+@MainActor final class DeviceWrites {
     var ids: [AudioDeviceID] = []
 }
 
@@ -14,7 +14,7 @@ import Testing
 struct StatusPanelTests {
     let model: AppModel
     let speakers: AudioDevice
-    let inputWrites = InputWrites()
+    let inputWrites = DeviceWrites()
 
     init() throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "StatusPanelTests-\(UUID().uuidString)")

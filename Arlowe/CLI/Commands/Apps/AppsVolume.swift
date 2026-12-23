@@ -28,7 +28,7 @@ extension Apps {
         }
 
         func run() throws {
-            try AppAction.run { state in
+            try ChangeCommand.run { state in
                 let app = try Targets.app(app, in: state)
                 return try LevelPlan.plan(.volume(volume.fraction), app: app,
                                           destination: device.map { try Targets.destination($0, of: app) }, all: all)

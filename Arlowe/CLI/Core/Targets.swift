@@ -77,6 +77,18 @@ enum Targets {
         }
     }
 
+    /// A connected output for the `devices` commands, matched like `device`; `default` is whichever device is the
+    /// default output now.
+    static func outputDevice(_ query: String, in state: API.State) throws -> API.Device {
+        let found: API.Device?
+        switch try device(query, in: state) {
+        case .device(let uid, _): found = state.devices.first { $0.uid == uid }
+        case .systemDefault: found = state.devices.first(where: \.isDefault)
+        }
+        guard let found else { throw CLIError.notFound("There's no default output device right now.") }
+        return found
+    }
+
     /// One of the devices an app's rule plays on (`--device`), matched among those only.
     static func destination(_ query: String, of app: AppTarget) throws -> API.Destination {
         guard let rule = app.rule else {

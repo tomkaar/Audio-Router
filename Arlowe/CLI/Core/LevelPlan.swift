@@ -16,8 +16,8 @@ enum LevelPlan {
     static func plan(_ change: Change, app: AppTarget, destination: API.Destination?, all: Bool = false) throws -> Plan {
         guard let rule = app.rule else {
             let request = PlannedRequest(
-                bundleId: app.bundleId,
-                action: .putRule(API.PutRule(deviceUID: nil, followsSystemDefault: true, appName: app.name,
+                action: .putRule(bundleId: app.bundleId,
+                                 API.PutRule(deviceUID: nil, followsSystemDefault: true, appName: app.name,
                                              volume: change.volume, muted: change.muted)),
                 label: "the system default"
             )
@@ -36,8 +36,8 @@ enum LevelPlan {
         }
 
         let requests = targets.map { target in
-            PlannedRequest(bundleId: app.bundleId,
-                           action: .putDestination(device: target.followsSystemDefault ? "default" : target.deviceUID ?? "",
+            PlannedRequest(action: .putDestination(bundleId: app.bundleId,
+                                                   device: target.followsSystemDefault ? "default" : target.deviceUID ?? "",
                                                    API.PutDestination(volume: change.volume, muted: change.muted)),
                            label: LevelText.destinationName(target))
         }

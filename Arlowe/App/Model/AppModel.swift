@@ -88,6 +88,7 @@ final class AppModel {
             CoreAudioDeviceVolume(target: .device(uid: $0), scope: .input)
         },
         writeDefaultInput: @escaping @MainActor (AudioDeviceID) throws -> Void = DeviceMonitor.writeDefaultInputToHAL,
+        writeDefaultOutput: @escaping @MainActor (AudioDeviceID) throws -> Void = DeviceMonitor.writeDefaultOutputToHAL,
         socketURL: URL? = SocketServer.defaultSocketURL
     ) {
         self.hud = hud
@@ -102,7 +103,7 @@ final class AppModel {
         self.activeDeviceVolume = activeDeviceVolume
         // Devices carry the user's names. Read from the store each time, so observers of `devices` see renames too.
         self.devices = DeviceMonitor(customName: { [store] uid in store.customName(forDeviceUID: uid) },
-                                     writeDefaultInput: writeDefaultInput)
+                                     writeDefaultInput: writeDefaultInput, writeDefaultOutput: writeDefaultOutput)
         self.processes = ProcessMonitor()
         self.store = store
         // Learned helpers go straight into the rule. Saving changes `store.rules`, which triggers the next reconcile;
@@ -355,6 +356,12 @@ final class AppModel {
         guard let level = inputLevel(uid: uid) else { throw .noDevice("\(uid) isn't connected") }
         guard let muted = level.muted else { throw .unsupported("\(level.deviceName) can't mute") }
         try setInputMuted(!muted, uid: uid)
+    }
+
+    /// Makes a connected output the default output, as System Settings ▸ Sound ▸ Output. Rules that follow the default
+    /// move with it.
+    func setDefaultOutput(uid: String) throws(DefaultOutputError) {
+        try devices.setDefaultOutput(uid: uid)
     }
 
     /// Makes a connected input the default input (what most apps record from), as System Settings ▸ Sound ▸ Input.
