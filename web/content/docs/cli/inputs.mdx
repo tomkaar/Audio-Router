@@ -1,0 +1,102 @@
+---
+title: Inputs
+description: List microphones, pick the default input, set their level, and hide or rename them.
+---
+
+| Command | What it does |
+|---|---|
+| `arlowe inputs list [--all] [--json]` | Inputs, the default first. Hidden ones only when one is the default; `--all`: every one |
+| `arlowe inputs default <input>` | Makes the input the default input, as System Settings ▸ Sound does |
+| `arlowe inputs volume <input> <0–100>` | Sets the input's level (gain). **It doesn't unmute** |
+| `arlowe inputs mute <input>` | Mutes the input |
+| `arlowe inputs unmute <input>` | Unmutes it |
+| `arlowe inputs hide <input>` | Leaves the input out of the input lists |
+| `arlowe inputs show <input>` | Lists a hidden input again |
+| `arlowe inputs rename <input> <name>` | Gives the device your own name; `--reset` for macOS's |
+
+A device with a mic and a speaker, like the EarPods, is under both `inputs` and [`devices`](/docs/cli/devices), with one name but separate levels, hidden separately. `default` as the input is whichever input is the default now.
+
+## `arlowe inputs list`
+
+```bash
+arlowe inputs list
+```
+
+```text title="Output"
+INPUT                   VOLUME  TYPE      ROLE     UID
+MacBook Pro Microphone  75%     built-in  default  BuiltInMicrophoneDevice
+Desk EarPods            49%     usb       –        AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:2
+```
+
+- **VOLUME** is the input's level, `muted`, or `–` when it has no level control.
+- **ROLE** is `default` (the default input) and `hidden`.
+
+`--json` prints the listed inputs' entries from [`GET /v1/state`](/docs/api/state):
+
+```bash
+arlowe inputs list --json | jq -r '.inputDevices[] | select(.isDefault) | .name'
+```
+
+```text title="Output"
+MacBook Pro Microphone
+```
+
+## `arlowe inputs default`
+
+```bash
+arlowe inputs default desk
+```
+
+```text title="Output"
+Desk EarPods is now the default input.
+```
+
+## `arlowe inputs volume`
+
+Sets the level, 0–100. Unlike an output's volume, **it never unmutes**: a muted mic stays muted until you unmute it, and the message says so:
+
+```bash
+arlowe inputs mute mac
+arlowe inputs volume mac 40
+```
+
+```text title="Output"
+MacBook Pro Microphone muted.
+MacBook Pro Microphone set to 40% (still muted).
+```
+
+## `arlowe inputs mute` and `unmute`
+
+```bash
+arlowe inputs unmute mac
+```
+
+```text title="Output"
+MacBook Pro Microphone unmuted.
+```
+
+## `arlowe inputs hide` and `show`
+
+Hiding an input leaves its output side, if it has one, as it is. The default input stays listed while it's the default.
+
+```bash
+arlowe inputs hide desk
+```
+
+```text title="Output"
+Desk EarPods is hidden.
+```
+
+`show` finds a hidden input also while it's unplugged, by the name Arlowe Audio Router remembers:
+
+```bash
+arlowe inputs show desk
+```
+
+```text title="Output"
+Desk EarPods is shown again.
+```
+
+## `arlowe inputs rename`
+
+A device has one name for its input and its output, so this renames both. It works like [`arlowe devices rename`](/docs/cli/devices#arlowe-devices-rename).

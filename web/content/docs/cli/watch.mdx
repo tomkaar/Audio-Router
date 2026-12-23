@@ -1,0 +1,56 @@
+---
+title: Watch
+description: Show the status again after every change, or stream it as JSON.
+---
+
+| Command | What it does |
+|---|---|
+| `arlowe watch` | The [status](/docs/cli/status) screen, redrawn after every change, until Ctrl-C |
+| `arlowe watch --json` | One line of JSON per change: the whole state |
+
+A change is anything Arlowe Audio Router sees: a volume key, a slider in the panel, a device plugged in, an app starting to play, another client's change.
+
+## `arlowe watch`
+
+In a terminal each change redraws the screen:
+
+```bash
+arlowe watch
+```
+
+```text title="Output"
+Arlowe Audio Router 0.5.0 · permission granted
+Output   MacBook Pro Speakers 60%
+Input    MacBook Pro Microphone 75%
+Keys     Desk EarPods 50%
+Routed   Music → Desk EarPods 100%, WH-1000XM6 50% (device missing) · ▶ playing
+         Safari → default (MacBook Pro Speakers) muted · silent
+
+Updated 14:02:03 · Ctrl-C to stop
+```
+
+Piped into a file or another command, the frames follow each other under a line with their time, so the output reads as a log:
+
+```text title="Output"
+--- 14:02:03
+Arlowe Audio Router 0.5.0; permission granted
+Output   MacBook Pro Speakers 60%
+…
+```
+
+When Arlowe Audio Router quits, it prints `Arlowe Audio Router stopped.` on stderr and exits with `3`. Like every command but `status`, it starts the app first if it isn't running.
+
+## `arlowe watch --json`
+
+Each line is the answer of [`GET /v1/state`](/docs/api/state), sent at once and then after every change. Each line reaches the next command as it happens:
+
+```bash
+arlowe watch --json | jq -c --unbuffered '{device: .systemVolume.deviceName, volume: .systemVolume.volume}'
+```
+
+```text title="Output"
+{"device":"MacBook Pro Speakers","volume":0.6}
+{"device":"MacBook Pro Speakers","volume":0.5375}
+```
+
+This reads the app's [events stream](/docs/api/state), the one Raycast's lists use.

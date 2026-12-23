@@ -1,0 +1,60 @@
+---
+title: Settings
+description: Turn the volume overlay on or off, and choose where it shows.
+---
+
+| Command | What it does |
+|---|---|
+| `arlowe settings [--json]` | The settings |
+| `arlowe settings overlay on\|off` | Turns the volume overlay on or off |
+| `arlowe settings overlay-position <position>` | Where it shows: `top-left`, `top-middle` or `top-right` |
+
+<Callout type="warn" title="Raycast's preferences win">
+  With the Raycast extension, Raycast sends its own preferences the next time one of its commands or widgets runs, replacing what you set here. Change them in Raycast Settings ▸ Extensions ▸ Arlowe Audio Router instead.
+</Callout>
+
+The overlay shows the level when the volume keys change a device Arlowe Audio Router controls; see [`arlowe keys`](/docs/cli/keys).
+
+## `arlowe settings`
+
+```bash
+arlowe settings
+```
+
+```text title="Output"
+Overlay   on
+Position  top right
+```
+
+`--json` prints `settings` from [`GET /v1/state`](/docs/api/state), the same as [`PUT /v1/settings`](/docs/api/settings) takes:
+
+```json title="Output"
+{
+  "settings" : {
+    "showVolumeHUD" : true,
+    "volumeHUDPosition" : "topRight"
+  }
+}
+```
+
+## `arlowe settings overlay`
+
+```bash
+arlowe settings overlay off
+```
+
+```text title="Output"
+The volume overlay is off. With the Raycast extension, its own preferences replace this the next time it runs.
+```
+
+## `arlowe settings overlay-position`
+
+```bash
+arlowe settings overlay-position top-left
+```
+
+```text title="Output"
+The volume overlay shows at the top left. With the Raycast extension, its own preferences replace this the next time it runs.
+```
+
+When the overlay is off, the message adds: ``It's off: `arlowe settings overlay on` shows it.``

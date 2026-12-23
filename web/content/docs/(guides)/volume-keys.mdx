@@ -1,6 +1,6 @@
 ---
 title: Choosing the Volume Keys' Device
-icon: ⌨️
+icon: Keyboard
 description: Make the volume keys control the device you pick, with an on-screen overlay.
 ---
 
@@ -16,7 +16,11 @@ The volume keys (F10, F11 and F12) change the default output. Pick another devic
     Open **Active Audio Device**, select the device and press ↵.
   </Tab>
   <Tab value="Terminal">
-    The `arlowe` command can't choose it. Use the panel or Raycast.
+    ```bash
+    arlowe keys set earpods
+    ```
+
+    `arlowe keys` shows which device the keys control, and why not when they can't.
   </Tab>
 </Tabs>
 
@@ -42,7 +46,9 @@ To take the volume keys before macOS does, Arlowe Audio Router needs Accessibili
     Run **Reset Audio Device**, or press ⌃X in Active Audio Device.
   </Tab>
   <Tab value="Terminal">
-    The `arlowe` command can't do this. Use the panel or Raycast.
+    ```bash
+    arlowe keys reset
+    ```
   </Tab>
 </Tabs>
 
@@ -57,4 +63,11 @@ Turn it off, or move it, in Raycast Settings ▸ Extensions ▸ Arlowe Audio Rou
 | **Volume Overlay** | On or off |
 | **Volume Overlay Position** | Top left, top middle or top right (the default) |
 
-Raycast sends them to the app the next time one of its commands or widgets runs. Without Raycast, set them in [settings.json](/docs/settings-json).
+Raycast sends them to the app the next time one of its commands or widgets runs. Without Raycast, use the terminal:
+
+```bash
+arlowe settings overlay off
+arlowe settings overlay-position top-left
+```
+
+With Raycast, its preferences replace these at its next run. More in [`arlowe settings`](/docs/cli/settings).

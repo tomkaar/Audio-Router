@@ -156,6 +156,57 @@ struct APIClientTests {
         #expect(String(decoding: request.body, as: UTF8.self) == #"{"muted":false,"volume":0.25}"#)
     }
 
+    // MARK: Event streams (arlowe watch)
+
+    /// Collects a stream's events off the main actor, stopping after `limit` if given.
+    private func events(limit: Int? = nil) async -> Result<[ServerSentEventParser.Event], APIClient.Failure> {
+        let client = client
+        return await offMain { () throws(APIClient.Failure) in
+            var events: [ServerSentEventParser.Event] = []
+            try client.events("/v1/events") { event in
+                events.append(event)
+                return limit.map { events.count < $0 } ?? true
+            }
+            return events
+        }
+    }
+
+    @Test func eventsArriveUntilTheStreamEnds() async throws {
+        let server = try await startServer { _ in
+            .eventStream(AsyncStream { continuation in
+                continuation.yield("event: state\ndata: {\"n\":1}\n\n")
+                continuation.yield(": keep-alive\n\n")
+                continuation.yield("event: state\ndata: {\"n\":2}\n\n")
+                continuation.finish()  // the app quits
+            })
+        }
+        defer { server.stop() }
+
+        #expect(try await events().get() == [.init(name: "state", data: #"{"n":1}"#), .init(name: "state", data: #"{"n":2}"#)])
+        #expect(received.requests.first?.path == "/v1/events")
+        #expect(received.requests.first?.headers["Accept"] == "text/event-stream")
+    }
+
+    @Test func eventsStopWhenTheCallerSaysSo() async throws {
+        let server = try await startServer { _ in
+            .eventStream(AsyncStream { continuation in
+                continuation.yield("event: state\ndata: 1\n\n")  // and never finishes
+            })
+        }
+        defer { server.stop() }
+        #expect(try await events(limit: 1).get().map(\.data) == ["1"])
+    }
+
+    @Test func eventsReportAnErrorAnswer() async throws {
+        let server = try await startServer { _ in try! .json(APIErrorBody(error: .init(code: "not_found", message: "No route")), status: .notFound) }
+        defer { server.stop() }
+        #expect(await events() == .failure(.api(status: 404, code: "not_found", message: "No route")))
+    }
+
+    @Test func eventsWithoutAnAppAreNotRunning() async {
+        #expect(await events() == .failure(.notRunning))
+    }
+
     @Test func deleteAcceptsNoContent() async throws {
         let server = try await startServer { _ in HTTPResponse(status: .noContent) }
         defer { server.stop() }

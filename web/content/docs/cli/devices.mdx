@@ -1,6 +1,6 @@
 ---
 title: Devices
-description: List output devices, pick the default, and set their own volume.
+description: List output devices, pick the default, set their own volume, and hide or rename them.
 ---
 
 | Command | What it does |
@@ -10,6 +10,9 @@ description: List output devices, pick the default, and set their own volume.
 | `arlowe devices volume <device> <0–100>` | Sets the device's own volume, and unmutes it |
 | `arlowe devices mute <device>` | Mutes the device itself |
 | `arlowe devices unmute <device>` | Unmutes it |
+| `arlowe devices hide <device>` | Leaves the device out of the lists and pickers |
+| `arlowe devices show <device>` | Lists a hidden device again |
+| `arlowe devices rename <device> <name>` | Gives the device your own name; `--reset` for macOS's |
 
 These change the device itself, for every app on it. An app's own level on a device is [`arlowe apps volume`](/docs/cli/apps#arlowe-apps-volume).
 
@@ -127,3 +130,59 @@ arlowe devices volume desk 35
 ```text title="Output"
 Desk EarPods set to 35% (unmuted).
 ```
+
+## `arlowe devices hide` and `show`
+
+Hiding leaves a device out of the lists and pickers: the panel, Raycast and `arlowe devices list`. It stops nothing: a hidden device still plays, and stays listed while something uses it.
+
+```bash
+arlowe devices show lg
+```
+
+```text title="Output"
+LG ULTRAGEAR is shown again.
+```
+
+```bash
+arlowe devices hide lg
+```
+
+```text title="Output"
+LG ULTRAGEAR is hidden.
+```
+
+Hiding a device in use, like the volume keys' device, says so:
+
+```bash
+arlowe devices hide desk
+```
+
+```text title="Output"
+Desk EarPods is hidden. It stays listed while something uses it.
+```
+
+`show` finds a hidden device also while it's unplugged, by the name Arlowe Audio Router remembers. Tab offers only hidden devices after `show`.
+
+## `arlowe devices rename`
+
+The name shows everywhere: the panel, Raycast, the volume overlay and these lists. A device with a mic and a speaker has one name for both.
+
+```bash
+arlowe devices rename desk "Desk Buds"
+```
+
+```text title="Output"
+Desk EarPods is now called Desk Buds.
+```
+
+`--reset` goes back to macOS's name, as does an empty name or macOS's own:
+
+```bash
+arlowe devices rename desk --reset
+```
+
+```text title="Output"
+Desk EarPods is called EarPods again (macOS's name).
+```
+
+Names can be up to 100 characters. The device is found by either name afterwards.

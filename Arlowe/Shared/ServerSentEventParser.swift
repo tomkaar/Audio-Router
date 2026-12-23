@@ -1,7 +1,8 @@
 import Foundation
 
-/// Reads a Server-Sent Events stream (what `GET /v1/browsers/{id}/commands` sends) as it arrives, in chunks that can
-/// end anywhere, even inside a line or a UTF-8 character. The subset the API uses: `event:` and `data:` lines, a blank
+/// Reads a Server-Sent Events stream (what `GET /v1/events` and `GET /v1/browsers/{id}/commands` send) as it arrives,
+/// in chunks that can end anywhere, even inside a line or a UTF-8 character. In Shared/: the native messaging host
+/// (HostBridge) and `arlowe watch` both read one. The subset the API uses: `event:` and `data:` lines, a blank
 /// line ends an event, lines starting with `:` are comments (the server's keep-alives).
 struct ServerSentEventParser {
     struct Event: Equatable, Sendable {

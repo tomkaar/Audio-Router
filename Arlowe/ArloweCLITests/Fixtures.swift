@@ -6,22 +6,30 @@ extension API.State {
     static func fixture(
         version: String = "0.5.0", permission: String = "granted", devices: [API.Device] = [],
         apps: [API.App] = [], rules: [API.Rule] = [], systemVolume: API.SystemVolume? = nil,
-        activeAudioDevice: API.ActiveAudioDevice? = nil, inputDevices: [API.Device] = []
+        activeAudioDevice: API.ActiveAudioDevice? = nil, inputDevices: [API.Device] = [],
+        hiddenDevices: [API.HiddenDevice] = [], hiddenInputs: [API.HiddenDevice] = [],
+        settings: API.Settings = API.Settings(showVolumeHUD: true, volumeHUDPosition: .topRight)
     ) -> API.State {
         API.State(
             version: version, permission: permission, devices: devices, apps: apps, rules: rules,
-            systemVolume: systemVolume, activeAudioDevice: activeAudioDevice, hiddenDevices: [],
-            settings: API.Settings(showVolumeHUD: true, volumeHUDPosition: .topRight),
-            inputDevices: inputDevices, hiddenInputs: [], browserSessions: []
+            systemVolume: systemVolume, activeAudioDevice: activeAudioDevice, hiddenDevices: hiddenDevices,
+            settings: settings, inputDevices: inputDevices, hiddenInputs: hiddenInputs, browserSessions: []
         )
     }
 }
 
 extension API.Device {
-    static func fixture(_ name: String, uid: String? = nil, transport: String = "usb", isDefault: Bool = false,
-                        volume: Double? = 0.5, muted: Bool? = false, isHidden: Bool = false) -> API.Device {
-        API.Device(uid: uid ?? name, name: name, systemName: name, transport: transport, isDefault: isDefault,
-                   volume: volume, muted: muted, isHidden: isHidden)
+    static func fixture(_ name: String, uid: String? = nil, systemName: String? = nil, transport: String = "usb",
+                        isDefault: Bool = false, volume: Double? = 0.5, muted: Bool? = false,
+                        isHidden: Bool = false) -> API.Device {
+        API.Device(uid: uid ?? name, name: name, systemName: systemName ?? name, transport: transport,
+                   isDefault: isDefault, volume: volume, muted: muted, isHidden: isHidden)
+    }
+}
+
+extension API.HiddenDevice {
+    static func fixture(_ name: String?, uid: String, connected: Bool = false) -> API.HiddenDevice {
+        API.HiddenDevice(deviceUID: uid, deviceName: name, isConnected: connected)
     }
 }
 

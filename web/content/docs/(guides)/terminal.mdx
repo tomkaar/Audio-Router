@@ -1,10 +1,10 @@
 ---
 title: Using the Terminal
-icon: 💻
+icon: SquareTerminal
 description: Install the arlowe command and control Arlowe Audio Router from a shell.
 ---
 
-The `arlowe` command comes inside the app. It lists apps and devices, mutes, sets volumes and routes apps, and needs no permissions of its own.
+The `arlowe` command comes inside the app. It lists apps, devices and microphones, mutes, sets volumes, routes apps and chooses the volume keys' device, and needs no permissions of its own.
 
 ## Installing the Command
 
@@ -35,6 +35,9 @@ arlowe apps volume spotify 40            # Spotify at 40 %
 arlowe apps mute safari
 arlowe devices list
 arlowe devices default "AirPods Pro"     # the default output
+arlowe inputs mute default               # mute the default microphone
+arlowe keys set earpods                  # the volume keys control the EarPods
+arlowe watch                             # the status, live
 ```
 
 Every command but `status` starts Arlowe Audio Router if it isn't running. All of them are in the [CLI reference](/docs/cli).
@@ -83,10 +86,16 @@ Names come from the running app: while it isn't running, Tab offers no names.
 
 ## Using It in Scripts
 
-`--json` on `status`, `apps list` and `devices list` prints the app's own JSON, in the shapes of the [Socket API](/docs/api/state):
+`--json` prints the app's own JSON, in the shapes of the [Socket API](/docs/api/state):
 
 ```bash
 arlowe devices list --json | jq -r '.devices[] | select(.isDefault) | .name'
+```
+
+To react to changes, read one line of JSON per change:
+
+```bash
+arlowe watch --json | jq -c --unbuffered '.systemVolume'
 ```
 
 Piped into another command, the output has no colors and no symbols. Errors go to stderr, and the [exit code](/docs/cli#exit-codes) says what went wrong.

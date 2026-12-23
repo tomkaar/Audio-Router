@@ -7,8 +7,12 @@ description: How the arlowe command names things, what it prints, its exit codes
 
 <Cards>
   <Card title="Status" href="/docs/cli/status" description="Whether the app runs, and what it's doing." />
+  <Card title="Watch" href="/docs/cli/watch" description="The status again after every change, or a stream of JSON." />
   <Card title="Apps" href="/docs/cli/apps" description="List apps, set their volume, mute them, and choose where they play." />
-  <Card title="Devices" href="/docs/cli/devices" description="List output devices, pick the default, and set their own volume." />
+  <Card title="Devices" href="/docs/cli/devices" description="List output devices, pick the default, set their own volume, hide and rename them." />
+  <Card title="Inputs" href="/docs/cli/inputs" description="List microphones, pick the default input, set their level, hide and rename them." />
+  <Card title="Volume Keys" href="/docs/cli/keys" description="Choose the device the volume keys control." />
+  <Card title="Settings" href="/docs/cli/settings" description="The volume overlay: on or off, and where it shows." />
 </Cards>
 
 <Callout title="The examples come from a sample Mac">
@@ -25,7 +29,7 @@ Starting Arlowe Audio Router…
 
 Names ignore case. The first of these that matches anything decides:
 
-1. **The exact ID:** an app's bundle ID (`com.spotify.client`), or a device's UID (from `arlowe devices list`).
+1. **The exact ID:** an app's bundle ID (`com.spotify.client`), or a device's UID (from `arlowe devices list` or `arlowe inputs list`).
 2. **The exact name:** the app's name, or the device's name, or its macOS name if you renamed it.
 3. **The start of a name or ID**, if only one matches: `spot` is Spotify, `ear` is the EarPods.
 
@@ -43,11 +47,16 @@ An app that isn't running can be routed by its bundle ID: `arlowe apps route com
 
 **`default` as the device** is the system default output: `arlowe apps route Music default` makes Music follow it, and `arlowe devices volume default 30` sets the default device's volume.
 
+**`default` as the input** is the default input: `arlowe inputs volume default 60`.
+
 **Volumes** are percent: `40` or `40%`.
 
 ## Output
 
-The lists print a table. `--json` on `status`, `apps list` and `devices list` prints the app's own JSON instead: [`GET /v1/state`](/docs/api/state) whole, or the lists' part of it. Commands that change something print one line saying what changed.
+The lists print a table, and commands that change something print one line saying what changed. `--json` prints the app's own JSON instead:
+
+- **`status`:** [`GET /v1/state`](/docs/api/state) whole. **`watch`:** the same, one line per change.
+- **`apps list`, `devices list`, `inputs list`, `keys`, `settings`:** the part of it the command shows.
 
 - **Volumes in percent**, and `muted` instead of a level when muted.
 - **Symbols and colors only in a terminal.** Piped into another command, `▶` becomes `playing`, `→` becomes `->`, and there are no colors. `NO_COLOR=1` turns colors off in the terminal too.
@@ -62,8 +71,8 @@ When a change takes several requests, like setting the volume on every device, a
 | `0` | Done, also when there was nothing to change |
 | `1` | It failed: the app couldn't be started, or refused the change |
 | `2` | No such app or device, or the name matches several |
-| `3` | `status` only: the app isn't running |
-| `64` | Wrong usage: an unknown command or option, or a volume outside 0–100 |
+| `3` | `status`: the app isn't running. `watch`: the app quit |
+| `64` | Wrong usage: an unknown command or option, a volume outside 0–100, or a value that isn't one of the choices |
 
 ## Versions
 

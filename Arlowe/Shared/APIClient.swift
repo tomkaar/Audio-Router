@@ -88,13 +88,7 @@ struct APIClient: Sendable {
 
     /// One request and its answer, whatever the status.
     func send(_ method: String, _ target: String, body: Data? = nil) throws(Failure) -> HTTPResponseReader.Response {
-        let fd: Int32
-        do throws(UnixSocket.Failure) {
-            fd = try UnixSocket.connect(path: socketPath, receiveTimeout: timeout)
-        } catch {
-            if let code = error.errorCode, Self.notRunningErrors.contains(code) { throw .notRunning }
-            throw .transport(error.description)
-        }
+        let fd = try connect(receiveTimeout: timeout)
         defer { close(fd) }
 
         var head = "\(method) \(target) HTTP/1.1\r\nHost: localhost\r\n"
@@ -120,7 +114,42 @@ struct APIClient: Sendable {
         }
     }
 
+    // MARK: Streams
+
+    /// `GET` a Server-Sent Events route (`/v1/events`) and hand each event to `onEvent` as it comes, until the app
+    /// closes the stream (it quit), nothing arrives for `idleTimeout` (the app sends a keep-alive every 15 s, so it's
+    /// gone), or `onEvent` returns false. Returns normally in all three cases; an error answer throws `.api`.
+    func events(_ target: String, idleTimeout: TimeInterval = 45,
+                onEvent: (ServerSentEventParser.Event) -> Bool) throws(Failure) {
+        let fd = try connect(receiveTimeout: idleTimeout)
+        defer { close(fd) }
+        do throws(UnixSocket.Failure) {
+            try UnixSocket.writeAll(fd, Data("GET \(target) HTTP/1.1\r\nHost: localhost\r\nAccept: text/event-stream\r\n\r\n".utf8))
+        } catch {
+            throw .transport(error.description)
+        }
+
+        var reader = EventStreamReader()
+        while let chunk = UnixSocket.readSome(fd) {
+            for event in reader.append(chunk) {
+                guard onEvent(event) else { return }
+            }
+            if let refusal = reader.refusal(closed: false) { throw Self.failure(for: refusal) }
+        }
+        if reader.status == nil { throw .transport("no answer") }
+        if let refusal = reader.refusal(closed: true) { throw Self.failure(for: refusal) }
+    }
+
     // MARK: Helpers
+
+    private func connect(receiveTimeout: TimeInterval) throws(Failure) -> Int32 {
+        do throws(UnixSocket.Failure) {
+            return try UnixSocket.connect(path: socketPath, receiveTimeout: receiveTimeout)
+        } catch {
+            if let code = error.errorCode, Self.notRunningErrors.contains(code) { throw .notRunning }
+            throw .transport(error.description)
+        }
+    }
 
     /// `connect()` errors that mean nobody serves the socket. `ENOTSOCK`: something that isn't a socket sits at the
     /// path (Raycast treats it the same way).

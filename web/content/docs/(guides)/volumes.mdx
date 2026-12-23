@@ -1,6 +1,6 @@
 ---
 title: Setting Volumes
-icon: 🔊
+icon: Volume2
 description: Change an app's level and a device's own volume, and mute either.
 ---
 
@@ -66,3 +66,12 @@ Devices without a volume control, often HDMI and DisplayPort, say so instead of 
 ## Microphones
 
 The panel's **Input Devices** lists every microphone with its own gain and mute. Arlowe Audio Router only changes these settings; it never listens to a microphone, so it needs no Microphone permission.
+
+In the terminal, `arlowe inputs` does the same. Setting a microphone's level never unmutes it:
+
+```bash
+arlowe inputs volume default 60
+arlowe inputs mute default
+```
+
+More in [`arlowe inputs`](/docs/cli/inputs).

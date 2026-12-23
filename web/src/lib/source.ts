@@ -1,4 +1,5 @@
 import { loader } from "fumadocs-core/source"
+import { lucideIconsPlugin } from "fumadocs-core/source/lucide-icons"
 import { docsRoute } from "./shared"
 import { docs } from "@/lib/collections"
 import { openapi } from "@/lib/openapi"
@@ -15,6 +16,7 @@ export const source = loader(
   },
   {
     baseUrl: docsRoute,
-    plugins: [openapi.loaderPlugin()],
+    // `icon` in a page's frontmatter or a meta.json is a Lucide icon's name, like `Rocket`.
+    plugins: [lucideIconsPlugin(), openapi.loaderPlugin()],
   },
 )

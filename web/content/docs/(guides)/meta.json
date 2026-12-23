@@ -1,6 +1,6 @@
 {
   "title": "Guides",
-  "icon": "🧭",
+  "icon": "Compass",
   "pages": [
     "routing-an-app",
     "several-devices",

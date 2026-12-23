@@ -33,6 +33,14 @@ enum DeviceTarget: Equatable {
     }
 }
 
+/// A device `show` can name: a connected one, or a hidden one that's unplugged (known only by its UID and the name
+/// Arlowe remembered).
+struct ListedDevice: Equatable {
+    let uid: String
+    let name: String
+    let isHidden: Bool
+}
+
 /// Names on the command line → what they mean in the current state, or `CLIError.notFound`/`.ambiguous` (exit 2).
 enum Targets {
     /// Routed apps (running or not) and every audio app. A name that matches none but looks like a bundle ID is taken
@@ -87,6 +95,56 @@ enum Targets {
         }
         guard let found else { throw CLIError.notFound("There's no default output device right now.") }
         return found
+    }
+
+    /// A connected input for the `inputs` commands (hidden ones too), matched like outputs; `default` is whichever
+    /// input is the default now.
+    static func inputDevice(_ query: String, in state: API.State) throws -> API.Device {
+        let defaultInput = state.inputDevices.first(where: \.isDefault)
+        var candidates = state.inputDevices.map { input in
+            Resolver.Candidate(value: Optional(input), ids: [input.uid], names: [input.name, input.systemName],
+                               label: input.name)
+        }
+        candidates.append(Resolver.Candidate(value: nil, ids: ["default"], names: [], label: "default"))
+        switch Resolver.match(query, in: candidates) {
+        case .one(let input?):
+            return input
+        case .one(nil):
+            guard let defaultInput else { throw CLIError.notFound("There's no default input device right now.") }
+            return defaultInput
+        case .many(let labels):
+            throw CLIError.ambiguous("\"\(query)\" matches \(labels.count) inputs: \(Words.list(labels)). Be more specific or use the UID.")
+        case .none:
+            let names = InputsSelection.inputs(in: state, all: false).map(\.name)
+            throw CLIError.notFound("No input named \"\(query)\". Inputs: \(Words.list(names + ["default"])).")
+        }
+    }
+
+    /// For `show`: every connected device of `devices` (outputs or inputs), plus the `hidden` ones that are unplugged,
+    /// so a device can be shown again without plugging it in. `kind` names them in messages ("device", "input").
+    static func listedDevice(_ query: String, devices: [API.Device], hidden: [API.HiddenDevice], kind: String) throws
+        -> ListedDevice {
+        let connected = devices.map { device in
+            Resolver.Candidate(value: ListedDevice(uid: device.uid, name: device.name, isHidden: device.isHidden),
+                               ids: [device.uid], names: [device.name, device.systemName], label: device.name)
+        }
+        let unplugged = hidden.filter { entry in !entry.isConnected && !devices.contains { $0.uid == entry.deviceUID } }
+            .map { entry in
+                let name = entry.deviceName ?? entry.deviceUID
+                return Resolver.Candidate(value: ListedDevice(uid: entry.deviceUID, name: name, isHidden: true),
+                                          ids: [entry.deviceUID], names: [name], label: "\(name) (unplugged)")
+            }
+        let candidates = connected + unplugged
+        switch Resolver.match(query, in: candidates) {
+        case .one(let device):
+            return device
+        case .many(let labels):
+            throw CLIError.ambiguous("\"\(query)\" matches \(labels.count) \(kind)s: \(Words.list(labels)). Be more specific or use the UID.")
+        case .none:
+            let hiddenNames = candidates.filter(\.value.isHidden).map(\.label)
+            let hint = hiddenNames.isEmpty ? " No \(kind) is hidden." : " Hidden: \(Words.list(hiddenNames))."
+            throw CLIError.notFound("No \(kind) named \"\(query)\".\(hint)")
+        }
     }
 
     /// One of the devices an app's rule plays on (`--device`), matched among those only.

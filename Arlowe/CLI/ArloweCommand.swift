@@ -15,6 +15,6 @@ struct ArloweCommand: ParsableCommand {
             Talks to the running Arlowe Audio Router over its local socket, like the Raycast extension does.
             """,
         version: CLIVersion.current,
-        subcommands: [Status.self, Apps.self, Devices.self]
+        subcommands: [Status.self, Watch.self, Apps.self, Devices.self, Inputs.self, Keys.self, Settings.self]
     )
 }
