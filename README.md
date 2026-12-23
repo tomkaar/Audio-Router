@@ -74,7 +74,7 @@ devices you never use.
 | [`raycast-extension/`](raycast-extension/) | **The Arlo Audio Router Raycast extension.** Commands *Route App Audio*, *Active Audio Device* and *Reset Audio Device*, and widgets *Output Levels*, *Routed Apps* and *Audio Overview* |
 | [`chrome-extension/`](chrome-extension/) | **The Arlo Audio Router Chrome extension** (TypeScript, optional). Tells Arlo Audio Router what your tabs play, and carries out the panel's buttons |
 | [`scripts/install.sh`](scripts/install.sh) | Builds the app and installs it to `/Applications` |
-| [`scripts/make-icons.swift`](scripts/make-icons.swift) | Makes the app, Raycast, Chrome and README icons from [`assets/svg/listening-app-icon.svg`](assets/svg/listening-app-icon.svg), and the menu bar icon from [`assets/svg/listening.svg`](assets/svg/listening.svg) |
+| [`scripts/make-icons.swift`](scripts/make-icons.swift) | Makes the app, Raycast, Chrome and README icons from [`assets/icon-app.svg`](assets/icon-app.svg), and Arlo's mood icons (menu bar, panel) from [`assets/svg/arlowe-<mood>-black.svg`](assets/svg) |
 | [`docs/`](docs/) | Setup, usage, how it works, the API, troubleshooting and development |
 
 The app does all the work; the extension is one way to control it. Anything that speaks HTTP over a Unix socket can

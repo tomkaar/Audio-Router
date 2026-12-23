@@ -1,9 +1,11 @@
-// Makes every icon from one SVG: the app icon, the Raycast extension's icon, the Chrome extension's icons, and the
-// rounded icon in the README. Rerun it after changing the source SVG, then rebuild what uses the icons.
+// Makes every icon from one SVG: the app icon, the Raycast extension's icon, the Chrome extension's icons, the
+// rounded icon in the README, and the large PNGs in assets/ (icon-app-rounded.png, icon-app-glyph.png). Rerun it
+// after changing the source SVG, then rebuild what uses the icons.
 //
-//   swift scripts/make-icons.swift [path/to/icon.svg]     (default: assets/svg/listening-app-icon.svg)
+//   swift scripts/make-icons.swift [path/to/icon.svg]     (default: assets/icon-app.svg)
 //
-// The menu bar icon comes from the bare glyph instead, assets/svg/listening.svg (see the end).
+// Arlo's moods in the menu bar and the panel header come from the bare glyphs instead, assets/svg/arlowe-<mood>-black.svg
+// (see the end).
 //
 // The source is a full-bleed square (no rounded corners, no margin). Two shapes are made from it:
 //   - rounded: the square with rounded corners, edge to edge. For small sizes and the README, where a margin wastes
@@ -15,7 +17,7 @@
 import AppKit
 
 let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-let sourcePath = CommandLine.arguments.dropFirst().first ?? "assets/svg/listening-app-icon.svg"
+let sourcePath = CommandLine.arguments.dropFirst().first ?? "assets/icon-app.svg"
 let source = try String(contentsOf: URL(fileURLWithPath: sourcePath, relativeTo: repo), encoding: .utf8)
 
 // The source's own viewBox (assumed square) and everything inside its <svg> element, defs included.
@@ -47,16 +49,20 @@ func write(_ text: String, to path: String) throws {
 }
 
 func render(_ svg: String, size: Int, to path: String) throws {
+    try render(svg, width: size, height: size, to: path)
+}
+
+func render(_ svg: String, width: Int, height: Int, to path: String) throws {
     guard let image = NSImage(data: Data(svg.utf8)) else { fatalError("macOS couldn't read the SVG") }
     guard let bitmap = NSBitmapImageRep(
-        bitmapDataPlanes: nil, pixelsWide: size, pixelsHigh: size, bitsPerSample: 8, samplesPerPixel: 4,
+        bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8, samplesPerPixel: 4,
         hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
-    else { fatalError("couldn't make a \(size) px bitmap") }
-    bitmap.size = NSSize(width: size, height: size)  // 1 point = 1 pixel
+    else { fatalError("couldn't make a \(width) × \(height) px bitmap") }
+    bitmap.size = NSSize(width: width, height: height)  // 1 point = 1 pixel
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
     NSGraphicsContext.current?.imageInterpolation = .high
-    image.draw(in: NSRect(x: 0, y: 0, width: size, height: size))
+    image.draw(in: NSRect(x: 0, y: 0, width: width, height: height))
     NSGraphicsContext.restoreGraphicsState()
     let url = repo.appending(path: path)
     try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -66,6 +72,23 @@ func render(_ svg: String, size: Int, to path: String) throws {
 
 // README
 try write(rounded, to: "assets/icon.svg")
+
+// Large PNGs to use elsewhere (not by the build): the app icon on Apple's grid, and Arlo's listening face (the app
+// icon's) on its own, black on transparent, centred on a 2:1 canvas with the glyph about three quarters of its height.
+try render(macOSGrid, size: 1024, to: "assets/icon-app-rounded.png")
+let face = try String(contentsOf: repo.appending(path: "assets/svg/arlowe-listening-black.svg"), encoding: .utf8)
+guard let faceBox = face.firstMatch(of: #/viewBox="([\d.-]+) ([\d.-]+) ([\d.]+) ([\d.]+)"/#),
+      let faceX = Double(faceBox.1), let faceY = Double(faceBox.2), let faceW = Double(faceBox.3),
+      let faceH = Double(faceBox.4),
+      let faceOpen = face.firstMatch(of: #/<svg[^>]*>/#), let faceClose = face.range(of: "</svg>", options: .backwards)
+else { fatalError("arlowe-listening-black.svg: expected <svg viewBox=\"x y w h\">") }
+let canvasH = faceH / 0.75, canvasW = canvasH * 2
+let canvasX = faceX + faceW / 2 - canvasW / 2, canvasY = faceY + faceH / 2 - canvasH / 2
+let faceInner = face[faceOpen.range.upperBound..<faceClose.lowerBound].replacingOccurrences(of: "currentColor", with: "#000000")
+try render("""
+    <svg xmlns="http://www.w3.org/2000/svg" width="1774" height="887" viewBox="\(canvasX) \(canvasY) \(canvasW) \(canvasH)">\
+    <g fill="#000000">\(faceInner)</g></svg>
+    """, width: 1774, height: 887, to: "assets/icon-app-glyph.png")
 
 // App icon: the file names Assets.xcassets/AppIcon.appiconset/Contents.json lists.
 let appIcon = "ArloAudioRouter/ArloAudioRouter/Assets.xcassets/AppIcon.appiconset"
@@ -84,12 +107,29 @@ for size in [16, 32, 48] {
 }
 try render(macOSGrid, size: 128, to: "chrome-extension/public/icons/icon-128.png")
 
-// Menu bar: the bare glyph, black on transparent. The asset is a template image ("template-rendering-intent" in its
-// Contents.json): macOS keeps only the alpha and tints it for light and dark menu bars and the open (highlighted)
-// state, so the glyph's colour doesn't matter. The glyph's 24-unit box at 18 pt, the usual menu bar icon size,
-// makes the glyph itself about 14 pt tall, like the system's own icons there.
-let glyphPath = "assets/svg/listening.svg"
-let glyph = try String(contentsOf: repo.appending(path: glyphPath), encoding: .utf8)
-let menuBarIcon = "ArloAudioRouter/ArloAudioRouter/Assets.xcassets/MenuBarIcon.imageset"
-try render(glyph, size: 18, to: "\(menuBarIcon)/menubar.png")
-try render(glyph, size: 36, to: "\(menuBarIcon)/menubar@2x.png")
+// Arlo's moods (menu bar and panel header, see ArloMood.swift): one image set per mood, the SVG itself rather than
+// PNGs, so it stays sharp at any size ("preserves-vector-representation"). Template images ("template-rendering-intent"):
+// macOS keeps only the alpha and tints them for light and dark menu bars and the open (highlighted) state, so the
+// glyph's colour doesn't matter; the black versions are used, the white ones are for elsewhere. `currentColor` becomes
+// plain black: the asset compiler's SVG support for it is unreliable.
+let moods = ["idle", "listening", "muted", "connecting", "confused", "sleeping", "happy", "winking"]
+let moodSets = "ArloAudioRouter/ArloAudioRouter/Assets.xcassets/Arlo"
+for mood in moods {
+    let glyph = try String(contentsOf: repo.appending(path: "assets/svg/arlowe-\(mood)-black.svg"), encoding: .utf8)
+    let set = "\(moodSets)/Arlo\(mood.prefix(1).uppercased())\(mood.dropFirst()).imageset"
+    try FileManager.default.createDirectory(at: repo.appending(path: set), withIntermediateDirectories: true)
+    try write(glyph.replacingOccurrences(of: "currentColor", with: "#000000"), to: "\(set)/\(mood).svg")
+    try write("""
+        {
+          "images" : [
+            { "filename" : "\(mood).svg", "idiom" : "universal" }
+          ],
+          "info" : { "author" : "xcode", "version" : 1 },
+          "properties" : {
+            "preserves-vector-representation" : true,
+            "template-rendering-intent" : "template"
+          }
+        }
+
+        """, to: "\(set)/Contents.json")
+}

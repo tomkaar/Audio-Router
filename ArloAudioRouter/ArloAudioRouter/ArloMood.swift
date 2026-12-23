@@ -41,30 +41,37 @@ enum ArloMood: String, CaseIterable, Sendable {
     /// What VoiceOver says for the icon.
     var accessibilityLabel: String { "Arlo Audio Router, \(rawValue)" }
 
+    /// How tall Arlo is in the menu bar, in points: about the height of the system's own glyphs there.
+    static let menuBarHeight: CGFloat = 14
+
     /// For the menu bar. A `MenuBarExtra` label ignores most SwiftUI modifiers (`.resizable()`, `.frame`): it's turned
-    /// into an `NSImage` and shown at that image's own size. The SVGs are 24 pt, too big for the menu bar, so the size
-    /// is set here, on the `NSImage`: 18 pt, like the old PNG icon. The SVG keeps its vector data, so it stays sharp.
+    /// into an `NSImage` and shown at that image's own size, so the size is set here, on the `NSImage`. The SVGs are
+    /// cropped to the glyph (22 × 18), not square: the width follows from the height, keeping that shape. The SVG keeps
+    /// its vector data, so it stays sharp at any size.
     var menuBarImage: NSImage {
         // `NSImage(named:)` returns one shared, cached instance. Copy it before changing its size, or every other
         // user of that image would shrink too.
         let image = (NSImage(named: imageName)?.copy() as? NSImage) ?? NSImage()
-        image.size = NSSize(width: 18, height: 18)
+        let aspect = image.size.height > 0 ? image.size.width / image.size.height : 1
+        image.size = NSSize(width: (Self.menuBarHeight * aspect).rounded(), height: Self.menuBarHeight)
         image.isTemplate = true  // set by the asset too; kept so the menu bar tints it even if that setting is lost
         return image
     }
 }
 
-/// Arlo inside a SwiftUI view (the panel header). Unlike the menu bar label, ordinary modifiers work here.
+/// Arlo inside a SwiftUI view (the panel header). Unlike the menu bar label, ordinary modifiers work here. Sized by
+/// height; the width follows the glyph's own shape.
 struct ArloView: View {
     let mood: ArloMood
-    var size: CGFloat = 18
+    var height: CGFloat = ArloMood.menuBarHeight
 
     var body: some View {
         Image(mood.imageName)
             .renderingMode(.template)  // takes the foreground color, like text: dark or light with the panel
             .resizable()
             .interpolation(.high)
-            .frame(width: size, height: size)
+            .scaledToFit()
+            .frame(height: height)
             .accessibilityLabel(mood.accessibilityLabel)
     }
 }
@@ -73,7 +80,7 @@ struct ArloView: View {
     HStack(spacing: 12) {
         ForEach(ArloMood.allCases, id: \.self) { mood in
             VStack(spacing: 4) {
-                ArloView(mood: mood, size: 24)
+                ArloView(mood: mood, height: 24)
                 Text(mood.rawValue).font(.caption2)
             }
         }

@@ -23,9 +23,9 @@ cd chrome-extension && npm test && npm run typecheck && npm run build
   and reload the tabs you test. Its ID, `oonpihdjfcceobdjooiehggbdkfblknl`, comes from the public `key` in
   `public/manifest.json`; Arlo Audio Router allows only that ID to start its host (`BrowserHostManifest.swift`). Keep the
   key, or the ID changes and Chrome refuses the host. More in its [README](../chrome-extension/README.md).
-- The icons (app, Raycast, Chrome, README) all come from `assets/svg/listening-app-icon.svg`, the menu bar icon from
-  `assets/svg/listening.svg`. After changing either, run
-  `swift scripts/make-icons.swift` and rebuild.
+- The icons (app, Raycast, Chrome, README, and the large `assets/icon-app-*.png`) all come from `assets/icon-app.svg`.
+  Arlo's moods in the menu bar and the panel header come from `assets/svg/arlowe-<mood>-black.svg`, one image set per
+  mood in `Assets.xcassets/Arlo`. After changing any of them, run `swift scripts/make-icons.swift` and rebuild.
 - Chrome starts Arlo Audio Router's binary as the extension's host, so `scripts/install.sh` tells the app from its host
   processes (those have a `chrome-extension://` argument) and quits only the app; the hosts are stopped after.
 
