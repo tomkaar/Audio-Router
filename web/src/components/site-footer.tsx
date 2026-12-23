@@ -1,6 +1,8 @@
 import {
+  DOCS_URL,
   LICENSE_URL,
   PERMISSIONS_URL,
+  externalLinkProps,
   RELEASES_URL,
   REPO_URL,
 } from "@/lib/links"
@@ -8,12 +10,14 @@ import { ArloweIcon } from "@/components/arlowe-icon"
 
 const links = [
   { label: "Download", href: RELEASES_URL },
+  { label: "Docs", href: DOCS_URL },
   { label: "GitHub", href: REPO_URL },
   { label: "Permissions", href: PERMISSIONS_URL },
   { label: "License", href: LICENSE_URL },
 ]
 
-// Rendered by the root layout (__root.tsx), so every page gets it. Dark, on
+// Rendered by the site layout (routes/_site.tsx): every page but the docs, which
+// have their own layout. Dark, on
 // the page background, so the text is white (inherited from <body>).
 export function SiteFooter() {
   return (
@@ -38,8 +42,7 @@ export function SiteFooter() {
               <li key={link.label}>
                 <a
                   href={link.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  {...externalLinkProps(link.href)}
                   className="text-white/70 transition-colors hover:text-white"
                 >
                   {link.label}

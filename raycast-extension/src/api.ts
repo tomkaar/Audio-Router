@@ -1,4 +1,4 @@
-// Client for the Arlowe Audio Router helper's socket API. The contract is docs/api.md; the types below are copied from it.
+// Client for the Arlowe Audio Router helper's socket API. The contract is web/openapi.yaml; the types below follow its schemas.
 //
 // Deliberately imports only Node built-ins (no @raycast/api), so `node --test` can exercise it against a fake server
 // without Raycast. Plain TypeScript only (no enums, no parameter properties): Node runs the tests by stripping types.
@@ -9,7 +9,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 
-// MARK: - Types (docs/api.md ▸ TypeScript types)
+// MARK: - Types (web/openapi.yaml ▸ components.schemas)
 
 export type Permission = "granted" | "denied" | "notDetermined" | "unknown";
 export type RuleStatus = "active" | "waiting-for-app" | "device-missing" | "no-permission" | "error" | "pending";
@@ -202,7 +202,7 @@ export class HelperNotRunningError extends Error {
   }
 }
 
-/** The helper answered with an error (docs/api.md ▸ Errors). `code` is stable; `message` is fit to show. */
+/** The helper answered with an error (web/content/docs/api/index.mdx ▸ Errors). `code` is stable; `message` is fit to show. */
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
@@ -411,7 +411,7 @@ export function subscribeToState(onState: (state: State) => void, options: Subsc
         res.setEncoding("utf8");
         res.on("data", (chunk: string) => {
           for (const event of parser.push(chunk)) {
-            if (event.event !== "state") continue; // future event types: ignore, as docs/api.md asks
+            if (event.event !== "state") continue; // future event types: ignore, as web/content/docs/api/index.mdx ▸ Versioning asks
             try {
               onState(JSON.parse(event.data) as State);
               retry = firstRetry; // a good connection: next drop retries quickly again
@@ -506,7 +506,7 @@ function request<T>(method: string, urlPath: string, body: unknown, options: Cli
         socketPath: options.socketPath ?? DEFAULT_SOCKET_PATH,
         path: urlPath,
         method,
-        // Content-Length, never chunked: the helper refuses Transfer-Encoding (docs/api.md ▸ Conventions).
+        // Content-Length, never chunked: the helper refuses Transfer-Encoding (web/content/docs/api/index.mdx ▸ Conventions).
         headers: payload
           ? { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) }
           : undefined,

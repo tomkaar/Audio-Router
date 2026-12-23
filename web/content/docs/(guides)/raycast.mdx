@@ -1,0 +1,97 @@
+---
+title: Using Raycast
+icon: 🧩
+description: Install the Raycast extension and use its commands and widgets.
+---
+
+Three commands and three widgets for Raycast, showing the same state as the panel, live: a change in one shows up in the other at once.
+
+## Installing the Extension
+
+It isn't in the Raycast Store: it runs in Raycast's development mode, and needs Node 23.6 or later.
+
+<Steps>
+
+<Step>
+
+Download `arlowe-audio-router-extension-<version>-source.zip` from the [latest release](https://github.com/tomkaar/Audio-Router/releases/latest) and unzip it.
+
+</Step>
+
+<Step>
+
+Inside the folder, run once:
+
+```bash
+npm ci && npm run dev
+```
+
+Raycast keeps the extension after you stop `npm run dev`.
+
+</Step>
+
+</Steps>
+
+If Arlowe Audio Router isn't running, pressing ↵ in a command starts it.
+
+## Route App Audio
+
+<img src="/screenshots/raycast-rules.png" alt="Raycast's Route App Audio command: the system volume, the saved rules for Music and Spotify, and the actions Route to…, Volume…, Louder, Quieter, Mute and Remove Rule" width={751} height={476} />
+
+| Section | Shows |
+|---|---|
+| System | The default output's own volume |
+| Permission | Only when System Audio Recording isn't allowed. ↵ opens the setting |
+| Saved Rules | Each routed app with its volume, device and status. An app on several devices has a row per device, marked *Main* and *Also* |
+| Playing Now | Apps making sound that have no rule |
+| Applications | Every installed app, while you type |
+
+| Action | Does |
+|---|---|
+| **↵ Route to ▸** | A checklist of devices, with *System Default (Follows Changes)* first. See [Routing an App](/docs/routing-an-app) |
+| **Volume ▸**, **⌥→ Louder**, **⌥← Quieter** | 100/75/50/25/10/0 %, or 5 % steps |
+| **⌘⇧M Mute/Unmute** | Mutes the app, or brings back its volume |
+| **⌃X Remove Rule** | The app plays normally again |
+| **⌘⇧C Copy Bundle ID**, **⌘R Refresh** | Copies the app's bundle ID; reloads the list |
+
+<img src="/screenshots/raycast-route-to.png" alt="Raycast's Route to… list for Spotify: System Default (Follows Changes), EarPods (selected) and MacBook Pro Speakers (Current Default)" width={751} height={476} />
+
+The list updates while it's open: the volume keys, devices plugged in, apps starting to play and changes made elsewhere show up without ⌘R.
+
+## Active Audio Device and Reset Audio Device
+
+<img src="/screenshots/raycast-output-devices.png" alt="Raycast's Active Audio Device command: output devices with volume bars, and the actions Set as Active Audio Device, Hide Device, Rename…, Louder and Quieter" width={751} height={476} />
+
+**Active Audio Device** lists the output devices, the default first, each with its own volume.
+
+| Action | Does |
+|---|---|
+| **↵ Set as Active Audio Device** | The volume keys control this device. See [Choosing the Volume Keys' Device](/docs/volume-keys) |
+| **⌥→ Louder**, **⌥← Quieter** | The device's own volume, in 5 % steps |
+| **⌘E Rename…** | A name of its own. See [Organizing Devices](/docs/organizing-devices) |
+| **⌃H Hide Device** | Leaves it out of the lists |
+| **⌃X Reset Audio Device** | The volume keys control the default output again |
+
+**Reset Audio Device** is also a command of its own.
+
+## Widgets
+
+<img src="/screenshots/raycast-widgets.png" alt="The three Arlowe Audio Router widgets in Raycast's root search: device volume rings, routed apps with their status, and 1 of 2 routes active" width={751} height={287} />
+
+Add them in Raycast ▸ Manage Widgets ▸ Arlowe Audio Router.
+
+| Widget | Shows |
+|---|---|
+| **Output Levels** | Every output as a ring filled to its volume, the default first. Click a ring to mute or unmute; its actions have Louder, Quieter, Volume ▸, Make Active Audio Device and Hide Device |
+| **Routed Apps** | The routed apps, playing ones first, with their devices and status. Click one to open Route App Audio; Stop Routing is in its actions |
+| **Audio Overview** | The system volume (click to mute or unmute), how many apps are routed, and how many of their routes are playing |
+
+<Callout title="A new widget doesn't show up?">
+  Reset the extension's settings in Raycast. Restarting Raycast or importing the extension again isn't enough.
+</Callout>
+
+## Settings
+
+<img src="/screenshots/raycast-settings.png" alt="Raycast Settings for the Arlowe Audio Router extension: Volume Overlay on, position Top Right, the three widgets and the three commands" width={640} height={734} />
+
+Raycast Settings ▸ Extensions ▸ Arlowe Audio Router has the [volume overlay](/docs/volume-keys#the-volume-overlay)'s settings.

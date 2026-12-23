@@ -1,0 +1,161 @@
+---
+title: Socket API
+description: Connecting, conventions, errors and the values every endpoint uses.
+---
+
+The app's JSON API, the one the Raycast extension and the `arlowe` command use. A walkthrough is in [Scripting with the API](/docs/scripting); every endpoint, with a playground, is on the pages below.
+
+Each release's API is also one OpenAPI 3.1 file, with an example for every request and answer. Use it to generate a client or browse the API. Sending requests needs a tool that opens the socket, like curl or Node.
+
+<OpenApiDownload />
+
+<Callout title="The playground answers from a sample Mac">
+  Your Mac's API is only reachable through its socket, which a browser can't open. The playground's requests go to this site instead, which answers as Arlowe Audio Router would on a sample Mac and remembers nothing. The code samples go to your own Mac.
+</Callout>
+
+<Cards>
+  <Card title="State and Events" href="/docs/api/state" description="Everything a client shows, once or as a live stream." />
+  <Card title="Rules" href="/docs/api/rules" description="Which apps play where, and at what level." />
+  <Card title="Output Devices" href="/docs/api/output-devices" description="The default output, volumes, names, the volume keys and hidden devices." />
+  <Card title="Input Devices" href="/docs/api/input-devices" description="The default input, gain and mute, and hidden inputs." />
+  <Card title="Settings" href="/docs/api/settings" description="The app's preferences." />
+  <Card title="Browser Extension" href="/docs/api/browsers" description="For the browser extension's host." />
+</Cards>
+
+## Connecting
+
+| | |
+|---|---|
+| Transport | HTTP/1.1 over a Unix domain socket |
+| Socket | `~/Library/Application Support/Arlowe/ctl.sock` |
+| Access | Only the user running Arlowe Audio Router (file mode `0600`) |
+| Connection | One request per connection: the app answers with `Connection: close` and hangs up |
+| Host header | Ignored. curl needs a host in the URL: use `localhost` |
+
+**The app isn't running** when connecting fails with `ENOENT` (no socket) or `ECONNREFUSED` (a file left by a crash). Start it with `open -b com.tommyk.Arlowe` and retry for a few seconds: the socket opens last, once routes are in place.
+
+## Conventions
+
+- Bodies are JSON (`Content-Type: application/json; charset=utf-8`), with keys in sorted order.
+- Request bodies need a `Content-Length` header; `Transfer-Encoding` is refused. Node's `http` and curl send `Content-Length` for small bodies.
+- Limits: the request head at most 16 KB, the body at most 64 KB. A request not complete within 5 seconds gets `408`.
+- Optional fields are **left out** when they have no value, never `null`.
+- Bundle IDs in paths are letters, digits, `.`, `-` and `_`, matched case-insensitively: `COM.APPLE.MUSIC` and `com.apple.Music` name the same rule.
+- Device UIDs in paths are percent-encoded (`encodeURIComponent`): they often contain `:`, `,` and spaces.
+- A `DELETE` answers `204` also when there was nothing to delete, so a client never needs to check first.
+
+## Errors
+
+A refused request changes nothing, and has this body:
+
+```json title="Response"
+{ "error": { "code": "device_not_found", "message": "No connected output device with UID nope" } }
+```
+
+`code` is stable, for programs. `message` is for people, fine to show as it is.
+
+| Status | `code` | When |
+|---|---|---|
+| 400 | `invalid_body` | The body isn't JSON, a field has the wrong type, or it gives both `deviceUID` and `followsSystemDefault: true` |
+| 400 | `invalid_volume` | `volume` is outside 0…1 |
+| 400 | `invalid_name` | A device name over 100 characters |
+| 400 | `invalid_bundle_id` | The path's bundle ID has other characters |
+| 400 | `invalid_device` | The path's device is empty |
+| 400 | `device_not_found` | The body names a device that isn't connected |
+| 404 | `device_not_found` | The path names a device that isn't connected |
+| 400 | `no_default_output` | There's no default output, for `PUT /v1/system-volume` |
+| 400 | `volume_unsupported` | The device has no volume or mute control |
+| 404 | `rule_not_found` | Adding a device to an app that has no rule |
+| 400 | `invalid_browser_id` | A browser ID isn't 1–64 letters, digits and `-` |
+| 400 | `invalid_session` | A browser session with a wrong `state`, a negative position, or a `tabId` twice |
+| 400 | `too_many_sessions` | More than 100 browser sessions |
+| 409 | `browser_not_connected` | Sessions for a browser whose commands stream isn't open |
+| 400 | `invalid_command` | A browser command other than `playPause`, `previous`, `next`, `seek` or `focus` |
+| 400 | `invalid_position` | `seek` without a `position` of 0 or more |
+| 404 | `browser_not_found` | A command for a browser that isn't connected |
+| 404 | `tab_not_found` | A command for a tab the browser has no session for |
+| 400 | `bad_request` | Malformed HTTP |
+| 404 | `not_found` | No such path |
+| 405 | `method_not_allowed` | The path exists, the method doesn't. The `Allow` header lists the ones that do |
+| 408 | `request_timeout` | The request wasn't complete within 5 seconds |
+| 413 | `content_too_large` | The body is over 64 KB |
+| 431 | `request_header_fields_too_large` | The request head is over 16 KB |
+| 500 | `coreaudio_error` | macOS refused a device change; the message has its error |
+| 500 | `save_failed` | `settings.json` couldn't be written; nothing changed |
+| 500 | `shutting_down` | The app is quitting |
+| 501 | `not_implemented` | `Transfer-Encoding` was sent |
+| 505 | `http_version_not_supported` | Not HTTP/1.0 or 1.1 |
+
+## Values
+
+### Rule Status
+
+| `status` | Means | The app plays |
+|---|---|---|
+| `active` | Routed, and the app has audio processes | On the rule's device |
+| `waiting-for-app` | Routed, and the app isn't running. Takes effect the moment it starts | Nowhere yet |
+| `device-missing` | The device isn't connected. Restored when it is | On the system default |
+| `no-permission` | System Audio Recording isn't allowed | On the system default |
+| `error` | Starting the route failed; `error` has the reason. Retried on the next change of rules, devices, apps or permission | On the system default |
+| `pending` | Saved but not looked at yet, only in the instant before the app finishes starting | On the system default |
+
+A rule on several devices sums them up: the first destination's `error` if any, otherwise `active` or `waiting-for-app` while **at least one** destination plays. `device-missing` only when none can.
+
+Each of `destinations[].status` has the same values for its one device, and two differences:
+
+| `status` | Means |
+|---|---|
+| `device-missing` | This device isn't connected. The app does **not** fall back to the default while another destination plays |
+| `same-device` | An earlier destination already plays the app on this device, as `default` and the default device's UID do. When the default changes, both play |
+
+### Volume
+
+A rule's `volume` scales the app's sound on its device: `1` leaves it as the app plays it, `0` is silent. It only ever turns the app down, and the device's own volume still applies on top.
+
+The scale is perceptual: the app applies volume², so `0.5` sounds about half as loud (−12 dB).
+
+`muted: true` silences the app the same way, without forgetting `volume`. A volume or mute change fades within about 10 ms, without rebuilding the route.
+
+While a rule can't play (device missing, no permission), its app plays on the system default **at full volume**: the volume is part of the route.
+
+### Permission
+
+| `permission` | Means | What a client can do |
+|---|---|---|
+| `granted` | Routing works | |
+| `denied` | Turned off | Open `x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture` |
+| `notDetermined` | Never asked | The app asks at launch |
+| `unknown` | The app can't read it | As for `denied` |
+
+Changes made in System Settings are noticed within about 5 seconds.
+
+### Hidden Devices
+
+Hiding is for clients: the app still lists a hidden device in `devices`, with `isHidden: true`, and treats it like any other.
+
+- **Leave it out** of lists for picking or browsing devices: where to route an app, the volume keys' device, device widgets.
+- **Keep it** where it's already in use: a rule routed to it, the system volume if it's the default output, the volume keys' device.
+
+### Device Names
+
+Every name the API gives for a device is the name to show: the user's own if they renamed it, else macOS's. There's one name per device, so both sides of a headset share it. Only `systemName` is always macOS's.
+
+Where unplugged devices are named (`activeAudioDevice`, `hiddenDevices`, `hiddenInputs`, a rule's `deviceName`), the app uses the name it remembered.
+
+### Input Devices
+
+`inputDevices` lists the microphones with their gain and mute, as System Settings ▸ Sound ▸ Input does. The app never reads audio from a microphone, and can't choose which input a particular app records from: apps follow the default input.
+
+A device with both a microphone and a speaker, like EarPods or a headset, is in `devices` and in `inputDevices` under the same UID. Its name and icon are one per device; its levels and hiding are per side.
+
+### Browser Sessions
+
+`browserSessions` is what browser tabs play, from the browser extension: one session per playing or paused tab, from every connected browser. A browser that disconnects takes its sessions with it.
+
+While playing, the position now is `position + (Date.now() - readAt) / 1000`.
+
+## Versioning
+
+Paths start with `/v1`. Within v1, fields may be **added**, so clients must ignore fields they don't know, but never renamed, removed or changed in meaning. Anything else gets `/v2`.
+
+The full contract is [`web/openapi.yaml`](https://github.com/tomkaar/Audio-Router/blob/main/web/openapi.yaml) in the repository.

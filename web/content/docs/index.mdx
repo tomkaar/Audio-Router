@@ -1,0 +1,28 @@
+---
+title: Arlowe Audio Router
+icon: 👋
+description: Give every app on your Mac its own output device and volume.
+---
+
+Play Music in the EarPods while Safari plays on the speakers, each at its own volume. macOS has no setting for this; Arlowe Audio Router adds one, as a small menu bar app.
+
+```bash
+arlowe apps route Music EarPods
+```
+
+<img src="/screenshots/panel.png" alt="Arlowe Audio Router's menu bar panel: Spotify and a Chrome tab playing, output and input devices with level sliders, and the routed apps Music and Spotify with their device, level and status" width={341} height={750} />
+
+The menu bar app does the routing on its own. A Raycast extension, a browser extension and the `arlowe` command are optional ways to control it.
+
+## Requirements
+
+- **macOS 26 or later.** Routing follows each app by its bundle ID, which is new in macOS 26.
+- **The Raycast extension** needs Raycast and Node 23.6 or later.
+- **The browser extension** needs Chrome or a browser built on it, like Edge, Brave, Arc or Vivaldi.
+
+<Cards>
+  <Card title="Quick Start" href="/docs/quick-start" description="Install the app and route your first app." />
+  <Card title="Routing an App" href="/docs/routing-an-app" description="Send an app to a device, or let it follow the default." />
+  <Card title="Using Raycast" href="/docs/raycast" description="Commands and widgets for Raycast." />
+  <Card title="Using the Terminal" href="/docs/terminal" description="The arlowe command, for the shell and scripts." />
+</Cards>

@@ -12,7 +12,7 @@ import Foundation
 /// Teardown is the reverse: stop the IOProc
 /// before destroying the device it runs on, and destroy the aggregate before the tap it contains.
 ///
-/// Two kinds of target (decided in step 1.6, see docs/spike-notes.md): bundle IDs (the default, survives relaunches) and
+/// Two kinds of target (decided in step 1.6, see the spike notes (docs/spike-notes.md, in git history before 2026-12-23)): bundle IDs (the default, survives relaunches) and
 /// process objects (for audio played by shared system helpers like Safari's WebKit GPU process). A rule may own one of
 /// each; the Router (step 2.6) decides.
 ///

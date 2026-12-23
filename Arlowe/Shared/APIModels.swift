@@ -1,4 +1,4 @@
-/// The JSON shapes of the socket API: the contract with the Raycast extension (documented in docs/api.md).
+/// The JSON shapes of the socket API: the contract with the Raycast extension (described in web/openapi.yaml).
 ///
 /// Deliberately separate from the app's own types (`AudioDevice`, `Rule`, `RuleStatus`…). Renaming a Swift property
 /// must never silently rename a JSON field Raycast depends on. Here every field name *is* the contract, and the

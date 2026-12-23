@@ -42,12 +42,12 @@ extension to control it.
 - **Browser tabs too**, with Arlowe Audio Router's [browser extension](#extensions).
 - **A command for the terminal**, `arlowe`, inside the app: `arlowe apps route Spotify EarPods`,
   `arlowe devices default "AirPods Pro"`, with Tab completion of your apps and devices and `--json` for scripts.
-  Install it from the panel's ⋯ menu. [The `arlowe` command](docs/cli.md)
+  Install it from the panel's ⋯ menu. [The `arlowe` command](https://arlowe.example/docs/terminal)
 
 **The menu bar panel.** What Spotify, Music and browser tabs are playing, each output and input device with its own
 level, the device the volume keys control, and every routed app with its level on each device it plays on.
 
-<img src="docs/arlowe-audio-router-menu.png" alt="Arlowe Audio Router's menu bar panel: Spotify and a Chrome tab playing, output and input devices with level sliders, and the routed apps Music and Spotify with their device, level and status" width="341">
+<img src="web/public/screenshots/panel.png" alt="Arlowe Audio Router's menu bar panel: Spotify and a Chrome tab playing, output and input devices with level sliders, and the routed apps Music and Spotify with their device, level and status" width="341">
 
 ### Extensions
 
@@ -58,30 +58,30 @@ Both are optional: the app does the routing on its own. Click one to read more.
 <br>
 
 Three commands and three widgets for Raycast. It needs **Raycast** and **Node 23.6 or later**, and runs in Raycast's
-development mode: it isn't in the Raycast Store. [Setup](docs/setup.md#4-install-the-raycast-extension) ·
-[Usage](docs/usage.md) · [`raycast-extension/`](raycast-extension/)
+development mode: it isn't in the Raycast Store. [Using Raycast](https://arlowe.example/docs/raycast) ·
+[`raycast-extension/`](raycast-extension/)
 
 **Widgets.** Output Levels, Routed Apps and Audio Overview, in Raycast's root search.
 
-<img src="docs/arlowe-audio-router-raycast-widgets.png" alt="The three Arlowe Audio Router widgets in Raycast's root search: device volume rings, routed apps with their status, and 1 of 2 routes active" width="751">
+<img src="web/public/screenshots/raycast-widgets.png" alt="The three Arlowe Audio Router widgets in Raycast's root search: device volume rings, routed apps with their status, and 1 of 2 routes active" width="751">
 
 **Route App Audio.** The system volume, and each routed app with its device, level and status. Its actions route,
 set the level, and mute.
 
-<img src="docs/arlowe-audio-router-raycast-rules.png" alt="Raycast's Route App Audio command: the system volume, the saved rules for Music and Spotify, and the actions Route to…, Volume…, Louder, Quieter, Mute and Remove Rule" width="751">
+<img src="web/public/screenshots/raycast-rules.png" alt="Raycast's Route App Audio command: the system volume, the saved rules for Music and Spotify, and the actions Route to…, Volume…, Louder, Quieter, Mute and Remove Rule" width="751">
 
 **Route to…** sends an app to a fixed device, or to the system default, following it when it changes.
 
-<img src="docs/arlowe-audio-router-raycast-route-to.png" alt="Raycast's Route to… list for Spotify: System Default (Follows Changes), EarPods (selected) and MacBook Pro Speakers (Current Default)" width="751">
+<img src="web/public/screenshots/raycast-route-to.png" alt="Raycast's Route to… list for Spotify: System Default (Follows Changes), EarPods (selected) and MacBook Pro Speakers (Current Default)" width="751">
 
 **Active Audio Device.** Pick the device the volume keys control, change any device's volume, and rename or hide
 devices. **Reset Audio Device** hands the volume keys back to macOS.
 
-<img src="docs/arlowe-audio-router-raycast-output-devices.png" alt="Raycast's Active Audio Device command: output devices with volume bars, and the actions Set as Active Audio Device, Hide Device, Rename…, Louder and Quieter" width="751">
+<img src="web/public/screenshots/raycast-output-devices.png" alt="Raycast's Active Audio Device command: output devices with volume bars, and the actions Set as Active Audio Device, Hide Device, Rename…, Louder and Quieter" width="751">
 
 **Settings.** The volume overlay's settings, with the extension's widgets and commands.
 
-<img src="docs/arlowe-audio-router-raycast-settings.png" alt="Raycast Settings for the Arlowe Audio Router extension: Volume Overlay on, position Top Right, the three widgets and the three commands" width="640">
+<img src="web/public/screenshots/raycast-settings.png" alt="Raycast Settings for the Arlowe Audio Router extension: Volume Overlay on, position Top Right, the three widgets and the three commands" width="640">
 
 </details>
 
@@ -95,7 +95,7 @@ What YouTube, YouTube Music, Spotify Web, Twitch and other sites play, in a sect
 same controls as Spotify and Music: previous, play/pause, next, and a progress bar to jump within the track. Click a
 tab's cover to bring it to the front.
 
-<img src="docs/arlowe-audio-router-browser-tabs.png" alt="The Google Chrome section of the menu bar panel: a YouTube video playing, with its cover, title, artist, playback buttons and progress bar" width="341">
+<img src="web/public/screenshots/browser-tabs.png" alt="The Google Chrome section of the menu bar panel: a YouTube video playing, with its cover, title, artist, playback buttons and progress bar" width="341">
 
 - **Chrome and the browsers built on it:** Edge, Brave, Arc, Vivaldi, Chromium, Chrome Beta and Canary, each with
   its own section in the panel. Tested in Chrome; the others use the same extension.
@@ -120,7 +120,7 @@ tab's cover to bring it to the front.
   `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.tommyk.arloweaudiorouter.json`). The file names the
   extension (by its fixed ID) as the only one allowed to start it.
 
-[Setup](docs/setup.md#5-install-the-chrome-extension-optional) · [How it works](docs/how-it-works.md#browser-tabs) ·
+[Browser Tabs](https://arlowe.example/docs/browser-tabs) · [How it works](https://arlowe.example/docs/how-it-works#browser-tabs) ·
 [`chrome-extension/`](chrome-extension/)
 
 </details>
@@ -240,19 +240,17 @@ Login Items the first time you turn it on.
 | [`chrome-extension/`](chrome-extension/) | **The Arlowe Audio Router Chrome extension** (TypeScript, optional). Tells Arlowe Audio Router what your tabs play, and carries out the panel's buttons |
 | [`scripts/install.sh`](scripts/install.sh) | Builds the app and installs it to `/Applications` |
 | [`scripts/make-icons.swift`](scripts/make-icons.swift) | Makes the app, Raycast, Chrome and README icons from [`assets/icon-app.svg`](assets/icon-app.svg), and Arlowe's mood icons (menu bar, panel) from [`assets/svg/arlowe-<mood>-black.svg`](assets/svg) |
-| [`docs/`](docs/) | Setup, usage, how it works, the API, troubleshooting and development |
+| [`web/`](web/) | **The website and the documentation** (TanStack Start and Fumadocs), with [`openapi.yaml`](web/openapi.yaml), the socket API's contract. The docs pages are in [`web/content/docs/`](web/content/docs/) |
 
 The app does all the work; the Raycast extension and the `arlowe` command are two ways to control it. Anything that
-speaks HTTP over a Unix socket can use the [API](docs/api.md) too.
+speaks HTTP over a Unix socket can use the [API](https://arlowe.example/docs/api) too.
 
 ## Documentation
 
-- [Setup](docs/setup.md): build and install the app, the Raycast extension and the Chrome extension.
-- [Using Arlowe Audio Router](docs/usage.md): the menu bar panel, the Raycast commands and widgets, settings, hidden devices.
-- [The `arlowe` command](docs/cli.md): install it, the commands, names, output and exit codes, Tab completion.
-- [settings.json](docs/settings-json.md): where your rules are saved, and how to edit them by hand.
-- [How it works](docs/how-it-works.md): process taps, the router, browser tabs, and the limitations.
-- [API](docs/api.md): the socket API the extension uses, for scripts and other clients.
-- [Troubleshooting](docs/troubleshooting.md): logs and common problems.
-- [Development](docs/development.md): building, testing and running from Xcode.
-- [Spike notes](docs/spike-notes.md): the experiments and findings behind the design.
+The documentation is at **[arlowe.example/docs](https://arlowe.example/docs)**. Its pages are in [`web/content/docs/`](web/content/docs/).
+
+- [Quick Start](https://arlowe.example/docs/quick-start): install the app and route your first app.
+- [Guides](https://arlowe.example/docs/routing-an-app): routing, several devices, volumes, the volume keys, devices, what's playing, browser tabs, Raycast, the terminal and scripting.
+- [Troubleshooting](https://arlowe.example/docs/troubleshooting): common problems and the logs.
+- Reference: [the menu bar panel](https://arlowe.example/docs/menu-bar-panel), [the `arlowe` command](https://arlowe.example/docs/cli), [the socket API](https://arlowe.example/docs/api) (with a playground), [settings.json](https://arlowe.example/docs/settings-json) and [permissions](https://arlowe.example/docs/permissions).
+- [How it works](https://arlowe.example/docs/how-it-works) and [building from source](https://arlowe.example/docs/building-from-source).

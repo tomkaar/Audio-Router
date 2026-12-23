@@ -1,0 +1,16 @@
+{
+  "pages": [
+    "index",
+    "quick-start",
+    "(guides)",
+    "---Reference---",
+    "menu-bar-panel",
+    "cli",
+    "api",
+    "settings-json",
+    "permissions",
+    "---Under the Hood---",
+    "how-it-works",
+    "building-from-source"
+  ]
+}

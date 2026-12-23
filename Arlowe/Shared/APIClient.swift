@@ -11,7 +11,7 @@ extension API {
     }
 }
 
-/// A client for the socket API (docs/api.md), for the command line tool: one request per connection, JSON in and out,
+/// A client for the socket API (web/openapi.yaml), for the command line tool: one request per connection, JSON in and out,
 /// failures sorted into the few kinds a caller acts on differently.
 ///
 /// **Blocking**, like `UnixSocket` underneath: each call connects, writes, and waits for the whole answer (at most
@@ -23,7 +23,7 @@ struct APIClient: Sendable {
     enum Failure: Error, Equatable, CustomStringConvertible {
         /// No socket file, or nobody listening on it (a stale file left by a crash): the app isn't running.
         case notRunning
-        /// The API answered with an error (docs/api.md ▸ Errors). `code` is for programs, `message` for people.
+        /// The API answered with an error (web/content/docs/api/index.mdx ▸ Errors). `code` is for programs, `message` for people.
         case api(status: Int, code: String, message: String)
         /// The exchange failed some other way: no answer in time, the app hung up early, an answer that isn't HTTP.
         case transport(String)

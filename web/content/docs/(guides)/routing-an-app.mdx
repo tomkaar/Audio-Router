@@ -1,0 +1,97 @@
+---
+title: Routing an App
+icon: 🎧
+description: Send an app to the device you choose, or let it follow the system default.
+---
+
+A rule sends one app to a device. Apps without a rule are never touched: they play on the default output, as usual.
+
+## Sending an App to a Device
+
+<Tabs groupId="client" items={['Panel', 'Raycast', 'Terminal']} persist>
+  <Tab value="Panel">
+    Click ⊕ next to **Routed Apps**, then the app and the device. The menu lists the apps that are playing or have played sound; **More Apps in Raycast…** opens a list of every installed app.
+  </Tab>
+  <Tab value="Raycast">
+    Open **Route App Audio**, select the app (type to search every installed app), then **↵ Route to ▸** and the device.
+  </Tab>
+  <Tab value="Terminal">
+    ```bash
+    arlowe apps route Spotify EarPods
+    ```
+
+    An app that isn't running can be routed by its bundle ID: `arlowe apps route com.apple.Music EarPods`.
+  </Tab>
+</Tabs>
+
+The rule is saved and survives quitting the app, unplugging the device and restarting the Mac. A rule for an app that isn't running waits, with the status *Waiting for App*, and takes effect the moment it starts.
+
+## Following the System Default
+
+Pick **System Default** as the device, and the app plays wherever System Settings ▸ Sound points, moving when that changes. It keeps its own volume, which is the reason to give it a rule.
+
+<Tabs groupId="client" items={['Panel', 'Raycast', 'Terminal']} persist>
+  <Tab value="Panel">
+    In the device list, pick **System Default (MacBook Pro Speakers)**: the name in brackets is the current default.
+  </Tab>
+  <Tab value="Raycast">
+    **↵ Route to ▸ System Default (Follows Changes)**.
+  </Tab>
+  <Tab value="Terminal">
+    ```bash
+    arlowe apps route Music default
+    ```
+
+    `arlowe devices default "AirPods Pro"` changes the default output itself, as System Settings ▸ Sound does.
+  </Tab>
+</Tabs>
+
+## Moving an App
+
+<Tabs groupId="client" items={['Panel', 'Raycast', 'Terminal']} persist>
+  <Tab value="Panel">
+    Click 🔈 on the app: its devices, as a checklist. Check the new device, then uncheck the old one.
+  </Tab>
+  <Tab value="Raycast">
+    **↵ Route to ▸** is a checklist: ✓ marks every device the app plays on. Pick the new device, then pick the old one to take it away.
+  </Tab>
+  <Tab value="Terminal">
+    ```bash
+    arlowe apps route Spotify "AirPods Pro"
+    ```
+
+    The app moves without going silent in between.
+  </Tab>
+</Tabs>
+
+Ticking a second device without unticking the first plays the app on both: see [Playing on Several Devices](/docs/several-devices).
+
+## Stopping Routing
+
+<Tabs groupId="client" items={['Panel', 'Raycast', 'Terminal']} persist>
+  <Tab value="Panel">
+    Click 🔈 on the app, then **Stop Routing**.
+  </Tab>
+  <Tab value="Raycast">
+    **⌃X Remove Rule**.
+  </Tab>
+  <Tab value="Terminal">
+    ```bash
+    arlowe apps unroute Spotify
+    ```
+  </Tab>
+</Tabs>
+
+The app plays on the default output again, at full volume.
+
+## Statuses
+
+| Status | Means | The app plays |
+|---|---|---|
+| *Active* | Routed, and the app is running | On its device |
+| *Waiting for App* | Routed, and the app isn't running | Nowhere yet |
+| *Device Missing* | The device isn't connected | On the default output, until the device is back |
+| *No Permission* | System Audio Recording isn't allowed | On the default output |
+| *Error* | The route couldn't start. Hover the status in the panel, or the tag in Raycast, for the reason | On the default output |
+
+Unplug a rule's device and its app falls back to the default output; plug it back in and the app returns. While a rule can't play, its app plays at full volume: the volume is part of the route.

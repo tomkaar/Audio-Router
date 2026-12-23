@@ -1,0 +1,129 @@
+---
+title: Devices
+description: List output devices, pick the default, and set their own volume.
+---
+
+| Command | What it does |
+|---|---|
+| `arlowe devices list [--all] [--json]` | Output devices, the default first. Hidden ones only when something uses them; `--all`: every one |
+| `arlowe devices default <device>` | Makes the device the default output, as System Settings ▸ Sound does |
+| `arlowe devices volume <device> <0–100>` | Sets the device's own volume, and unmutes it |
+| `arlowe devices mute <device>` | Mutes the device itself |
+| `arlowe devices unmute <device>` | Unmutes it |
+
+These change the device itself, for every app on it. An app's own level on a device is [`arlowe apps volume`](/docs/cli/apps#arlowe-apps-volume).
+
+## `arlowe devices list`
+
+The output devices, the default first, then by name.
+
+```bash
+arlowe devices list
+```
+
+```text title="Output"
+DEVICE                VOLUME  TYPE      ROLE         UID
+MacBook Pro Speakers  60%     built-in  default      BuiltInSpeakerDevice
+Desk EarPods          50%     usb       volume keys  AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1
+```
+
+- **VOLUME** is the device's own level, `muted`, or `–` when it has no volume control.
+- **ROLE** is `default` (the default output), `volume keys` (the device the volume keys control) and `hidden`.
+- **UID** names the device exactly, also after a rename. Scripts should use it.
+
+A hidden device is listed only while something uses it. The LG monitor is hidden and unused, so only `--all` shows it:
+
+```bash
+arlowe devices list --all
+```
+
+```text title="Output"
+DEVICE                VOLUME  TYPE         ROLE         UID
+MacBook Pro Speakers  60%     built-in     default      BuiltInSpeakerDevice
+Desk EarPods          50%     usb          volume keys  AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1
+LG ULTRAGEAR          –       displayport  hidden       1E6DD35B-0000-0000-0220-0104B5462778_0C80D020
+```
+
+`--json` prints the listed devices' entries from [`GET /v1/state`](/docs/api/state):
+
+```bash
+arlowe devices list --json | jq -r '.devices[] | select(.isDefault) | .uid'
+```
+
+```text title="Output"
+BuiltInSpeakerDevice
+```
+
+## `arlowe devices default`
+
+Makes a device the default output, as System Settings ▸ Sound ▸ Output does. Apps that follow the system default move with it.
+
+```bash
+arlowe devices default desk
+```
+
+```text title="Output"
+Desk EarPods is now the default output.
+```
+
+When it already is the default, nothing changes:
+
+```bash
+arlowe devices default mac
+```
+
+```text title="Output"
+MacBook Pro Speakers already is the default output.
+```
+
+## `arlowe devices volume`
+
+Sets the device's own volume, 0–100, and unmutes it. `default` is whichever device is the default output now:
+
+```bash
+arlowe devices volume default 30
+```
+
+```text title="Output"
+MacBook Pro Speakers set to 30%.
+```
+
+A device without a volume control, often HDMI or DisplayPort, refuses. This exits with `1`:
+
+```bash
+arlowe devices volume lg 50
+```
+
+```text title="Output"
+Error: LG ULTRAGEAR has no volume control Arlowe Audio Router can set
+```
+
+## `arlowe devices mute` and `unmute`
+
+Mute or unmute the device itself, for every app on it.
+
+```bash
+arlowe devices mute desk
+```
+
+```text title="Output"
+Desk EarPods muted.
+```
+
+```bash
+arlowe devices unmute desk
+```
+
+```text title="Output"
+Desk EarPods unmuted.
+```
+
+Setting a volume unmutes a muted device too, and says so:
+
+```bash
+arlowe devices volume desk 35
+```
+
+```text title="Output"
+Desk EarPods set to 35% (unmuted).
+```

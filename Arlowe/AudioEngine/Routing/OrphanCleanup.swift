@@ -2,7 +2,7 @@ import CoreAudio
 
 /// Launch-time sweep: destroys any `Arlowe-*` aggregate device this process can see.
 ///
-/// What it can and can't catch (probe in step 2.7, see docs/spike-notes.md):
+/// What it can and can't catch (probe in step 2.7, see the spike notes (docs/spike-notes.md, in git history before 2026-12-23)):
 ///   - Our aggregates are **private**: only the process that created them can see them, and the HAL doesn't keep them
 ///     past that process's life. A relaunched Arlowe Audio Router can't see a crashed instance's aggregates, so this sweep
 ///     can't (and doesn't need to) clean those.

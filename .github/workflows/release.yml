@@ -1,6 +1,8 @@
 # Builds Arlowe.app, the Raycast extension and the Chrome extension, tags the commit and publishes a GitHub
 # release.
 #
+# First: `cd web && npm run openapi:snapshot v0.1.0`, and commit it (the API file the docs offer for that release).
+# The workflow stops without it; a dry run only warns.
 # Run it from the Actions tab: "Release" → "Run workflow" → pick the branch → enter a version like v0.1.0.
 # Tick "dry run" to only build: the zips then stay on the run page as artifacts, and no tag or release is made.
 #
@@ -10,7 +12,7 @@
 # - Apple Development: the same certificate as local builds. Opens without a warning only when downloaded without
 #   the quarantine flag (the release notes show how). Stable signature, so permissions survive updates.
 # - No secrets: signed ad hoc. macOS asks for the permissions again after every update.
-# How to make the secrets: docs/development.md ▸ Releases.
+# How to make the secrets: web/content/docs/building-from-source.mdx ▸ Releases.
 
 name: Release
 
@@ -36,7 +38,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Checks the version before spending minutes on builds: right format, and not released already.
+  # Checks the version before spending minutes on builds: right format, not released already, and its OpenAPI
+  # snapshot committed.
   prepare:
     runs-on: macos-latest
     outputs:
@@ -60,6 +63,23 @@ jobs:
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "number=${TAG#v}" >> "$GITHUB_OUTPUT"   # v0.1.0 → 0.1.0, for the app's version number
+
+      # The docs offer each release's API file for download (web/openapi/versions/), so it must be committed before
+      # releasing: `cd web && npm run openapi:snapshot v1.2.3`. A dry run only warns, since nothing is published.
+      - name: Check the OpenAPI snapshot
+        env:
+          TAG: ${{ inputs.version }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          SNAPSHOT="web/openapi/versions/$TAG.yaml"
+          if [[ -f "$SNAPSHOT" ]]; then
+            echo "Found $SNAPSHOT"
+          elif [[ "$DRY_RUN" == "true" ]]; then
+            echo "::warning::No $SNAPSHOT yet. Before the real release: cd web && npm run openapi:snapshot $TAG, and commit it."
+          else
+            echo "::error::No $SNAPSHOT. Run cd web && npm run openapi:snapshot $TAG, commit it, and start the release again."
+            exit 1
+          fi
 
   app:
     needs: prepare

@@ -1,0 +1,29 @@
+---
+title: Seeing What's Playing
+icon: 🎵
+description: Control Spotify and Music from the menu bar panel.
+---
+
+While Spotify or Music is playing or paused, **Currently Playing** at the top of the panel has a player for each, playing ones first.
+
+| Part | Does |
+|---|---|
+| Cover art, title and artist | Click any of them to bring the app to the front. Hover for the album |
+| ⏮ ⏯ ⏭ | Previous, play/pause and next. In Music, ⏮ first goes back to the start of the track, as Music's own button does |
+| Progress bar | Shows the time played and the time left. Click or drag to jump: while you drag only the bar moves, and the player jumps when you let go |
+
+Click **Currently Playing** to fold the section away; a badge counts what's in it. The panel remembers which sections are folded.
+
+## Allowing Automation
+
+Arlowe Audio Router asks Spotify and Music what they play, which macOS treats as controlling them. It asks you once per app: *"Arlowe Audio Router" wants access to control "Spotify"*.
+
+- **Only what's playing, and the playback buttons.** It reads the track, artist, album, cover art and position. Not your library or playlists.
+- **Only while the panel is open**, once a second, and only apps that are already running: it never launches one.
+- **Spotify's cover art** is downloaded from Spotify's image server. Music hands it over directly.
+
+Clicked *Don't Allow*? macOS won't ask again: switch the app on in System Settings ▸ Privacy & Security ▸ Automation ▸ Arlowe Audio Router. The panel's notice has a button that opens it.
+
+## Other Players
+
+Other apps, like Podcasts, Safari and Firefox, aren't shown: each player needs its own support. What browser tabs play comes from the [browser extension](/docs/browser-tabs).

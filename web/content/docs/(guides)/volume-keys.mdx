@@ -1,0 +1,60 @@
+---
+title: Choosing the Volume Keys' Device
+icon: ⌨️
+description: Make the volume keys control the device you pick, with an on-screen overlay.
+---
+
+The volume keys (F10, F11 and F12) change the default output. Pick another device, such as your headphones, and they change that one instead, while the default stays as it is.
+
+## Choosing the Device
+
+<Tabs groupId="client" items={['Panel', 'Raycast', 'Terminal']} persist>
+  <Tab value="Panel">
+    Click ⌨ next to **Output Devices**, then the device. ⌨ is green while a device is set.
+  </Tab>
+  <Tab value="Raycast">
+    Open **Active Audio Device**, select the device and press ↵.
+  </Tab>
+  <Tab value="Terminal">
+    The `arlowe` command can't choose it. Use the panel or Raycast.
+  </Tab>
+</Tabs>
+
+The choice is saved. While the device is unplugged, the keys change the default output as usual, and they go back to the device when it returns.
+
+Each press changes the volume by 1/16, and ⌥⇧ with a volume key by a quarter of that, as on macOS. The volume up and down keys also unmute.
+
+## Allowing Accessibility
+
+To take the volume keys before macOS does, Arlowe Audio Router needs Accessibility. It asks the first time you pick a device; you can also allow it in System Settings ▸ Privacy & Security ▸ Accessibility.
+
+- **Only the volume and mute keys.** It listens for the events media keys send, never for ordinary key presses, so it can't see what you type.
+- **Only while a device is chosen.** Give the keys back and it stops listening.
+- **Not allowed?** The keys keep changing the default output, and the panel shows a notice with a button.
+
+## Giving the Keys Back to macOS
+
+<Tabs groupId="client" items={['Panel', 'Raycast', 'Terminal']} persist>
+  <Tab value="Panel">
+    Click ⌨ next to **Output Devices**, then **System Default**.
+  </Tab>
+  <Tab value="Raycast">
+    Run **Reset Audio Device**, or press ⌃X in Active Audio Device.
+  </Tab>
+  <Tab value="Terminal">
+    The `arlowe` command can't do this. Use the panel or Raycast.
+  </Tab>
+</Tabs>
+
+## The Volume Overlay
+
+macOS doesn't show its own volume overlay for the keys Arlowe Audio Router takes, so Arlowe Audio Router shows one: the device's name and level, under the menu bar of the screen with the mouse.
+
+Turn it off, or move it, in Raycast Settings ▸ Extensions ▸ Arlowe Audio Router:
+
+| Setting | Choices |
+|---|---|
+| **Volume Overlay** | On or off |
+| **Volume Overlay Position** | Top left, top middle or top right (the default) |
+
+Raycast sends them to the app the next time one of its commands or widgets runs. Without Raycast, set them in [settings.json](/docs/settings-json).

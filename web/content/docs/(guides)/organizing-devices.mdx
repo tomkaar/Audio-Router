@@ -1,0 +1,49 @@
+---
+title: Organizing Devices
+icon: 🗂️
+description: Hide the devices you never use, rename them and pick their icons.
+---
+
+## Hiding a Device
+
+Hide a device you never use, such as a monitor's DisplayPort audio, and it's left out of the device lists: the panel, Raycast's lists and the widgets.
+
+<Tabs groupId="client" items={['Panel', 'Raycast', 'Terminal']} persist>
+  <Tab value="Panel">
+    Click 👁 next to **Output Devices** (**Show in Lists**) and uncheck the device. Or right-click the device ▸ **Hide Device**. The eye is crossed out while any device is hidden.
+  </Tab>
+  <Tab value="Raycast">
+    In **Active Audio Device**, select the device and press **⌃H Hide Device**. **Hidden Devices**, at the bottom of the list, has **Show Device** to bring one back. The **Output Levels** widget offers Hide Device on each ring.
+  </Tab>
+  <Tab value="Terminal">
+    The `arlowe` command can't hide devices, but leaves hidden ones out of `arlowe devices list`. `--all` lists them too.
+  </Tab>
+</Tabs>
+
+Hiding never breaks anything in use. An app routed to a hidden device keeps playing there, and a hidden device that's the default output or the volume keys' device stays listed, tagged *Hidden*.
+
+## Renaming a Device
+
+The new name shows everywhere: the panel, Raycast, the widgets and the volume overlay.
+
+<Tabs groupId="client" items={['Panel', 'Raycast', 'Terminal']} persist>
+  <Tab value="Panel">
+    Right-click the device ▸ **Rename…**. Return saves, Esc keeps the old name. **Reset to macOS Name**, in the same menu, undoes it; hovering a renamed device shows macOS's name.
+  </Tab>
+  <Tab value="Raycast">
+    In **Active Audio Device**, press **⌘E Rename…**. A renamed device shows macOS's name under its own, and has **Reset to macOS Name**.
+  </Tab>
+  <Tab value="Terminal">
+    The `arlowe` command can't rename devices, but finds a renamed device by either name.
+  </Tab>
+</Tabs>
+
+An empty name goes back to macOS's. Names can be up to 100 characters.
+
+## Choosing an Icon
+
+In the panel, click a device's icon and pick another: speakers, HomePod, headphones, earbuds, AirPods, laptop, display, TV or AirPlay. **Automatic** goes back to the icon Arlowe Audio Router picks from how the device is connected (USB, Bluetooth, HDMI, …).
+
+## Unplugged Devices
+
+Hidden devices, names and icons are saved in [settings.json](/docs/settings-json) and survive unplugging. Arlowe Audio Router also remembers the name of every device a rule uses, so an unplugged device is shown by its name rather than its ID.

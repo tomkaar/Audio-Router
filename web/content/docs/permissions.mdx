@@ -1,0 +1,57 @@
+---
+title: Permissions and Privacy
+icon: 🔐
+description: What each macOS permission is for, and what Arlowe Audio Router never needs.
+---
+
+Arlowe Audio Router asks for up to three macOS permissions, each when it's first needed. While one is missing, the panel shows a notice with a button.
+
+| Permission | Needed for | Asked for |
+|---|---|---|
+| **System Audio Recording** | Routing any app | When Arlowe Audio Router starts |
+| **Accessibility** | Letting the volume keys control a device you choose | The first time you choose one |
+| **Automation** (Spotify, Music) | Showing and controlling what they play | The first time the panel opens while that app runs, once per app |
+
+## System Audio Recording
+
+To play an app on another device, Arlowe Audio Router takes the app's audio before macOS sends it to the default output.
+
+macOS counts that as recording another app's audio, so it needs the permission screen recorders use for system sound. Without it, nothing is routed and apps play as usual.
+
+- **Only the apps you route** are captured. Every other app is left alone.
+- **Nothing is recorded or kept.** The audio goes straight to the output device as it plays, and is never saved, analysed or sent anywhere.
+- **The purple dot** in the menu bar while an app is routed is macOS showing that audio is being captured.
+
+Allow it in System Settings ▸ Privacy & Security ▸ Screen & System Audio Recording ▸ *System Audio Recording Only*.
+
+## Accessibility
+
+Optional. Only needed to make the volume keys control a device other than the default output: Arlowe Audio Router has to catch the keys before macOS does.
+
+- **Only the volume and mute keys.** It listens only for the events media keys send, never for ordinary key presses, so it can't see what you type.
+- **Only while a device is chosen.** Give the keys back to the system default and it stops listening.
+- **Not allowed?** Everything else works; the volume keys keep changing the default output.
+
+Allow it in System Settings ▸ Privacy & Security ▸ Accessibility.
+
+## Automation: Spotify and Music
+
+Optional. macOS has no way for one app to read what another plays, so Arlowe Audio Router asks each player over AppleScript, which macOS calls controlling another app.
+
+- **Only what's playing and the playback controls:** the track, artist, album, cover art and position; play/pause, previous, next and jumping. Not your library or playlists.
+- **Only while the panel is open, and only apps that are running.** It asks once a second while the panel is open, never while it's closed, and never launches an app.
+- **Not allowed?** Everything else works; that player isn't shown.
+
+Allow it in System Settings ▸ Privacy & Security ▸ Automation ▸ Arlowe Audio Router. After *Don't Allow*, macOS doesn't ask again: switch it on there.
+
+## The Browser Extension
+
+Not a macOS permission: the browser shows what the extension may do when you load it. What it sees and sends is in [Browser Tabs](/docs/browser-tabs#what-the-extension-sees).
+
+## Not Needed
+
+- **No microphone, camera, contacts or access to your files.** Arlowe Audio Router writes only its own `settings.json` and, for the browser extension, one file in each browser's folder.
+- **A socket only your user can open.** The Raycast extension, the `arlowe` command and the browser extension talk to the app over it.
+- **Two things go online:** cover art for Spotify and browser tabs, and the update check. Once a day it asks GitHub's public API for the latest release, with no account and nothing about you. It never downloads or installs anything itself.
+- **Install Command Line Tool** asks for your administrator password once, to put two links in `/usr/local`: the `arlowe` command and its zsh completion. Nothing else is installed.
+- **Launch at Login** isn't a permission, but macOS may ask you to approve Arlowe Audio Router in System Settings ▸ General ▸ Login Items.

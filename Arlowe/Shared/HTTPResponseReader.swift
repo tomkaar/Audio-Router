@@ -3,7 +3,7 @@ import Foundation
 /// Collects the bytes of one HTTP/1.1 response and says when it's complete: the client side of what
 /// `HTTPResponse.serialized()` writes.
 ///
-/// The server always sends `Content-Length` and `Connection: close` (docs/api.md ▸ Connecting). So a response is
+/// The server always sends `Content-Length` and `Connection: close` (web/content/docs/api/index.mdx ▸ Connecting). So a response is
 /// complete as soon as `Content-Length` bytes of body have arrived, without waiting for the hang-up; and a hang-up
 /// before that means it was cut short. Without a `Content-Length` (not something the API sends for a normal request)
 /// the body runs until the connection closes.

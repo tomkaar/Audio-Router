@@ -1,0 +1,68 @@
+---
+title: Setting Volumes
+icon: 🔊
+description: Change an app's level and a device's own volume, and mute either.
+---
+
+There are two levels, and both apply:
+
+- **An app's level** on each device it plays on. It only turns the app down: 100 % is as the app plays.
+- **A device's own volume**, which the volume keys change, for everything it plays.
+
+## App Volume
+
+<Tabs groupId="client" items={['Panel', 'Raycast', 'Terminal']} persist>
+  <Tab value="Panel">
+    Under **Routed Apps**, drag the slider under the app, or click its mute button. You hear the new level while dragging; it's saved when you let go.
+  </Tab>
+  <Tab value="Raycast">
+    In **Route App Audio**: **Volume ▸** 100, 75, 50, 25, 10 or 0 %, **⌥→ Louder** and **⌥← Quieter** in 5 % steps, and **⌘⇧M Mute/Unmute**.
+  </Tab>
+  <Tab value="Terminal">
+    ```bash
+    arlowe apps volume spotify 40
+    arlowe apps mute spotify
+    arlowe apps unmute spotify
+    ```
+
+    ```text title="Output"
+    Spotify set to 40% on EarPods.
+    ```
+  </Tab>
+</Tabs>
+
+Unmuting brings back the level the app had. In Raycast and the terminal, changing the volume of a muted app also unmutes it.
+
+The level is perceptual: 50 % sounds about half as loud.
+
+### Apps Without a Rule
+
+Muting an app, or setting its volume, in Raycast or the terminal gives it a rule that follows the system default. It keeps playing where it was, now with a volume of its own.
+
+## Device Volume
+
+<Tabs groupId="client" items={['Panel', 'Raycast', 'Terminal']} persist>
+  <Tab value="Panel">
+    Under **Output Devices**, every device has a slider and a mute button.
+  </Tab>
+  <Tab value="Raycast">
+    In **Active Audio Device**, **⌥→ Louder** and **⌥← Quieter** change the selected device in 5 % steps. The **System** row of Route App Audio is the default output.
+
+    In the **Output Levels** widget, click a device's ring to mute or unmute it.
+  </Tab>
+  <Tab value="Terminal">
+    ```bash
+    arlowe devices volume earpods 30
+    arlowe devices mute earpods
+    arlowe devices volume default 50
+    ```
+
+    `default` is the default output, whichever device that is.
+  </Tab>
+</Tabs>
+
+Devices without a volume control, often HDMI and DisplayPort, say so instead of showing a slider.
+
+## Microphones
+
+The panel's **Input Devices** lists every microphone with its own gain and mute. Arlowe Audio Router only changes these settings; it never listens to a microphone, so it needs no Microphone permission.

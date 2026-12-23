@@ -556,7 +556,7 @@ function volumeIcon(volume: number): Image.ImageLike {
   return volume < 0.5 ? Icon.SpeakerLow : Icon.SpeakerHigh;
 }
 
-/** System Settings ▸ Privacy & Security ▸ Screen & System Audio Recording (docs/api.md ▸ Permission). */
+/** System Settings ▸ Privacy & Security ▸ Screen & System Audio Recording (web/content/docs/api/index.mdx ▸ Values ▸ Permission). */
 const PRIVACY_SETTINGS_URL = "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture";
 
 function permissionHint(permission: Permission): string {

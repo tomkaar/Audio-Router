@@ -1,0 +1,70 @@
+---
+title: Playing on Several Devices
+icon: 🔀
+description: Play one app on two or more devices at once, each at its own level.
+---
+
+An app can play on more than one device at the same time, with its own volume and mute on each.
+
+<Callout type="warn" title="Bluetooth plays late">
+  Bluetooth devices play about 0.2 seconds behind wired ones, so one app on both in the same room sounds like an echo.
+</Callout>
+
+## Adding a Device
+
+<Tabs groupId="client" items={['Panel', 'Raycast', 'Terminal']} persist>
+  <Tab value="Panel">
+    Click 🔈 on the app and check another device. It's added at 100 %.
+  </Tab>
+  <Tab value="Raycast">
+    **↵ Route to ▸** and pick a device without a ✓. The app plays there **too**.
+  </Tab>
+  <Tab value="Terminal">
+    ```bash
+    arlowe apps route Music "MacBook Pro Speakers" --add
+    ```
+
+    Without `--add`, `route` moves the app instead.
+  </Tab>
+</Tabs>
+
+## Setting the Level on Each Device
+
+<Tabs groupId="client" items={['Panel', 'Raycast', 'Terminal']} persist>
+  <Tab value="Panel">
+    Under the app, every device it plays on has its own slider and mute button.
+  </Tab>
+  <Tab value="Raycast">
+    The app has a row per device, marked *Main* and *Also*. The volume actions on a row change that device only.
+  </Tab>
+  <Tab value="Terminal">
+    ```bash
+    arlowe apps volume Music 40 --device ear
+    arlowe apps volume Music 40 --all
+    ```
+
+    For an app on several devices, `volume` needs `--device` or `--all`: it won't guess. `mute` and `unmute` act on every device unless given `--device`.
+  </Tab>
+</Tabs>
+
+## Removing a Device
+
+<Tabs groupId="client" items={['Panel', 'Raycast', 'Terminal']} persist>
+  <Tab value="Panel">
+    Click 🔈 on the app and uncheck the device.
+  </Tab>
+  <Tab value="Raycast">
+    **↵ Route to ▸** and pick a device with a ✓.
+  </Tab>
+  <Tab value="Terminal">
+    ```bash
+    arlowe apps unroute Music --device mac
+    ```
+  </Tab>
+</Tabs>
+
+The other devices play on without a gap. Removing the last one stops routing the app.
+
+## Unplugging One Device
+
+Each device is its own route: unplugging one leaves the others playing. The app doesn't fall back to the default output while another of its devices still plays. Plug the device back in and the app plays there again.

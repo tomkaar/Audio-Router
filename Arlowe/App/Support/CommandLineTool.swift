@@ -29,7 +29,7 @@ final class CommandLineTool {
     }
 
     nonisolated static let linkPath = "/usr/local/bin/arlowe"
-    /// In zsh's default `fpath` (Apple's zsh and Homebrew's). bash and fish: see docs/cli.md.
+    /// In zsh's default `fpath` (Apple's zsh and Homebrew's). bash and fish: see web/content/docs/(guides)/terminal.mdx.
     nonisolated static let zshLinkPath = "/usr/local/share/zsh/site-functions/_arlowe"
     /// What every copy's tool path ends with; how a link is recognized as ours.
     nonisolated static let toolSuffix = "/Contents/Helpers/arlowe-cli"

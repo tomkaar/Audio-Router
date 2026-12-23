@@ -1,0 +1,68 @@
+---
+title: Status
+description: Whether the app runs, and what it's doing.
+---
+
+| Command | What it does |
+|---|---|
+| `arlowe status [--json]` | The app's version, permission, default output and input, the volume keys' device, and every routed app |
+| `arlowe --version` | The version of the `arlowe` command |
+
+## `arlowe status`
+
+One screen of what Arlowe Audio Router is doing. **It never starts the app**, so a script can use it to check whether the app runs.
+
+```bash
+arlowe status
+```
+
+```text title="Output"
+Arlowe Audio Router 0.5.0 · permission granted
+Output   MacBook Pro Speakers 60%
+Input    MacBook Pro Microphone 75%
+Keys     Desk EarPods 50%
+Routed   Music → Desk EarPods 100%, WH-1000XM6 50% (device missing) · ▶ playing
+         Safari → default (MacBook Pro Speakers) muted · silent
+```
+
+- **Routed** lists every app with a rule, running or not, and where each plays. After the route: `▶ playing`, `silent` (running, no sound) or `not running`.
+- **A device in brackets** has a problem: `device missing` (not connected), `no permission`, or `starting`.
+- **`default (…)`** follows the system default output, named in the brackets.
+
+When the app isn't running, it prints this on stderr and exits with `3`:
+
+```text title="Output"
+Arlowe Audio Router isn't running.
+```
+
+When the app has no permission to capture audio, the first line says where to allow it:
+
+```text title="Output"
+Arlowe Audio Router 0.5.0 · permission denied: allow it in System Settings ▸ Privacy & Security ▸ Screen & System Audio Recording
+```
+
+### As JSON
+
+`--json` prints the app's whole state, the answer of [`GET /v1/state`](/docs/api/state). Pick from it with `jq`:
+
+```bash
+arlowe status --json | jq -r '.systemVolume.deviceName'
+```
+
+```text title="Output"
+MacBook Pro Speakers
+```
+
+## `arlowe --version`
+
+The version of the `arlowe` command, which is the version of the app it came in. It doesn't ask the app.
+
+```bash
+arlowe --version
+```
+
+```text title="Output"
+0.5.0
+```
+
+When the running app is a different version, `arlowe status` ends with a note, as in [Versions](/docs/cli#versions).

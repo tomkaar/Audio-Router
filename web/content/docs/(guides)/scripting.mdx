@@ -1,0 +1,93 @@
+---
+title: Scripting with the API
+icon: 🤖
+description: Talk to Arlowe Audio Router over its local socket, from curl, Node or any language.
+---
+
+Arlowe Audio Router serves a JSON API over HTTP on a Unix socket, the one the Raycast extension and the `arlowe` command use.
+
+For most scripts, the [`arlowe` command](/docs/terminal) with `--json` is simpler.
+
+## Connecting
+
+The socket is `~/Library/Application Support/Arlowe/ctl.sock`, and only your own user account can open it. curl needs a host in the URL; any will do, so use `localhost`:
+
+```bash
+S=~/Library/Application\ Support/Arlowe/ctl.sock
+curl -s --unix-socket "$S" http://localhost/v1/state
+```
+
+The response is [the whole state](/docs/api/state): devices, apps, rules, volumes and settings.
+
+If connecting fails with `ENOENT` or `ECONNREFUSED`, Arlowe Audio Router isn't running. Start it, then retry for a few seconds: the socket opens last, once routes are in place.
+
+```bash
+open -b com.tommyk.Arlowe
+```
+
+## Changing Things
+
+Devices are named by their `uid`, from `devices` in the state. Percent-encode it in a path: UIDs often contain `:`, `,` and spaces.
+
+```bash
+S=~/Library/Application\ Support/Arlowe/ctl.sock
+DEVICE='AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1'
+
+# Music → EarPods
+curl -s --unix-socket "$S" -X PUT -H 'Content-Type: application/json' \
+  -d "{\"deviceUID\":\"$DEVICE\",\"appName\":\"Music\"}" \
+  http://localhost/v1/rules/com.apple.Music
+
+# quieter, same device
+curl -s --unix-socket "$S" -X PUT -H 'Content-Type: application/json' \
+  -d '{"volume":0.3}' http://localhost/v1/rules/com.apple.Music
+
+# also on the speakers, at 50 %
+curl -s --unix-socket "$S" -X PUT -H 'Content-Type: application/json' \
+  -d '{"volume":0.5}' http://localhost/v1/rules/com.apple.Music/destinations/BuiltInSpeakerDevice
+
+# back to the default output
+curl -si --unix-socket "$S" -X DELETE http://localhost/v1/rules/com.apple.Music
+```
+
+A refused request changes nothing and says why:
+
+```json title="Response"
+{ "error": { "code": "device_not_found", "message": "No connected output device with UID nope" } }
+```
+
+Every endpoint, with a playground to try them, is in the [Socket API](/docs/api).
+
+## Following Changes
+
+`GET /v1/events` streams the whole state again after every change, including ones made elsewhere: the volume keys, a device plugged in, an app starting to play.
+
+```bash
+curl -N --unix-socket "$S" http://localhost/v1/events
+```
+
+```text title="Output"
+event: state
+data: {"apps":[…],"devices":[…],"permission":"granted","rules":[…],…}
+```
+
+Replace what you have with each event's state. The stream ends when Arlowe Audio Router quits; reconnect after a short delay.
+
+## From Node.js
+
+```js
+import http from "node:http"
+import os from "node:os"
+
+const socketPath = `${os.homedir()}/Library/Application Support/Arlowe/ctl.sock`
+
+http
+  .request({ socketPath, path: "/v1/state", method: "GET" }, (response) => {
+    let text = ""
+    response.on("data", (chunk) => (text += chunk))
+    response.on("end", () => console.log(JSON.parse(text).rules))
+  })
+  .end()
+```
+
+Request bodies need a `Content-Length` header; Node sends one for a body passed to `end()`.

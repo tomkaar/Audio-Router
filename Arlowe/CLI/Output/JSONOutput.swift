@@ -1,7 +1,7 @@
 import Foundation
 
 /// `--json` output (decision Q12): the API's own JSON, pretty-printed with sorted keys, so `jq` and people both get
-/// the documented contract (docs/api.md) and no second schema.
+/// the documented contract (web/openapi.yaml) and no second schema.
 enum JSONOutput {
     /// The app's answer as it came, re-indented: fields this tool doesn't know (a newer app's) stay in.
     static func pretty(raw: Data) throws -> String {

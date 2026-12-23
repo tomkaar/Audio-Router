@@ -3,6 +3,9 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/inter";
 @import "@fontsource-variable/geist";
+@import "fumadocs-ui/css/shadcn.css";
+@import "fumadocs-ui/css/preset.css";
+@import "fumadocs-openapi/css/preset.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -124,9 +127,13 @@
     }
   body {
     /* min-h-svh: makes the body, and so its background, fill the window even when the page is shorter. */
-    @apply min-h-svh;
-    /* Dark page background with white text. Light areas (the header, the hero)
-       set bg-background / text-foreground themselves; cards bring their own colors. */
+    @apply min-h-svh bg-background text-foreground;
+    }
+  /* The website's pages (routes/_site.tsx marks them with .site-page): a dark page
+     background with white text. Light areas (the header, the hero) set
+     bg-background / text-foreground themselves; cards bring their own colors.
+     The docs keep the plain theme background above. */
+  body:has(.site-page) {
     background-color: #180f20;
     background-image:
       radial-gradient(ellipse at bottom left, #55233e, transparent 65%),
@@ -271,4 +278,31 @@
   50% {
     scale: 1 0.15;
   }
+}
+
+/* Mermaid diagrams in the docs (components/mdx/mermaid.tsx, drawn by Pele): the docs
+   theme's fonts and colors, so they follow light and dark mode. */
+.pele {
+  --pele-font: var(--font-sans);
+  --pele-font-mono: var(--font-mono);
+  --pele-bg: var(--color-fd-background);
+  --pele-fg: var(--color-fd-foreground);
+  --pele-muted: var(--color-fd-muted-foreground);
+  --pele-line: var(--color-fd-muted-foreground);
+  --pele-surface: var(--color-fd-card);
+  --pele-surface-alt: var(--color-fd-secondary);
+  --pele-border: var(--color-fd-border);
+  --pele-accent: var(--color-fd-primary);
+}
+
+/* The docs (routes/_docs.tsx). Headings in Geist, as on the website. In dark mode the
+   site's crimson is too dark to read as text on the docs' dark background, so the docs
+   use a light rose of the same hue (Tailwind's rose-300, as the website's labels), with
+   dark text on primary buttons. */
+.docs-root :is(h1, h2, h3) {
+  font-family: var(--font-heading);
+}
+.dark .docs-root {
+  --color-fd-primary: oklch(81% 0.117 11.638);
+  --color-fd-primary-foreground: #180f20;
 }

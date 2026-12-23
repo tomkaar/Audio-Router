@@ -1,0 +1,5 @@
+{
+  "title": "Socket API",
+  "icon": "🔌",
+  "pages": ["state", "rules", "output-devices", "input-devices", "settings", "browsers"]
+}

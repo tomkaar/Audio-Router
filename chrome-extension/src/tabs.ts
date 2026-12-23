@@ -1,5 +1,5 @@
 // From the frames' sessions to what Arlowe Audio Router gets: one session per tab, in the shape of
-// `PUT /v1/browsers/{id}/sessions` (docs/api.md). Pure, so `node --test` can test it.
+// `PUT /v1/browsers/{id}/sessions` (web/openapi.yaml). Pure, so `node --test` can test it.
 //
 // Why one per tab: a tab can have several frames with a player (search results with previews, a page with two embeds).
 // The panel shows a tab once, and a command for the tab goes to the frame it shows.

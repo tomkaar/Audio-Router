@@ -9,50 +9,238 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
+import { Route as DocsRouteImport } from './routes/_docs'
+import { Route as SiteRouteImport } from './routes/_site'
+import { Route as DocsDocsRouteRouteImport } from './routes/_docs/docs/route'
+import { Route as SiteIndexRouteImport } from './routes/_site/index'
+import { Route as ApiSearchRouteImport } from './routes/api/search'
+import { Route as DocsDocsSplatRouteImport } from './routes/_docs/docs/$'
+import { Route as ApiMockSplatRouteImport } from './routes/api/mock/$'
+import { Route as ApiOpenapiFileRouteImport } from './routes/api/openapi/$file'
+import { Route as OgDocsSplatRouteImport } from './routes/og/docs/$'
 
-const IndexRoute = IndexRouteImport.update({
+const DocsRoute = DocsRouteImport.update({
+  id: '/_docs',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SiteRoute = SiteRouteImport.update({
+  id: '/_site',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DocsDocsRouteRoute = DocsDocsRouteRouteImport.update({
+  id: '/docs',
+  path: '/docs',
+  getParentRoute: () => DocsRoute,
+} as any)
+const SiteIndexRoute = SiteIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => SiteRoute,
+} as any)
+const ApiSearchRoute = ApiSearchRouteImport.update({
+  id: '/api/search',
+  path: '/api/search',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DocsDocsSplatRoute = DocsDocsSplatRouteImport.update({
+  id: '/$',
+  path: '/$',
+  getParentRoute: () => DocsDocsRouteRoute,
+} as any)
+const ApiMockSplatRoute = ApiMockSplatRouteImport.update({
+  id: '/api/mock/$',
+  path: '/api/mock/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiOpenapiFileRoute = ApiOpenapiFileRouteImport.update({
+  id: '/api/openapi/$file',
+  path: '/api/openapi/$file',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OgDocsSplatRoute = OgDocsSplatRouteImport.update({
+  id: '/og/docs/$',
+  path: '/og/docs/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
+  '/': typeof SiteIndexRoute
+  '/docs': typeof DocsDocsRouteRouteWithChildren
+  '/api/search': typeof ApiSearchRoute
+  '/docs/$': typeof DocsDocsSplatRoute
+  '/api/mock/$': typeof ApiMockSplatRoute
+  '/api/openapi/$file': typeof ApiOpenapiFileRoute
+  '/og/docs/$': typeof OgDocsSplatRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
+  '/': typeof SiteIndexRoute
+  '/docs': typeof DocsDocsRouteRouteWithChildren
+  '/api/search': typeof ApiSearchRoute
+  '/docs/$': typeof DocsDocsSplatRoute
+  '/api/mock/$': typeof ApiMockSplatRoute
+  '/api/openapi/$file': typeof ApiOpenapiFileRoute
+  '/og/docs/$': typeof OgDocsSplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
+  '/_docs': typeof DocsRouteWithChildren
+  '/_site': typeof SiteRouteWithChildren
+  '/_docs/docs': typeof DocsDocsRouteRouteWithChildren
+  '/api/search': typeof ApiSearchRoute
+  '/_site/': typeof SiteIndexRoute
+  '/_docs/docs/$': typeof DocsDocsSplatRoute
+  '/api/mock/$': typeof ApiMockSplatRoute
+  '/api/openapi/$file': typeof ApiOpenapiFileRoute
+  '/og/docs/$': typeof OgDocsSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/docs'
+    | '/api/search'
+    | '/docs/$'
+    | '/api/mock/$'
+    | '/api/openapi/$file'
+    | '/og/docs/$'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/docs'
+    | '/api/search'
+    | '/docs/$'
+    | '/api/mock/$'
+    | '/api/openapi/$file'
+    | '/og/docs/$'
+  id:
+    | '__root__'
+    | '/_docs'
+    | '/_site'
+    | '/_docs/docs'
+    | '/api/search'
+    | '/_site/'
+    | '/_docs/docs/$'
+    | '/api/mock/$'
+    | '/api/openapi/$file'
+    | '/og/docs/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
+  DocsRoute: typeof DocsRouteWithChildren
+  SiteRoute: typeof SiteRouteWithChildren
+  ApiSearchRoute: typeof ApiSearchRoute
+  ApiMockSplatRoute: typeof ApiMockSplatRoute
+  ApiOpenapiFileRoute: typeof ApiOpenapiFileRoute
+  OgDocsSplatRoute: typeof OgDocsSplatRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
+    '/_docs': {
+      id: '/_docs'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof DocsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_site': {
+      id: '/_site'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof SiteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_docs/docs': {
+      id: '/_docs/docs'
+      path: '/docs'
+      fullPath: '/docs'
+      preLoaderRoute: typeof DocsDocsRouteRouteImport
+      parentRoute: typeof DocsRoute
+    }
+    '/_site/': {
+      id: '/_site/'
       path: '/'
       fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+      preLoaderRoute: typeof SiteIndexRouteImport
+      parentRoute: typeof SiteRoute
+    }
+    '/api/search': {
+      id: '/api/search'
+      path: '/api/search'
+      fullPath: '/api/search'
+      preLoaderRoute: typeof ApiSearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_docs/docs/$': {
+      id: '/_docs/docs/$'
+      path: '/$'
+      fullPath: '/docs/$'
+      preLoaderRoute: typeof DocsDocsSplatRouteImport
+      parentRoute: typeof DocsDocsRouteRoute
+    }
+    '/api/mock/$': {
+      id: '/api/mock/$'
+      path: '/api/mock/$'
+      fullPath: '/api/mock/$'
+      preLoaderRoute: typeof ApiMockSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/openapi/$file': {
+      id: '/api/openapi/$file'
+      path: '/api/openapi/$file'
+      fullPath: '/api/openapi/$file'
+      preLoaderRoute: typeof ApiOpenapiFileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/og/docs/$': {
+      id: '/og/docs/$'
+      path: '/og/docs/$'
+      fullPath: '/og/docs/$'
+      preLoaderRoute: typeof OgDocsSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
 }
 
+interface DocsDocsRouteRouteChildren {
+  DocsDocsSplatRoute: typeof DocsDocsSplatRoute
+}
+
+const DocsDocsRouteRouteChildren: DocsDocsRouteRouteChildren = {
+  DocsDocsSplatRoute: DocsDocsSplatRoute,
+}
+
+const DocsDocsRouteRouteWithChildren = DocsDocsRouteRoute._addFileChildren(
+  DocsDocsRouteRouteChildren,
+)
+
+interface DocsRouteChildren {
+  DocsDocsRouteRoute: typeof DocsDocsRouteRouteWithChildren
+}
+
+const DocsRouteChildren: DocsRouteChildren = {
+  DocsDocsRouteRoute: DocsDocsRouteRouteWithChildren,
+}
+
+const DocsRouteWithChildren = DocsRoute._addFileChildren(DocsRouteChildren)
+
+interface SiteRouteChildren {
+  SiteIndexRoute: typeof SiteIndexRoute
+}
+
+const SiteRouteChildren: SiteRouteChildren = {
+  SiteIndexRoute: SiteIndexRoute,
+}
+
+const SiteRouteWithChildren = SiteRoute._addFileChildren(SiteRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
+  DocsRoute: DocsRouteWithChildren,
+  SiteRoute: SiteRouteWithChildren,
+  ApiSearchRoute: ApiSearchRoute,
+  ApiMockSplatRoute: ApiMockSplatRoute,
+  ApiOpenapiFileRoute: ApiOpenapiFileRoute,
+  OgDocsSplatRoute: OgDocsSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

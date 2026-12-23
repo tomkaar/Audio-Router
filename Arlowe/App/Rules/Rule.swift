@@ -2,7 +2,7 @@
 /// user asked for, persisted in settings.json. One rule per app.
 ///
 /// The Router (step 2.6) turns a rule into taps: a bundle tap for `tapBundleIDs`, plus an object tap for any
-/// shared-helper processes attributed to the app (Safari's WebKit GPU process). See docs/spike-notes.md.
+/// shared-helper processes attributed to the app (Safari's WebKit GPU process). See the spike notes (docs/spike-notes.md, in git history before 2026-12-23).
 /// Since phase 11 that happens once per destination: each device gets its own, independent route (spike 11.1).
 struct Rule: Codable, Hashable, Sendable, Identifiable {
     /// The app's bundle ID, e.g. "com.google.Chrome". Also the rule's identity.

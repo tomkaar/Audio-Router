@@ -9,15 +9,14 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion"
 import { Button } from "@/components/ui/button"
-import { API_DOCS_URL, ISSUES_URL } from "@/lib/links"
+import { API_DOCS_URL, ISSUES_URL, externalLinkProps } from "@/lib/links"
 
 // A link inside an answer, opening on GitHub.
 function AnswerLink({ href, children }: { href: string; children: ReactNode }) {
   return (
     <a
       href={href}
-      target="_blank"
-      rel="noopener noreferrer"
+      {...externalLinkProps(href)}
       className="font-medium text-foreground underline underline-offset-4 hover:text-primary"
     >
       {children}

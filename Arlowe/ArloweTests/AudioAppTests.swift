@@ -2,7 +2,7 @@ import CoreAudio
 import Testing
 @testable import Arlowe
 
-// Made-up process lists modelled on what the spike saw (docs/spike-notes.md, 1.5d).
+// Made-up process lists modelled on what the spike saw (the spike notes (docs/spike-notes.md, in git history before 2026-12-23), 1.5d).
 
 private let safari = AppIdentity(bundleID: "com.apple.Safari", name: "Safari")
 private let raycast = AppIdentity(bundleID: "com.raycast.macos", name: "Raycast")

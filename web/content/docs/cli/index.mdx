@@ -1,0 +1,90 @@
+---
+title: CLI
+description: How the arlowe command names things, what it prints, its exit codes and versions.
+---
+
+`arlowe help <command>` or `arlowe <command> --help` explains each one in the terminal. Installing it is in [Using the Terminal](/docs/terminal).
+
+<Cards>
+  <Card title="Status" href="/docs/cli/status" description="Whether the app runs, and what it's doing." />
+  <Card title="Apps" href="/docs/cli/apps" description="List apps, set their volume, mute them, and choose where they play." />
+  <Card title="Devices" href="/docs/cli/devices" description="List output devices, pick the default, and set their own volume." />
+</Cards>
+
+<Callout title="The examples come from a sample Mac">
+  The same one as the [API playground](/docs/api): MacBook Pro Speakers (the default), Desk EarPods (the volume keys' device) and a hidden LG monitor. Music plays on the EarPods; Safari follows the default, muted.
+</Callout>
+
+**Every command but `status` starts Arlowe Audio Router** if it isn't running. It waits up to 5 seconds, and says so on stderr:
+
+```text title="Output"
+Starting Arlowe Audio Router…
+```
+
+## Naming Apps and Devices
+
+Names ignore case. The first of these that matches anything decides:
+
+1. **The exact ID:** an app's bundle ID (`com.spotify.client`), or a device's UID (from `arlowe devices list`).
+2. **The exact name:** the app's name, or the device's name, or its macOS name if you renamed it.
+3. **The start of a name or ID**, if only one matches: `spot` is Spotify, `ear` is the EarPods.
+
+Only the start of a name matches: `speakers` doesn't find "MacBook Pro Speakers", but `mac` does. Anything else is an error that changes nothing, and lists what there is:
+
+```bash
+arlowe apps mute s
+```
+
+```text title="Output"
+Error: "s" matches 2 apps: Safari and Spotify. Be more specific or use the bundle ID.
+```
+
+An app that isn't running can be routed by its bundle ID: `arlowe apps route com.apple.Music EarPods`.
+
+**`default` as the device** is the system default output: `arlowe apps route Music default` makes Music follow it, and `arlowe devices volume default 30` sets the default device's volume.
+
+**Volumes** are percent: `40` or `40%`.
+
+## Output
+
+The lists print a table. `--json` on `status`, `apps list` and `devices list` prints the app's own JSON instead: [`GET /v1/state`](/docs/api/state) whole, or the lists' part of it. Commands that change something print one line saying what changed.
+
+- **Volumes in percent**, and `muted` instead of a level when muted.
+- **Symbols and colors only in a terminal.** Piped into another command, `▶` becomes `playing`, `→` becomes `->`, and there are no colors. `NO_COLOR=1` turns colors off in the terminal too.
+- **Errors go to stderr**, starting with `Error:`; the result goes to stdout.
+
+When a change takes several requests, like setting the volume on every device, and one fails, the message says which were done and which weren't.
+
+## Exit Codes
+
+| Code | Means |
+|---|---|
+| `0` | Done, also when there was nothing to change |
+| `1` | It failed: the app couldn't be started, or refused the change |
+| `2` | No such app or device, or the name matches several |
+| `3` | `status` only: the app isn't running |
+| `64` | Wrong usage: an unknown command or option, or a volume outside 0–100 |
+
+## Versions
+
+`arlowe --version` is the version of the app it came in. `arlowe status` adds a line when the running app's version differs, as when an older copy still runs after an update:
+
+```text title="Output"
+Note: arlowe 0.5.0, app 0.4.1. Restart Arlowe Audio Router to update it.
+```
+
+A command that needs a newer app than the one running says so, and changes nothing.
+
+## Installing by Hand
+
+**⋯ ▸ Install Command Line Tool…** in the panel makes these two links. To make them yourself:
+
+```bash
+sudo mkdir -p /usr/local/bin /usr/local/share/zsh/site-functions
+sudo ln -sf /Applications/Arlowe.app/Contents/Helpers/arlowe-cli /usr/local/bin/arlowe
+sudo ln -sf /Applications/Arlowe.app/Contents/Resources/Completions/_arlowe /usr/local/share/zsh/site-functions/_arlowe
+```
+
+**Uninstall Command Line Tool…** in the same menu removes both. If `/usr/local/bin/arlowe` is another program, Arlowe Audio Router leaves it alone and says so.
+
+The completion scripts can also be printed with `arlowe --generate-completion-script zsh`, `bash` or `fish`.

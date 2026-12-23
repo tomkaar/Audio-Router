@@ -17,7 +17,7 @@ import {
   SITE_URL,
 } from "@/lib/site"
 
-export const Route = createFileRoute("/")({
+export const Route = createFileRoute("/_site/")({
   head: () => ({
     meta: [
       { title: SITE_TITLE },

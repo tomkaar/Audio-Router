@@ -1,0 +1,69 @@
+---
+title: settings.json
+icon: ⚙️
+description: Every field of the file Arlowe Audio Router keeps its rules and settings in.
+---
+
+Everything Arlowe Audio Router remembers is in `~/Library/Application Support/Arlowe/settings.json`: the rules, the volume keys' device, hidden devices, device names and icons, and settings. **Show settings.json** in the panel reveals it in Finder.
+
+You can edit it by hand. Arlowe Audio Router reads it when it starts, so relaunch it afterwards.
+
+```json title="~/Library/Application Support/Arlowe/settings.json"
+{
+  "version" : 1,
+  "rules" : [
+    {
+      "bundleID" : "com.apple.Music", "appName" : "Music",
+      "deviceUID" : "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1", "volume" : 0.5,
+      "extraOutputs" : [ { "followsSystemDefault" : true, "volume" : 0.8, "muted" : false } ]
+    },
+    { "bundleID" : "com.apple.Safari", "appName" : "Safari", "followsSystemDefault" : true, "volume" : 0.4, "muted" : true }
+  ],
+  "activeAudioDevice" : { "deviceUID" : "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1", "deviceName" : "EarPods" },
+  "hiddenDevices" : [ { "deviceUID" : "1E6DD35B-0000-0000-0220-0104B5462778_0C80D020", "deviceName" : "LG ULTRAGEAR" } ],
+  "deviceSettings" : [
+    { "deviceUID" : "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1", "deviceName" : "EarPods", "icon" : "earbuds", "name" : "Desk EarPods" }
+  ],
+  "settings" : { "showVolumeHUD" : true, "volumeHUDPosition" : "topRight" }
+}
+```
+
+A file that can't be read is moved to `settings.corrupt.json`, and Arlowe Audio Router starts with no rules.
+
+## Rules
+
+`rules` has one entry per routed app, by `bundleID`.
+
+| Field | Means |
+|---|---|
+| `deviceUID` or `followsSystemDefault` | The main device: a device's UID, or `true` for whatever System Settings ▸ Sound has selected |
+| `volume` | The app's level on that device, 0 to 1. Optional, default 1 |
+| `muted` | Optional, default `false` |
+| `appName` | The name to show while the app isn't running |
+| `extraOutputs` | More devices the app plays on at the same time, each with its own `deviceUID` or `followsSystemDefault`, `volume` and `muted`. Only written when there are any |
+| `helperBundleIDs` | Filled in by the app: helper processes it learned for the app, like Chrome's |
+
+Device UIDs are in the panel's **⋯** menu, under each device with **Copy UID**, or in `arlowe devices list`.
+
+## Devices
+
+| Field | Means |
+|---|---|
+| `activeAudioDevice` | Optional: the device the [volume keys](/docs/volume-keys) control instead of the default output. `deviceName` is remembered for while it's unplugged |
+| `hiddenDevices` | Optional: [hidden](/docs/organizing-devices#hiding-a-device) outputs |
+| `hiddenInputs` | Optional: hidden inputs, the same way |
+| `deviceSettings` | Optional: one entry per device you changed in the panel, and per device a rule plays on |
+| `deviceSettings[].deviceName` | macOS's name, remembered so the device can be named while it's unplugged. An entry can hold only `deviceUID` and `deviceName`; it stays after its rule is removed |
+| `deviceSettings[].icon` | Optional: one of `speaker`, `hifiSpeaker`, `stereoSpeakers`, `homePod`, `headphones`, `earbuds`, `airPods`, `laptop`, `display`, `tv` or `airPlay`. Any other value shows the automatic icon |
+| `deviceSettings[].name` | Optional: the name shown everywhere instead of macOS's. Missing or blank: macOS's name |
+
+## Settings
+
+| Field | Means |
+|---|---|
+| `settings.showVolumeHUD` | The [volume overlay](/docs/volume-keys#the-volume-overlay) on or off. Missing: on |
+| `settings.volumeHUDPosition` | `topLeft`, `topMiddle` or `topRight`. Missing, or a value Arlowe Audio Router doesn't know: `topRight` |
+
+<Callout type="warn" title="Raycast overwrites these">
+  With the Raycast extension, its settings win: Raycast sends them to the app the next time one of its commands or widgets runs, undoing a hand edit.
+</Callout>

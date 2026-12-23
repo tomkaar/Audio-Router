@@ -5,7 +5,7 @@ import { Color } from "@raycast/api";
 import type { Destination, DestinationStatus } from "./api";
 
 /**
- * How each status looks: docs/api.md ▸ Rule status / Destination status. `several`: the row is one of several devices,
+ * How each status looks: web/content/docs/api/index.mdx ▸ Values ▸ Rule Status. `several`: the row is one of several devices,
  * where a missing device doesn't send the app back to the default (it plays on the others).
  */
 export function statusTag(

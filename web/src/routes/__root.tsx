@@ -2,14 +2,12 @@ import { HeadContent, Scripts, createRootRoute } from "@tanstack/react-router"
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools"
 import { TanStackDevtools } from "@tanstack/react-devtools"
 
-import { SiteFooter } from "@/components/site-footer"
-import { SiteHeader } from "@/components/site-header"
 import { OG_IMAGE, SITE_DESCRIPTION, SITE_NAME } from "@/lib/site"
 import appCss from "../styles.css?url"
 
 // Site-wide <head> tags, and defaults for every page. A page's own head()
 // overrides a title or a meta tag with the same name or property (see
-// routes/index.tsx).
+// routes/_site/index.tsx and routes/_docs/docs/$.tsx).
 export const Route = createRootRoute({
   head: () => ({
     meta: [
@@ -51,14 +49,12 @@ export const Route = createRootRoute({
 
 function RootDocument({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>
       <body>
-        <SiteHeader />
         {children}
-        <SiteFooter />
         <TanStackDevtools
           config={{
             position: "bottom-right",

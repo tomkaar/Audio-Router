@@ -1,0 +1,71 @@
+---
+title: Browser Tabs
+icon: 🌐
+description: Show and control what your browser tabs play, with the browser extension.
+---
+
+With the browser extension, the panel shows what YouTube, YouTube Music, Spotify Web, Twitch and other sites play, in a section of its own for each browser.
+
+<img src="/screenshots/browser-tabs.png" alt="The Google Chrome section of the menu bar panel: a YouTube video playing, with its cover, title, artist, playback buttons and progress bar" width={340} height={131} />
+
+The extension is optional: without it, there's no browser section. It works in Chrome and the browsers built on it: Edge, Brave, Arc, Vivaldi, Chromium, Chrome Beta and Canary. Safari and Firefox aren't supported.
+
+## Installing the Extension
+
+It isn't in the Chrome Web Store, so it's loaded unpacked.
+
+<Steps>
+
+<Step>
+
+Download `arlowe-audio-router-chrome-extension-<version>.zip` from the [latest release](https://github.com/tomkaar/Audio-Router/releases/latest) and unzip it somewhere permanent: the browser loads it from that folder.
+
+</Step>
+
+<Step>
+
+Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose the folder.
+
+</Step>
+
+<Step>
+
+Reload the tabs that were already open. The browser only adds the extension to pages opened after it.
+
+</Step>
+
+</Steps>
+
+### Other Browsers
+
+Load it the same way in each browser whose tabs you want in the panel: `edge://extensions` in Edge, `brave://extensions` in Brave, and `chrome://extensions` in Arc and Vivaldi. Each gets its own section. Only Chrome has been tested.
+
+Arlowe Audio Router connects to the browsers that are installed when it starts. Installed the browser after it? Restart Arlowe Audio Router, then press ↻ on the extension.
+
+### Updating
+
+Replace the folder's contents with the new release, press ↻ on the extension, and reload your tabs.
+
+## Using the Players
+
+Each playing or paused tab gets a player, like Spotify's and Music's, with the browser's icon on the cover's corner.
+
+- **Click the cover, title or artist** to bring the tab and its window to the front.
+- **⏮ and ⏭** are greyed out when the page has none, as with a single video.
+- **A crossed-out speaker** after the title: the tab is muted.
+- **Live streams** have no progress bar. On pages that don't allow jumping, the bar only shows the position.
+
+Two Chrome profiles share one section.
+
+## What the Extension Sees
+
+Chrome says the extension can "read and change all your data on all websites". It needs that to find what a page plays.
+
+It looks at each page's `<video>` and `<audio>` elements, at what the page tells Chrome's media controls (title, artist, cover art, ⏮ ⏭), and at the page's title. It changes only the playback, and only when you press a button.
+
+- **Only tabs that are playing or paused are sent:** the title, artist, album, the cover art's address, the position and length, whether the tab is muted, and the tab's address. Nothing about other tabs, your history or what you type.
+- **Nothing leaves your Mac.** The extension talks only to Arlowe Audio Router, through Chrome's *native messaging*. Arlowe Audio Router keeps what it gets in memory, and drops it when the tab or browser closes.
+- **The cover art is downloaded** from the address the page gave, only over `https`.
+- **One file per browser.** To let the extension reach it, Arlowe Audio Router writes one file in each browser's own folder when it starts. Chrome's is `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.tommyk.arloweaudiorouter.json`, and it allows only this extension to start Arlowe Audio Router's program.
+
+A page that plays only through Web Audio, with no `<audio>` or `<video>`, shows only what it tells Chrome's media controls, if anything.

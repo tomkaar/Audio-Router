@@ -2,7 +2,7 @@ import { Apple, ArrowUpRight, Check, ShieldCheck } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 
 import { Card, CardContent } from "@/components/ui/card"
-import { PERMISSIONS_URL, REPO_URL } from "@/lib/links"
+import { PERMISSIONS_URL, REPO_URL, externalLinkProps } from "@/lib/links"
 
 type ChecklistCardProps = {
   icon: LucideIcon
@@ -102,8 +102,7 @@ function ChecklistCard({
 
         <a
           href={link.href}
-          target="_blank"
-          rel="noopener noreferrer"
+          {...externalLinkProps(link.href)}
           className="mt-auto inline-flex items-center gap-1 self-start text-sm font-medium text-primary underline-offset-4 hover:underline"
         >
           {link.label}

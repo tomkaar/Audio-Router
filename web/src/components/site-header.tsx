@@ -66,7 +66,7 @@ function useHeaderOnDark() {
       window.removeEventListener("resize", schedule)
       cancelAnimationFrame(frame)
     }
-    // The header lives in the root layout and stays mounted across pages,
+    // The header lives in the site layout (routes/_site.tsx) and stays mounted across pages,
     // so check again for the new page's light areas whenever the page changes.
   }, [pathname])
 
@@ -102,7 +102,7 @@ export function SiteHeader() {
             scrolls (smoothly, see html in styles.css); from another page it
             goes home first. Hidden on phones, where there's no room. They use
             the header's current text color (dark or white), dimmed until
-            hovered. */}
+            hovered. Docs comes last: a page of its own, not a section. */}
         <nav aria-label="Sections" className="hidden md:block">
           <ul className="flex items-center gap-6 text-sm font-medium">
             {sectionLinks.map((link) => (
@@ -116,10 +116,28 @@ export function SiteHeader() {
                 </Link>
               </li>
             ))}
+            <li>
+              <Link
+                to="/docs/$"
+                params={{ _splat: "" }}
+                className="opacity-75 transition-opacity hover:opacity-100"
+              >
+                Docs
+              </Link>
+            </li>
           </ul>
         </nav>
 
         <nav className="flex items-center gap-2">
+          {/* Phones only: the Sections row above, with its Docs link, is
+              hidden there. Same look as those links. */}
+          <Link
+            to="/docs/$"
+            params={{ _splat: "" }}
+            className="mr-1 text-sm font-medium opacity-75 transition-opacity hover:opacity-100 md:hidden"
+          >
+            Docs
+          </Link>
           <Button asChild variant="secondary" size="icon">
             <a
               href={REPO_URL}

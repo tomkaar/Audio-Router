@@ -1,0 +1,96 @@
+---
+title: How It Works
+icon: 🧠
+description: Process taps, the router, browser tabs, the arlowe command, and the limitations.
+---
+
+## Control
+
+Raycast, the `arlowe` command or a script talks to Arlowe Audio Router over a local socket. The rules are saved in `settings.json`, and the router turns them into routes.
+
+<Mermaid
+  chart={`flowchart LR
+    raycast["Raycast extension,<br/>arlowe command<br/>or a script"] -->|"HTTP/JSON over<br/>ctl.sock"| app["Arlowe Audio Router<br/>(menu bar)"]
+    app -.->|"GET /v1/events:<br/>the whole state after every change"| raycast
+    app <--> store["RulesStore"]
+    store <--> json[("settings.json")]
+    app --> router["Router"]
+    router -->|"starts and stops"| routes["a route per app<br/>and device"]`}
+/>
+
+The app is the one place that decides anything. Clients subscribe to `GET /v1/events` and get the whole state again after every change, so the panel, Raycast and the terminal never disagree.
+
+## Audio
+
+<Mermaid
+  chart={`flowchart LR
+    music["Routed app<br/>(Music)"] --> tap["Process tap<br/>takes the app's audio,<br/>mutes it everywhere else"]
+    tap --> aggregate["Private aggregate device<br/>around the output device"]
+    aggregate --> ioproc["IOProc<br/>copies the audio in real time,<br/>at the app's volume there"]
+    ioproc --> device["Rule's output device<br/>(EarPods)"]
+    other["Apps without a rule<br/>(Safari)"] --> default["Default output<br/>(speakers)"]`}
+/>
+
+For each device a routed app plays on, Arlowe Audio Router creates:
+
+1. a **process tap** on the app, which takes its audio and mutes it everywhere else;
+2. a private **aggregate device** around the output device;
+3. an **IOProc** that copies the tapped audio into that device in real time, at the app's volume there.
+
+Apps without a rule never go through Arlowe Audio Router.
+
+- **Bundle-ID taps** (macOS 26): a tap names the app by bundle ID and follows it across quits and relaunches, so a rule works before the app is even running.
+- **Helper processes:** helpers with the app's own ID prefix, like `com.google.Chrome.helper`, join the app's tap and are remembered in `settings.json`. Shared helpers that play for an app, like Safari's `com.apple.WebKit.GPU`, get a tap of their own.
+- **The router** works out which taps should exist from the rules, connected devices, running apps and permission, compares that with what runs, and starts or stops the difference.
+- **Volume changes** ramp the running route's level; they never rebuild the tap.
+- **Crash-safe:** taps and aggregate devices are private to the app, so macOS removes them if it quits unexpectedly, even with `kill -9`, and apps play normally again.
+- **Volume keys:** while a device is set to take them, an event tap catches F10, F11 and F12 and changes that device instead.
+
+The source is commented for learning: start at [`AppModel.swift`](https://github.com/tomkaar/Audio-Router/blob/main/Arlowe/App/Model/AppModel.swift), then [`Router.swift`](https://github.com/tomkaar/Audio-Router/blob/main/Arlowe/AudioEngine/Routing/Router.swift) and [`RouteSession.swift`](https://github.com/tomkaar/Audio-Router/blob/main/Arlowe/AudioEngine/Routing/RouteSession.swift).
+
+## Browser Tabs
+
+macOS can't tell an app what a web page plays, and Chrome can't be asked over AppleScript without allowing JavaScript from Apple Events. So Arlowe Audio Router has its own browser extension.
+
+What a tab plays goes from the page to the panel (solid arrows); the panel's buttons go back the same way (dotted).
+
+<Mermaid
+  chart={`flowchart LR
+    subgraph browser["Chrome (or another Chromium browser)"]
+        hook["page-hook.ts<br/>the page's own world"] -->|"postMessage"| content["content.ts<br/>each frame"]
+        content -->|"runtime message"| worker["background.ts<br/>service worker"]
+    end
+    worker -->|"native messaging<br/>(stdin)"| host["Arlowe Audio Router's own binary<br/>as the host (NativeHost)"]
+    host -->|"PUT /v1/browsers/{id}/sessions<br/>over ctl.sock"| app["Arlowe Audio Router"]
+    app --> panel["Panel: a section<br/>per browser"]
+    app -.->|"GET /v1/browsers/{id}/commands<br/>(stream)"| host
+    host -.->|"native messaging<br/>(stdout)"| worker
+    worker -.->|"to the tab's frame"| content
+    content -.->|"the page's own button,<br/>if it has one"| hook`}
+/>
+
+1. **In each page**, `page-hook.ts` runs in the page's own JavaScript world before the page's scripts. It wraps the page's Media Session (what it tells Chrome's media controls, and its ⏮ ⏭ handlers) and `HTMLMediaElement.prototype.play`, to see audio that's never added to the page, as with Spotify Web. `content.ts` watches the page's `<video>` and `<audio>` and sends the frame's session only when it changed: steady playback sends nothing.
+2. **The service worker**, `background.ts`, keeps one session per tab and sends the list about half a second after the last change.
+3. **Native messaging:** the browser starts Arlowe Audio Router's own binary as the extension's host. The host passes the sessions on over `ctl.sock` and keeps a commands stream open. While that stream is open the browser counts as connected; when the browser quits, its tabs go.
+4. **Commands** from the panel go back the same way, to the tab's frame, which presses the page's own button when it has one (YouTube's next), or else plays, pauses or seeks the element itself.
+
+The endpoints are under [Browser Extension](/docs/api/browsers).
+
+## The `arlowe` Command
+
+The command is a second program built from the same project, shipped inside the app as `Contents/Helpers/arlowe-cli`. It's only a client: it never touches CoreAudio or `settings.json`.
+
+1. **Shared code, not a copy.** The API's types and the socket client are compiled into both the app and the command, so both read and write the same JSON.
+2. **One request at a time.** The command reads the state, resolves the names you typed, and plans the requests a change needs. A `route` that replaces devices adds the new one first, then removes the others, so the app never goes silent in between.
+3. **Starting the app.** If the socket isn't there, every command but `status` opens the app it's inside and waits up to 5 seconds.
+4. **Tab completion** is Swift Argument Parser's script for each shell. For names, the script runs the command again, which reads the state with a 0.3-second limit; it never starts the app.
+
+## Limitations
+
+- **Not in the stores:** the Raycast extension runs in Raycast's development mode, and the browser extension is loaded unpacked.
+- **Two private macOS functions** are used: the permission check and finding which app a helper process plays for. If a future macOS removes them, the permission shows as `unknown` and Safari's helper can't be matched to Safari.
+- **Bluetooth** plays about 0.2 seconds behind wired devices, so one app on both in one room echoes.
+- **A rule in Error** is retried on the next change, not on a timer.
+- **Switching a rule's device**, or the default under a rule that follows it, rebuilds its tap: a gap of a few milliseconds, with no crossfade.
+- **While a rule can't play** (device missing, no permission), its app plays at full volume.
+- **Browser tabs:** Chrome and the browsers built on it, not Safari or Firefox; only Chrome has been tested. A page that plays only through Web Audio shows only what its Media Session says.

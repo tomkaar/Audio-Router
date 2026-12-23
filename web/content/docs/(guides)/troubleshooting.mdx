@@ -1,0 +1,60 @@
+---
+title: Troubleshooting
+icon: 🩺
+description: Read the logs, and fix the problems that come up most.
+---
+
+## Common Problems
+
+| Problem | Fix |
+|---|---|
+| Raycast says "Arlowe Audio Router isn't running" | Press ↵ to start it, or [install it](/docs/quick-start) |
+| A rule shows **No Permission** | Allow System Audio Recording in System Settings ▸ Privacy & Security ▸ Screen & System Audio Recording. It's noticed within about 5 seconds |
+| The permission is stuck, or macOS never asks | Remove Arlowe Audio Router from that list (–), or run `tccutil reset AudioCapture com.tommyk.Arlowe`, then open it again |
+| A rule shows **Device Missing** | The device isn't connected. The app plays on the default output until it is |
+| A rule shows **Error** | Hover the status in the panel, or the tag in Raycast, for the reason. It's tried again on the next change of rules, devices, apps or permission |
+| A browser isn't routed | Its sound comes from a helper process. Play something once while it's routed: the helper is learned and the route rebuilt |
+| The volume keys still change the default output | Arlowe Audio Router needs Accessibility; the panel shows a notice with a button. If it's allowed but the notice says macOS refused, remove Arlowe Audio Router from the Accessibility list and add it again |
+| The panel's ⋯ menu says *Another Arlowe Audio Router is already serving* | Two copies are running, such as Xcode's and the installed one. Quit one |
+| The panel says *Running from a build folder* | Launch at Login would point at that build. Use the copy in /Applications |
+| No section for Chrome in the panel | Check the extension is on in `chrome://extensions` and Arlowe Audio Router is running, then reload the tab |
+| Chrome has a section, but another browser doesn't | Restart Arlowe Audio Router, then press ↻ on the extension in that browser. It only connects to browsers that were installed when it started |
+| The extension's console says *Specified native messaging host not found* | Start Arlowe Audio Router, then press ↻ on the extension |
+| The extension's console says *Receiving end does not exist* | The extension was reloaded while the tab stayed open: reload the tab |
+| A tab shows the wrong position or length | The page plays in a way the extension can't reach, such as Web Audio only |
+| A new Raycast widget doesn't show in Manage Widgets | Reset the extension's settings in Raycast |
+| Tab completion offers nothing in zsh | `rm -f ~/.zcompdump*; exec zsh` |
+
+Something else? [Open an issue](https://github.com/tomkaar/Audio-Router/issues).
+
+## Logs
+
+Everything Arlowe Audio Router does goes to macOS's log:
+
+```bash
+log stream --level info --predicate 'subsystem == "com.tommyk.Arlowe"'
+log show --last 1h --info --predicate 'subsystem == "com.tommyk.Arlowe" AND category == "routing"'
+```
+
+| Category | What |
+|---|---|
+| `app` | Starting, quitting, Launch at Login, and changes from the panel that failed |
+| `api` | Every request, with its status and time |
+| `permission` | System Audio Recording changes |
+| `devices` | Devices connected and disconnected, the default output |
+| `processes` | Apps starting and stopping playback |
+| `rules` | settings.json loaded, rules and settings saved |
+| `routing` | Routes started and stopped, learned helpers, errors |
+| `keys` | The volume keys Arlowe Audio Router takes, and what they changed |
+| `browser` | The browser extension's connection |
+
+### The Browser Extension's Console
+
+Open `chrome://extensions` ▸ Arlowe Audio Router ▸ **service worker**. In its console:
+
+| Command | Shows |
+|---|---|
+| `status()` | Whether it reaches Arlowe Audio Router, and what it sent last |
+| `debug(true)` | Logs every session and message; `debug(false)` stops |
+| `playing()` | A table of the tabs that play, per frame |
+| `reconnect()` | Drops the connection to Arlowe Audio Router and connects again |

@@ -5,7 +5,7 @@ import { ArloweIcon } from "@/components/arlowe-icon"
 import { RaycastIcon } from "@/components/raycast-icon"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { LATEST_RELEASE_URL, SETUP_URL } from "@/lib/links"
+import { LATEST_RELEASE_URL, SETUP_URL, externalLinkProps } from "@/lib/links"
 
 // Ids of the download cards: the header's and the hero's Download buttons
 // (the app) and the Extensions section's buttons scroll to these and pulse them
@@ -19,7 +19,7 @@ export const DOWNLOAD_CARD_IDS = {
 // The install steps match what the release workflow publishes
 // (.github/workflows/release.yml): Arlowe-<version>.zip for the app, the
 // Raycast extension as a source zip run in Raycast's developer mode, and the
-// Chrome extension as a zip loaded unpacked (docs/setup.md, step 5).
+// Chrome extension as a zip loaded unpacked (the docs' Browser Tabs page).
 export function Downloads() {
   return (
     // On the dark page background, so the text is white (from <body>).
@@ -80,8 +80,7 @@ export function Downloads() {
         Prefer to build it yourself?{" "}
         <a
           href={SETUP_URL}
-          target="_blank"
-          rel="noopener noreferrer"
+          {...externalLinkProps(SETUP_URL)}
           className="font-medium text-white underline-offset-4 hover:underline"
         >
           Read the setup guide

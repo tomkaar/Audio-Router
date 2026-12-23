@@ -1,0 +1,60 @@
+---
+title: Menu Bar Panel
+icon: 🎛️
+description: Every part of the menu bar panel and what it does.
+---
+
+Click Arlowe in the menu bar to open the panel. It shows the same state as Raycast and the `arlowe` command, live.
+
+<img src="/screenshots/panel.png" alt="Arlowe Audio Router's menu bar panel: Spotify and a Chrome tab playing, output and input devices with level sliders, and the routed apps Music and Spotify with their device, level and status" width={341} height={750} />
+
+## Sections
+
+From top to bottom:
+
+| Part | What it does |
+|---|---|
+| Update notice | In blue, when a newer version is on GitHub. **Download…** opens the release page; **Skip This Version** hides it until an even newer one, or until **Check for Updates Now** in ⋯ |
+| **Currently Playing** | A player for Spotify and Music while either plays or is paused. See [Seeing What's Playing](/docs/whats-playing) |
+| A browser's section | A player per tab, with the [browser extension](/docs/browser-tabs). One section per browser, named after it |
+| Notices | Only when something needs you: a missing permission, or a `settings.json` that couldn't be read. Each has a button to fix it |
+| **Output Devices** | Every output, the default first, with a slider and mute button for its own volume. Badges show *Default*, *Volume Keys* and *Hidden*. Devices without a volume control say so |
+| **Input Devices** | Every microphone, the default first, with its gain and mute |
+| **Routed Apps** | Each routed app with its status and ▶ while it plays. Under it, every device it plays on, with a slider and mute button for the app's level there |
+| Bottom | **Launch at Login**, **Show settings.json** and **Quit** (⌘Q) |
+
+Click a section's title to fold it away; a badge counts what's in it. The panel remembers which sections are folded, each browser's on its own.
+
+## Buttons and Menus
+
+| Where | What it does |
+|---|---|
+| 👁 next to Output Devices | **Show in Lists**: every device as a checklist. Uncheck one to hide it from the panel, Raycast and the widgets. Crossed out while any device is hidden |
+| ⌨ next to Output Devices | **Volume Keys Control**: the device the volume keys control, or *System Default*. Green while a device is set |
+| A device's icon | Pick another icon, or **Automatic** |
+| Right-click an output | **Rename…**, **Reset to macOS Name**, **Hide Device** or **Show Device** |
+| 🎤 next to Input Devices | **Use as Input**: the default input, which apps record from |
+| 👁 next to Input Devices | **Show in Lists**, for inputs |
+| Right-click an input | **Use as Input**, **Rename…**, **Reset to macOS Name**, **Hide Input** |
+| ⊕ next to Routed Apps | **Route an App**: the apps under **Playing Now** and **Other Audio Apps** that have no rule, each with the devices to route it to. **More Apps in Raycast…** lists every installed app |
+| 🔈 on a routed app | Its devices as a checklist: check one to add it at 100 %, uncheck to remove it. **Stop Routing** at the bottom |
+| ⋯ | Details: the update check, **Install Command Line Tool…** for the [`arlowe` command](/docs/terminal), and what's behind the routing: the API socket, the permission's raw result, each rule's routes, and every device's UID with **Copy UID** |
+
+Renaming in the panel: the name becomes a text field. Return saves, Esc keeps the old name, and an empty name goes back to macOS's.
+
+## Hidden Devices
+
+Hidden devices are left out of the panel's lists, unless one is in use: the default output, the volume keys' device, or the default input.
+
+## Arlowe's Moods
+
+Arlowe, in the menu bar and at the top of the panel, shows how things are. The first mood that applies wins:
+
+| Mood | When |
+|---|---|
+| Confused | Something needs you: a missing permission, an API that failed to start, or a `settings.json` that couldn't be read |
+| Connecting | Arlowe Audio Router is starting |
+| Sleeping | There's no output device |
+| Muted | Something plays, but you can't hear it: its device is muted or at 0 |
+| Listening | An app is playing |
+| Idle | Nothing is playing |
