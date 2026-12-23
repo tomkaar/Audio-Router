@@ -1,0 +1,82 @@
+import AppKit
+import SwiftUI
+
+/// Arlo, the character in the menu bar and the panel header, shows how the app is doing. One mood at a time: which one
+/// is `AppModel.arloMood`'s call. Each mood is a template SVG in Assets.xcassets/Arlo (`ArloIdle`, `ArloMuted`, …),
+/// so macOS tints it for light and dark menu bars, like any system icon.
+enum ArloMood: String, CaseIterable, Sendable {
+    case connecting, confused, muted, listening, idle, sleeping, happy, winking
+
+    /// What the mood is picked from: plain facts, gathered by `AppModel.arloSignals`. Separate from the model so the
+    /// order below is tested without CoreAudio.
+    struct Signals: Equatable, Sendable {
+        /// Something needs the user: a missing permission, a failed API, an unreadable settings.json, …
+        var needsAttention = false
+        /// The API isn't listening yet (the first moment after launch).
+        var isStarting = false
+        /// There's a default output to play to.
+        var hasOutput = true
+        /// Some app is sending audio to an output right now.
+        var isPlaying = false
+        /// At least some of what's playing can be heard: it reaches a device that isn't muted or at zero, and its
+        /// rule (if any) doesn't mute it either. Only means something while `isPlaying`.
+        var isAudible = true
+    }
+
+    /// The first that applies wins. Trouble before anything else (it's the one that needs the user), then startup.
+    /// No output comes before the rest: with nothing to play to, nothing else matters. Muted is "playing, but you hear
+    /// none of it", so it follows the audio, not one device: muted speakers don't matter while the music goes to the
+    /// EarPods. With nothing playing there's nothing to hear or miss, so idle, whatever the volume.
+    static func pick(_ signals: Signals) -> ArloMood {
+        if signals.needsAttention { return .confused }
+        if signals.isStarting { return .connecting }
+        if !signals.hasOutput { return .sleeping }
+        if signals.isPlaying { return signals.isAudible ? .listening : .muted }
+        return .idle
+    }
+
+    /// The image set in Assets.xcassets: "listening" → "ArloListening".
+    var imageName: String { "Arlo" + rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
+
+    /// What VoiceOver says for the icon.
+    var accessibilityLabel: String { "Arlo Audio Router, \(rawValue)" }
+
+    /// For the menu bar. A `MenuBarExtra` label ignores most SwiftUI modifiers (`.resizable()`, `.frame`): it's turned
+    /// into an `NSImage` and shown at that image's own size. The SVGs are 24 pt, too big for the menu bar, so the size
+    /// is set here, on the `NSImage`: 18 pt, like the old PNG icon. The SVG keeps its vector data, so it stays sharp.
+    var menuBarImage: NSImage {
+        // `NSImage(named:)` returns one shared, cached instance. Copy it before changing its size, or every other
+        // user of that image would shrink too.
+        let image = (NSImage(named: imageName)?.copy() as? NSImage) ?? NSImage()
+        image.size = NSSize(width: 18, height: 18)
+        image.isTemplate = true  // set by the asset too; kept so the menu bar tints it even if that setting is lost
+        return image
+    }
+}
+
+/// Arlo inside a SwiftUI view (the panel header). Unlike the menu bar label, ordinary modifiers work here.
+struct ArloView: View {
+    let mood: ArloMood
+    var size: CGFloat = 18
+
+    var body: some View {
+        Image(mood.imageName)
+            .renderingMode(.template)  // takes the foreground color, like text: dark or light with the panel
+            .resizable()
+            .interpolation(.high)
+            .frame(width: size, height: size)
+            .accessibilityLabel(mood.accessibilityLabel)
+    }
+}
+
+#Preview("Every mood") {
+    HStack(spacing: 12) {
+        ForEach(ArloMood.allCases, id: \.self) { mood in
+            VStack(spacing: 4) {
+                ArloView(mood: mood, size: 24)
+                Text(mood.rawValue).font(.caption2)
+            }
+        }
+    }
+    .padding()
+}

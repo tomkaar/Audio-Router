@@ -62,8 +62,10 @@ final class AppModel {
     let updates: UpdateChecker
     /// The HTTP API on the Unix socket (routes in API/APIRoutes.swift). nil when disabled (tests).
     @ObservationIgnored private(set) var server: SocketServer?
+    /// Whether the API is up. A value, not text, so Arlo's mood can tell starting from failed (see AppModel+Mood).
+    private(set) var apiState: APIState = .notStarted
     /// One line for the menu: where the API listens, or why it doesn't.
-    private(set) var apiStatus = "not started"
+    var apiStatus: String { apiState.description }
 
     @ObservationIgnored private var permissionPolling: Task<Void, Never>?
     @ObservationIgnored private var isStarted = false
@@ -199,9 +201,9 @@ final class AppModel {
         Task {
             do {
                 try await server.start()
-                apiStatus = "listening on \(server.socketURL.lastPathComponent)"
+                apiState = .listening(socket: server.socketURL.lastPathComponent)
             } catch {
-                apiStatus = String(describing: error)
+                apiState = .failed(String(describing: error))
                 Log.api.error("API not available: \(String(describing: error), privacy: .public)")
             }
         }
@@ -525,6 +527,22 @@ enum VolumeKeysChangeError: Error, Equatable, CustomStringConvertible {
         switch self {
         case .deviceNotFound(let uid): "No connected output device with UID \(uid)"
         case .saveFailed(let message): "Couldn't save settings.json: \(message)"
+        }
+    }
+}
+
+/// The HTTP API's state, for the ⋯ menu and Arlo's mood.
+enum APIState: Equatable, Sendable, CustomStringConvertible {
+    /// Before `startServer` finishes, and for good under tests (no server).
+    case notStarted
+    case listening(socket: String)
+    case failed(String)
+
+    var description: String {
+        switch self {
+        case .notStarted: "not started"
+        case .listening(let socket): "listening on \(socket)"
+        case .failed(let error): error
         }
     }
 }

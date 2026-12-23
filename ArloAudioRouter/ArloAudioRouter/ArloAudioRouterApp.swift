@@ -27,9 +27,13 @@ struct ArloAudioRouterApp: App {
     }
 
     var body: some Scene {
-        // MenuBarIcon (Assets.xcassets) is a template image: macOS tints it for light and dark menu bars.
-        MenuBarExtra("Arlo Audio Router", image: "MenuBarIcon") {
+        // The label is a view, so it redraws by itself whenever what `arloMood` reads changes (AppModel is
+        // @Observable). It's an `NSImage` because the menu bar ignores SwiftUI sizing; see `ArloMood.menuBarImage`.
+        MenuBarExtra {
             StatusMenu(model: model)
+        } label: {
+            Image(nsImage: model.arloMood.menuBarImage)
+                .accessibilityLabel(model.arloMood.accessibilityLabel)
         }
         // A panel, not a menu: real views, so levels update live and can be dragged (see StatusMenu).
         .menuBarExtraStyle(.window)

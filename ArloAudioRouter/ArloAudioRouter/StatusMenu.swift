@@ -61,9 +61,14 @@ struct StatusMenu: View {
     // MARK: - Header and notices
 
     private var header: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text("Arlo Audio Router").font(.headline)
-            Text(verbatim: ArloAudioRouterApp.version).font(.caption).foregroundStyle(.secondary)
+        // Centered, not on the text baseline: an image has no baseline, so SwiftUI would line up its *bottom* with the
+        // text's baseline and Arlo would sit too high. The title and version keep their shared baseline inside.
+        HStack(alignment: .center, spacing: 6) {
+            ArloView(mood: model.arloMood)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text("Arlo Audio Router").font(.headline)
+                Text(verbatim: ArloAudioRouterApp.version).font(.caption).foregroundStyle(.secondary)
+            }
             Spacer()
             StatusDetailsMenu(model: model)
         }
