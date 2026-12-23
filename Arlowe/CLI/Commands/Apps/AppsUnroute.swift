@@ -8,10 +8,10 @@ extension Apps {
             discussion: "With --device, stop playing it on that one device only."
         )
 
-        @Argument(help: "The app: its name or bundle ID.")
+        @Argument(help: "The app: its name or bundle ID.", completion: .custom(Completions.routedApps))
         var app: String
 
-        @Option(help: "Stop playing it on this one of its devices only.")
+        @Option(help: "Stop playing it on this one of its devices only.", completion: .custom(Completions.appDestinations))
         var device: String?
 
         func run() throws {

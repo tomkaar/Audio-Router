@@ -11,13 +11,13 @@ extension Apps {
                 """
         )
 
-        @Argument(help: "The app: its name or bundle ID.")
+        @Argument(help: "The app: its name or bundle ID.", completion: .custom(Completions.apps))
         var app: String
 
         @Argument(help: ArgumentHelp("The volume, 0–100.", valueName: "volume"))
         var volume: Percent
 
-        @Option(help: "Set it on this one of the app's devices only.")
+        @Option(help: "Set it on this one of the app's devices only.", completion: .custom(Completions.appDestinations))
         var device: String?
 
         @Flag(help: "Set it on every device the app plays on.")

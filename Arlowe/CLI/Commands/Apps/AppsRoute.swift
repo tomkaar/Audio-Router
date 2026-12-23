@@ -11,10 +11,11 @@ extension Apps {
                 """
         )
 
-        @Argument(help: "The app: its name, or a bundle ID for an app that isn't running.")
+        @Argument(help: "The app: its name, or a bundle ID for an app that isn't running.",
+                  completion: .custom(Completions.apps))
         var app: String
 
-        @Argument(help: "The device: its name, UID, or \"default\".")
+        @Argument(help: "The device: its name, UID, or \"default\".", completion: .custom(Completions.devices))
         var device: String
 
         @Flag(help: "Keep the devices it plays on now and add this one.")

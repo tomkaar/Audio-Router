@@ -177,6 +177,7 @@
 				AA000000000000000000000E /* Frameworks */,
 				AA000000000000000000000F /* Resources */,
 				AA0000000000000000000048 /* Embed Command Line Tool */,
+				AA000000000000000000004B /* Generate Completion Scripts */,
 			);
 			buildRules = (
 			);
@@ -339,6 +340,31 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		AA000000000000000000004B /* Generate Completion Scripts */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(BUILT_PRODUCTS_DIR)/arlowe-cli",
+			);
+			name = "Generate Completion Scripts";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Completions/_arlowe",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Completions/arlowe.bash",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Completions/arlowe.fish",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Completion scripts for zsh, bash and fish, written by the tool that was just built, so they always match its\n# commands (decision Q15). The Install Command Line Tool menu item links them into place; updates refresh them.\nset -eu\nCLI=\"${BUILT_PRODUCTS_DIR}/arlowe-cli\"\nOUT=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/Completions\"\nmkdir -p \"${OUT}\"\n\"${CLI}\" --generate-completion-script zsh > \"${OUT}/_arlowe\"\n\"${CLI}\" --generate-completion-script bash > \"${OUT}/arlowe.bash\"\n\"${CLI}\" --generate-completion-script fish > \"${OUT}/arlowe.fish\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		AA000000000000000000000D /* Sources */ = {

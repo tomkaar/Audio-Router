@@ -8,10 +8,10 @@ extension Apps {
             discussion: "An app that isn't routed yet gets a rule that follows the system default."
         )
 
-        @Argument(help: "The app: its name or bundle ID.")
+        @Argument(help: "The app: its name or bundle ID.", completion: .custom(Completions.apps))
         var app: String
 
-        @Option(help: "Mute it on this one of its devices only.")
+        @Option(help: "Mute it on this one of its devices only.", completion: .custom(Completions.appDestinations))
         var device: String?
 
         func run() throws {

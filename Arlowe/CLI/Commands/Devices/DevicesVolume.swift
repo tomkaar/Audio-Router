@@ -8,7 +8,7 @@ extension Devices {
             discussion: "The device's volume, as the volume keys change it. Use \"default\" for the default output."
         )
 
-        @Argument(help: "The device: its name, UID, or \"default\".")
+        @Argument(help: "The device: its name, UID, or \"default\".", completion: .custom(Completions.devices))
         var device: String
 
         @Argument(help: ArgumentHelp("The volume, 0–100.", valueName: "volume"))

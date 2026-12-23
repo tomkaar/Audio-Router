@@ -5,7 +5,7 @@ extension Devices {
     struct Mute: ParsableCommand {
         static let configuration = CommandConfiguration(abstract: "Mute a device.")
 
-        @Argument(help: "The device: its name, UID, or \"default\".")
+        @Argument(help: "The device: its name, UID, or \"default\".", completion: .custom(Completions.devices))
         var device: String
 
         func run() throws {
