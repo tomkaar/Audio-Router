@@ -67,9 +67,9 @@ Apps without a rule are never touched.
 - **Live updates**: clients subscribe to `GET /v1/events` and get the whole state again after every change.
 
 The source is commented for learning: start at
-[`AppModel.swift`](../Arlowe/Arlowe/AppModel.swift), then
-[`Router.swift`](../Arlowe/Arlowe/Routing/Router.swift) and
-[`RouteSession.swift`](../Arlowe/Arlowe/Routing/RouteSession.swift). The experiments behind the design are in
+[`AppModel.swift`](../Arlowe/App/Model/AppModel.swift), then
+[`Router.swift`](../Arlowe/AudioEngine/Routing/Router.swift) and
+[`RouteSession.swift`](../Arlowe/AudioEngine/Routing/RouteSession.swift). The experiments behind the design are in
 the [spike notes](spike-notes.md).
 
 ## Browser tabs

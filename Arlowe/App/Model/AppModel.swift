@@ -60,7 +60,7 @@ final class AppModel {
     let browserArtwork = BrowserArtwork()
     /// Whether a newer Arlowe Audio Router is on GitHub, for the panel's notice. Started by the app (not under tests).
     let updates: UpdateChecker
-    /// The HTTP API on the Unix socket (routes in API/APIRoutes.swift). nil when disabled (tests).
+    /// The HTTP API on the Unix socket (routes in Server/APIRoutes.swift). nil when disabled (tests).
     @ObservationIgnored private(set) var server: SocketServer?
     /// Whether the API is up. A value, not text, so Arlowe's mood can tell starting from failed (see AppModel+Mood).
     private(set) var apiState: APIState = .notStarted

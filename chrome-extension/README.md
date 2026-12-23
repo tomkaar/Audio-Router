@@ -12,7 +12,7 @@ The sessions are also in Arlowe Audio Router's API: `curl --unix-socket ~/Librar
 The extension's ID is fixed by the public `key` in `public/manifest.json`: **`oonpihdjfcceobdjooiehggbdkfblknl`**.
 Arlowe Audio Router allows exactly that ID in the host manifest it writes on launch
 (`~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.tommyk.arloweaudiorouter.json`), and Chrome then
-starts Arlowe Audio Router's own binary as the host (see `Arlowe/Arlowe/Main.swift`).
+starts Arlowe Audio Router's own binary as the host (see `Arlowe/App/Main.swift`).
 
 ## Build and load
 

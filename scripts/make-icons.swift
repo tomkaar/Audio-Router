@@ -91,7 +91,7 @@ try render("""
     """, width: 1774, height: 887, to: "assets/icon-app-glyph.png")
 
 // App icon: the file names Assets.xcassets/AppIcon.appiconset/Contents.json lists.
-let appIcon = "Arlowe/Arlowe/Assets.xcassets/AppIcon.appiconset"
+let appIcon = "Arlowe/App/Assets.xcassets/AppIcon.appiconset"
 for points in [16, 32, 128, 256, 512] {
     for scale in [1, 2] {
         try render(macOSGrid, size: points * scale, to: "\(appIcon)/icon_\(points)x\(points)@\(scale)x.png")
@@ -113,7 +113,7 @@ try render(macOSGrid, size: 128, to: "chrome-extension/public/icons/icon-128.png
 // glyph's colour doesn't matter; the black versions are used, the white ones are for elsewhere. `currentColor` becomes
 // plain black: the asset compiler's SVG support for it is unreliable.
 let moods = ["idle", "listening", "muted", "connecting", "confused", "sleeping", "happy", "winking"]
-let moodSets = "Arlowe/Arlowe/Assets.xcassets/Arlowe"
+let moodSets = "Arlowe/App/Assets.xcassets/Arlowe"
 for mood in moods {
     let glyph = try String(contentsOf: repo.appending(path: "assets/svg/arlowe-\(mood)-black.svg"), encoding: .utf8)
     let set = "\(moodSets)/Arlowe\(mood.prefix(1).uppercased())\(mood.dropFirst()).imageset"

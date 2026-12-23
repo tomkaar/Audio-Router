@@ -3,7 +3,8 @@
 The contract between the Arlowe Audio Router helper app and its clients (the Raycast extension, curl). The helper is the
 single source of truth; clients hold no state of their own.
 
-Source: `Arlowe/Arlowe/API/` (`APIModels.swift` is the schema, `APIRoutes.swift` the behaviour). A test
+Source: the schema is in `Arlowe/Shared/` (`APIModels.swift`, `APIModels+Browser.swift`), shared with the command
+line tool; the behaviour in `Arlowe/App/Server/` (`APIRoutes.swift`, `BrowserRoutes.swift`). A test
 (`APIRoutesTests.jsonFieldNamesAreTheContract`) pins the field names below.
 
 ## Connecting

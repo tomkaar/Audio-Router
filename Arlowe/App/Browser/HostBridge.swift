@@ -2,7 +2,7 @@ import Darwin
 import Foundation
 import Synchronization
 
-/// The host's connection to the running Arlowe Audio Router (13.2.3), over the socket API (API/BrowserRoutes.swift):
+/// The host's connection to the running Arlowe Audio Router (13.2.3), over the socket API (App/Server/BrowserRoutes.swift):
 ///
 /// - **Commands stream:** a thread of its own holds `GET /v1/browsers/{id}/commands` open, and passes each `command`
 ///   event to the extension. While the stream is open Arlowe Audio Router counts the browser as connected. When it drops

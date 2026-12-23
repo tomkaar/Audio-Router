@@ -201,22 +201,3 @@ enum API {
         let muted: Bool?
     }
 }
-
-extension AudioDevice.Transport {
-    /// Stable spelling for the API, independent of the menu's `description`.
-    var apiCode: String {
-        switch self {
-        case .builtIn: "built-in"
-        case .usb: "usb"
-        case .bluetooth: "bluetooth"
-        case .bluetoothLE: "bluetooth-le"
-        case .hdmi: "hdmi"
-        case .displayPort: "displayport"
-        case .airPlay: "airplay"
-        case .thunderbolt: "thunderbolt"
-        case .virtual: "virtual"
-        case .aggregate: "aggregate"
-        case .other: "other"
-        }
-    }
-}
