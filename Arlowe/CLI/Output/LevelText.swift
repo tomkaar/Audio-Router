@@ -15,13 +15,18 @@ enum LevelText {
     /// Where one destination plays and how loud: "AirPods Pro 80%", "default (MacBook Pro Speakers) muted",
     /// "EarPods 100% (device missing)".
     static func destination(_ destination: API.Destination) -> String {
-        var name = destination.deviceName ?? destination.deviceUID ?? "unknown device"
-        if destination.followsSystemDefault {
-            name = destination.deviceName.map { "default (\($0))" } ?? "default"
-        }
+        let name = destinationName(destination)
         let level = destination.muted ? "muted" : percent(destination.volume)
         let problem = problem(status: destination.status, error: destination.error).map { " (\($0))" } ?? ""
         return "\(name) \(level)\(problem)"
+    }
+
+    /// The device a destination plays on: its name, or "default (MacBook Pro Speakers)" when it follows the default.
+    static func destinationName(_ destination: API.Destination) -> String {
+        if destination.followsSystemDefault {
+            return destination.deviceName.map { "default (\($0))" } ?? "default"
+        }
+        return destination.deviceName ?? destination.deviceUID ?? "unknown device"
     }
 
     /// A rule's destinations, main first.

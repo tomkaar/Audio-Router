@@ -1,0 +1,29 @@
+import Foundation
+
+/// Sends a plan's requests one after another. The API has no "all at once" call, so when one fails partway the
+/// error says what already changed (decision Q9): the user can then see where things stand.
+struct RequestSender {
+    var send: (PlannedRequest) throws(APIClient.Failure) -> Void
+
+    static func live(client: APIClient = APIClient()) -> RequestSender {
+        RequestSender { (request) throws(APIClient.Failure) in
+            switch request.action {
+            case .putRule(let body): try client.put(request.path, body: body)
+            case .putDestination(_, let body): try client.put(request.path, body: body)
+            case .deleteRule, .deleteDestination: try client.delete(request.path)
+            }
+        }
+    }
+
+    func run(_ requests: [PlannedRequest]) throws {
+        for (index, request) in requests.enumerated() {
+            do throws(APIClient.Failure) {
+                try send(request)
+            } catch {
+                guard index > 0 else { throw error }
+                let done = Words.list(requests[..<index].map(\.label))
+                throw CLIError.failed("\(error.description) (already done: \(done); not done: \(Words.list(requests[index...].map(\.label))))")
+            }
+        }
+    }
+}

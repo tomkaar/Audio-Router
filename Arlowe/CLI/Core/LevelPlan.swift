@@ -1,0 +1,71 @@
+/// `apps mute | unmute | volume`: which requests change an app's level.
+///
+/// - No rule yet: one is created that follows the system default, with the change in it (decision Q8, as Raycast
+///   does): the app keeps playing where it was, now through Arlowe Audio Router, which can then set its level.
+/// - A rule: the change goes to its destinations. `mute`/`unmute` to all of them; `volume` refuses when there are
+///   several, unless told which (`--device`) or all (`--all`) (decision Q9): a split like 80/40 was chosen on purpose.
+/// - Setting a volume also unmutes (decision 14.5a, as Raycast, the panel and the volume keys do).
+enum LevelPlan {
+    enum Change: Equatable {
+        case mute
+        case unmute
+        /// 0…1.
+        case volume(Double)
+    }
+
+    static func plan(_ change: Change, app: AppTarget, destination: API.Destination?, all: Bool = false) throws -> Plan {
+        guard let rule = app.rule else {
+            let request = PlannedRequest(
+                bundleId: app.bundleId,
+                action: .putRule(API.PutRule(deviceUID: nil, followsSystemDefault: true, appName: app.name,
+                                             volume: change.volume, muted: change.muted)),
+                label: "the system default"
+            )
+            return Plan(requests: [request],
+                        message: "\(app.name) \(change.done) (now routed: follows the system default).")
+        }
+
+        let targets: [API.Destination]
+        if let destination {
+            targets = [destination]
+        } else if case .volume = change, rule.destinations.count > 1, !all {
+            let levels = rule.destinations.map(LevelText.destination)
+            throw CLIError.ambiguous("\(app.name) plays on \(rule.destinations.count) devices (\(Words.list(levels))). Pick one with --device, or use --all.")
+        } else {
+            targets = rule.destinations
+        }
+
+        let requests = targets.map { target in
+            PlannedRequest(bundleId: app.bundleId,
+                           action: .putDestination(device: target.followsSystemDefault ? "default" : target.deviceUID ?? "",
+                                                   API.PutDestination(volume: change.volume, muted: change.muted)),
+                           label: LevelText.destinationName(target))
+        }
+        let unmuted = if case .volume = change, targets.contains(where: \.muted) { " (unmuted)" } else { "" }
+        let names = Words.list(targets.map(LevelText.destinationName))
+        return Plan(requests: requests, message: "\(app.name) \(change.done) on \(names)\(unmuted).")
+    }
+}
+
+extension LevelPlan.Change {
+    var volume: Double? {
+        if case .volume(let volume) = self { volume } else { nil }
+    }
+
+    /// Volume always comes with `muted: false` (14.5a).
+    var muted: Bool {
+        switch self {
+        case .mute: true
+        case .unmute, .volume: false
+        }
+    }
+
+    /// "muted", "unmuted", "set to 50%".
+    var done: String {
+        switch self {
+        case .mute: "muted"
+        case .unmute: "unmuted"
+        case .volume(let volume): "set to \(LevelText.percent(volume))"
+        }
+    }
+}

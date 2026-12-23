@@ -31,3 +31,37 @@ struct CommandParsingTests {
         #expect(CLIError.notRunning.message == "Arlowe Audio Router isn't running.")
     }
 }
+
+struct AppCommandParsingTests {
+    @Test func volumeTakesAPercent() throws {
+        let volume = try #require(try ArloweCommand.parseAsRoot(["apps", "volume", "Spotify", "50%"]) as? Apps.Volume)
+        #expect(volume.app == "Spotify" && volume.volume.fraction == 0.5)
+        #expect(Percent(argument: "100")?.value == 100)
+        #expect(Percent(argument: "101") == nil)
+        #expect(Percent(argument: "-1") == nil)
+        #expect(Percent(argument: "loud") == nil)
+    }
+
+    @Test(arguments: [["apps", "volume", "Spotify", "150"], ["apps", "volume", "Spotify", "50", "--device", "x", "--all"],
+                      ["apps", "route", "Spotify"]])
+    func badUsageIs64(arguments: [String]) {
+        do {
+            _ = try ArloweCommand.parseAsRoot(arguments)
+            Issue.record("parsed \(arguments)")
+        } catch {
+            #expect(ArloweCommand.exitCode(for: error).rawValue == 64)
+        }
+    }
+
+    @Test func routeAndUnroute() throws {
+        let route = try #require(try ArloweCommand.parseAsRoot(["apps", "route", "Spotify", "AirPods Pro", "--add"]) as? Apps.Route)
+        #expect(route.device == "AirPods Pro" && route.add)
+        let unroute = try #require(try ArloweCommand.parseAsRoot(["apps", "unroute", "spot", "--device", "desk"]) as? Apps.Unroute)
+        #expect(unroute.device == "desk")
+    }
+
+    @Test func notFoundAndAmbiguousAreExit2() {
+        #expect(CLIError.notFound("x").exitCode == 2)
+        #expect(CLIError.ambiguous("x").exitCode == 2)
+    }
+}

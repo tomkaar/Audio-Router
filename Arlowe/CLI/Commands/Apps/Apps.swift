@@ -5,6 +5,6 @@ import ArgumentParser
 struct Apps: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "List apps and control how they play.",
-        subcommands: [List.self]
+        subcommands: [List.self, Mute.self, Unmute.self, Volume.self, Route.self, Unroute.self]
     )
 }
