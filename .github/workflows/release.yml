@@ -174,15 +174,23 @@ jobs:
       - name: Verify signature
         run: |
           APP=build/Build/Products/Release/Arlowe.app
-          codesign --verify --strict --verbose=2 "$APP"
-          codesign -dvv "$APP" 2>&1 | grep -E '^(Identifier|Authority|TeamIdentifier|Signature|Timestamp)'
+          CLI="$APP/Contents/Helpers/arlowe-cli"
+          # --deep: also the nested command line tool, which notarization checks just like the app.
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          for CODE in "$APP" "$CLI"; do
+            echo "== $CODE"
+            codesign -dvv "$CODE" 2>&1 | grep -E '^(Identifier|Authority|TeamIdentifier|Signature|Timestamp)'
+            ENTITLEMENTS="$(codesign -d --entitlements - --xml "$CODE" 2>/dev/null)"
+            echo "$ENTITLEMENTS"
+            if [[ "$ENTITLEMENTS" == *get-task-allow* ]]; then
+              echo "::error::$CODE has the get-task-allow entitlement: notarization would reject it"
+              exit 1
+            fi
+          done
           lipo -archs "$APP/Contents/MacOS/Arlowe"
-          ENTITLEMENTS="$(codesign -d --entitlements - --xml "$APP" 2>/dev/null)"
-          echo "$ENTITLEMENTS"
-          if [[ "$ENTITLEMENTS" == *get-task-allow* ]]; then
-            echo "::error::The app has the get-task-allow entitlement: notarization would reject it"
-            exit 1
-          fi
+          lipo -archs "$CLI"
+          # The tool runs, and carries the release's version.
+          "$CLI" --version
 
       # Apple checks the app for malware and signing problems and, if it passes, issues a ticket. Stapling attaches
       # the ticket to the app, so Gatekeeper accepts it even offline. Only for Developer ID: Apple Development

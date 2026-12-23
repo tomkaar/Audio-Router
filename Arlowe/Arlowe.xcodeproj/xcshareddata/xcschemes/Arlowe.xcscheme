@@ -38,6 +38,16 @@
                ReferencedContainer = "container:Arlowe.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "AA000000000000000000003D"
+               BuildableName = "ArloweCLITests.xctest"
+               BlueprintName = "ArloweCLITests"
+               ReferencedContainer = "container:Arlowe.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

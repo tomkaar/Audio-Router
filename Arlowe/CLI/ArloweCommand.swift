@@ -1,0 +1,19 @@
+import ArgumentParser
+
+/// `arlowe`: the root command. It does nothing on its own (no arguments prints the help); the work is in its
+/// subcommands, which arrive with steps 14.4–14.6.
+///
+/// ArgumentParser gives every command `--help`, and the root also `--version` (from `version` below) and
+/// `--generate-completion-script zsh|bash|fish`. `commandName` is what help and completion scripts call the tool,
+/// whatever the file is named: inside the app it's `arlowe-cli` (`Arlowe` and `arlowe` would be the same file on a
+/// case-insensitive disk), and the symlink people type is `arlowe`.
+struct ArloweCommand: ParsableCommand {
+    static let configuration = CommandConfiguration(
+        commandName: "arlowe",
+        abstract: "Control Arlowe Audio Router from the command line.",
+        discussion: """
+            Talks to the running Arlowe Audio Router over its local socket, like the Raycast extension does.
+            """,
+        version: CLIVersion.current
+    )
+}
