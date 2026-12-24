@@ -1,0 +1,40 @@
+---
+title: Privacy
+description: What the MCP server sends, what it doesn't, and where it lives.
+---
+
+Arlowe has no backend, no analytics, no telemetry. The MCP server adds nothing to that bill — it's the same local socket, wrapped in a different wire format.
+
+<Callout type="warn" title="Your MCP client is a separate question">
+  Everything on this page describes what **Arlowe** does. What your MCP client sends to its model vendor — your prompts, the structured JSON of every tool result, the tool names themselves — is governed by *that* client's and *that* vendor's policies. Anthropic's Claude Desktop, Cursor's agent, a third-party tool: each handles your data differently. Read theirs.
+</Callout>
+
+## What the server has access to
+
+- **Your audio state** as the Arlowe App already sees it: device list, system volume, running apps with audio, your rules, their current levels.
+- **Nothing else on your Mac.** The server reads `settings.json` from Arlowe's folder for the tier flags and nothing else. It makes no system calls, reads no other files, and never touches the microphone, camera or screen.
+
+## What it sends, and where
+
+- **To stdout:** JSON-RPC frames in response to your MCP client's requests. That stream exists only between the server process and the client that launched it. Nothing is written to disk, nothing crosses the network.
+- **To stderr:** human-readable log lines (`INFO` by default; `DEBUG` with `--verbose`). MCP clients typically capture these to their own log files, where you can read them.
+- **No network traffic at all.** The server never opens a network socket. The only I/O is over stdio and the local `~/Library/Application Support/Arlowe/ctl.sock` to talk to the App.
+
+## What never leaves your Mac
+
+- **Audio content.** Routing works by capturing an app's audio and sending it to another device within macOS; no raw audio ever reaches Arlowe or the MCP transport. Tool results carry device names, bundle IDs and volumes — never audio samples.
+- **Cloud-side state.** There is no Arlowe account to sign into, no cloud sync, no device list on a server somewhere. The MCP server's whole world is this Mac.
+- **Diagnostic uploads.** Arlowe does not collect telemetry, and the MCP server does not change that.
+
+## The socket
+
+- **File system permissions, not localhost TCP.** `ctl.sock` is a Unix domain socket owned by your user, with mode `0600`. Only processes running as you can open it. The parent directory is `0700`; the App will tighten it on first run if macOS's default made it wider.
+- **Per-process cap.** The socket server caps concurrent connections and drops SSE streams whose client stops reading; a runaway MCP session can't starve the panel.
+
+## When the App isn't running
+
+`arlowe mcp serve` still starts, reads the tier flags from `settings.json`, and advertises tools. Every observe/adjust/route tool then returns `error.code = "arlowe_not_running"` with a hint the model should relay to you. Nothing leaks, nothing changes.
+
+## A model is still a model
+
+Even with every tier off except observe, the model sees your bundle IDs and device names — which may reveal things you'd rather keep private (a game you play, an app you installed, the name of the Bluetooth speaker in your bedroom). Treat `list_applications` and `list_audio_devices` the way you treat the Finder: data the agent gets to look at is data you've chosen to let it look at.

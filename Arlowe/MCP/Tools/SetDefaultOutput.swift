@@ -1,0 +1,57 @@
+import Foundation
+import MCP
+
+/// `set_default_output`: change the macOS system default output device (Phase 16.9). As System Settings ▸ Sound ▸
+/// Output does. Validates the deviceUID against the device list before sending the change.
+enum SetDefaultOutputTool {
+    static let name = "set_default_output"
+
+    struct Arguments: Decodable, Sendable {
+        let deviceUID: String
+    }
+
+    struct Payload: Encodable, Sendable {
+        let deviceUID: String
+        let name: String
+    }
+
+    static func run(context: MCPToolContext, arguments: Arguments) async -> CallTool.Result {
+        await MCPToolResult.withApp(context) {
+            let state = try await context.appClient.fetchState()
+            guard state.devices.contains(where: { $0.uid == arguments.deviceUID }) else {
+                return MCPToolResult.failure(
+                    .unknownDevice,
+                    summary: "No output device with UID '\(arguments.deviceUID)'.",
+                    hint: "Call list_audio_devices to see the current UIDs."
+                )
+            }
+            let body = try JSONEncoder().encode(API.PutDefaultOutput(deviceUID: arguments.deviceUID))
+            let responseData = try await context.appClient.put("/v1/default-output", body)
+            let device = try JSONDecoder().decode(API.Device.self, from: responseData)
+            return MCPToolResult.ok(
+                summary: "System default output → \(device.name).",
+                payload: Payload(deviceUID: device.uid, name: device.name)
+            )
+        }
+    }
+
+    static func register(on server: Server, context: MCPToolContext) async -> Server.ToolRegistration {
+        return await server.addTool(
+            Tool(
+                name: name,
+                description: """
+                    Change the macOS system default output device, as System Settings ▸ Sound ▸ Output does. \
+                    Validates the deviceUID against list_audio_devices first. Rules that follow the system default \
+                    move with this change.
+                    """,
+                inputSchema: [
+                    "type": "object",
+                    "properties": ["deviceUID": ["type": "string", "description": "A device UID from list_audio_devices."]],
+                    "required": ["deviceUID"],
+                    "additionalProperties": false,
+                ]
+            ),
+            arguments: Arguments.self
+        ) { args, _ in await run(context: context, arguments: args) }
+    }
+}

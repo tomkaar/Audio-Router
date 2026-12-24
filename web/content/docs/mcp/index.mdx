@@ -1,0 +1,42 @@
+---
+title: MCP Server
+description: Let Claude Desktop, Cursor and other MCP clients route and adjust your audio.
+---
+
+Arlowe Audio Router ships an optional [Model Context Protocol](https://modelcontextprotocol.io/) server so AI clients — Claude Desktop, Cursor, any MCP-aware tool — can read your audio state and change it the same way the panel does: route an app to a device, change its volume, flip the system default output.
+
+The server runs **on your Mac** as a separate process your MCP client starts over stdio. Nothing about your audio or your prompts goes to Arlowe's servers (Arlowe has no servers), and only tiers you explicitly turn on do anything.
+
+<Callout type="warn" title="Every agent is different">
+  The examples and tool lists on these pages describe what the server advertises. What an agent chooses to call, and the order it calls things in, is up to the agent, its model, and its own system prompt. Results will vary — sometimes the agent decides to ask you a clarifying question first, sometimes it makes a change you didn't ask for. Treat the model's output as a draft and verify it in the panel or with `arlowe status`.
+</Callout>
+
+## Three permission tiers
+
+Opt-in, off by default, and granted one tier at a time:
+
+| Tier | What it grants | Example tools |
+|---|---|---|
+| **observe** | Read audio state only | `get_audio_state`, `list_applications`, `list_audio_devices`, `get_application` |
+| **adjust** | Change volumes and mutes | `set_application_volume`, `set_application_mute`, `set_system_volume`, `set_device_volume` |
+| **route** | Change which device an app plays on | `set_application_output`, `clear_application_output`, `set_default_output` |
+
+The `get_permissions` tool is always available so the model can discover what it's allowed to do before it tries something that would be refused. See [Permissions](/docs/mcp/permissions) for the full map.
+
+## Not for every workflow
+
+MCP is new, the behaviour of models is unpredictable, and audio can change in surprising ways. Keep in mind:
+
+- **Routing shifts can interrupt your music or a call** while the agent is thinking. Prefer narrow prompts that name the app and the device.
+- **A rushed agent might deny a tier it needs** and bail out. Running `arlowe mcp allow <tier>` at the start of a session is faster than having it ask.
+- **This is not an integration for shared Macs.** The socket is private to your user, but any process you run has the same access.
+
+## Next
+
+<Cards>
+  <Card title="Install" href="/docs/mcp/install">Add Arlowe to Claude Desktop, Cursor, or any stdio MCP client.</Card>
+  <Card title="Permissions" href="/docs/mcp/permissions">What each tier grants and how to toggle them.</Card>
+  <Card title="Tools" href="/docs/mcp/tools">Every tool, its arguments, and its structured result.</Card>
+  <Card title="Privacy" href="/docs/mcp/privacy">What the server does and does not send anywhere.</Card>
+  <Card title="Examples" href="/docs/mcp/examples">Illustrative prompts and the tool calls that typically follow.</Card>
+</Cards>

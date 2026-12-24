@@ -1,0 +1,110 @@
+---
+title: Install
+description: Add Arlowe to Claude Desktop, Cursor, or any other stdio MCP client.
+---
+
+The MCP server is a subcommand of Arlowe's command line tool: `arlowe mcp serve`. MCP clients launch it over stdio when you add it to their config. You never run it by hand.
+
+## 1. Make sure the `arlowe` command is installed
+
+```bash
+arlowe --version
+```
+
+Nothing? Follow [Install Command Line Tool](/docs/cli#install-command-line-tool). It also sets up tab completion.
+
+## 2. Turn MCP on
+
+The master switch is **off** by default. Enable it from either side:
+
+<Tabs items={["Panel", "Terminal"]}>
+  <Tab value="Panel">
+    Open Arlowe's menu bar panel, scroll to **MCP Server**, flip **Enable** on. A dialog asks you to confirm, then shows the three tier toggles below.
+  </Tab>
+  <Tab value="Terminal">
+    ```bash
+    arlowe mcp enable
+    arlowe mcp allow observe   # allow read-only tools
+    arlowe mcp allow adjust    # optional: volume and mute changes
+    arlowe mcp allow route     # optional: route-change tools
+    ```
+  </Tab>
+</Tabs>
+
+## 3. Copy the client config
+
+```bash
+arlowe mcp config
+```
+
+```json title="Output"
+{
+  "mcpServers": {
+    "arlowe": {
+      "command": "/path/to/arlowe-cli",
+      "args": ["mcp", "serve"]
+    }
+  }
+}
+```
+
+The `command` path is the absolute location of *this* binary on *this* Mac. A Debug build and an installed copy give different paths; always re-run `arlowe mcp config` on the machine the client runs on.
+
+## 4. Paste it into your MCP client
+
+<Tabs items={["Claude Desktop", "Cursor", "Other MCP clients"]}>
+  <Tab value="Claude Desktop">
+    Edit `~/Library/Application Support/Claude/claude_desktop_config.json`. Merge the `arlowe` server under the top-level `mcpServers` object:
+
+    ```json
+    {
+      "mcpServers": {
+        "arlowe": {
+          "command": "/Applications/Arlowe.app/Contents/Helpers/arlowe-cli",
+          "args": ["mcp", "serve"]
+        }
+      }
+    }
+    ```
+
+    Restart Claude Desktop. The tool icon in the composer should now show Arlowe's tools under the current permission tiers.
+  </Tab>
+  <Tab value="Cursor">
+    Edit `~/.cursor/mcp.json` the same way:
+
+    ```json
+    {
+      "mcpServers": {
+        "arlowe": {
+          "command": "/Applications/Arlowe.app/Contents/Helpers/arlowe-cli",
+          "args": ["mcp", "serve"]
+        }
+      }
+    }
+    ```
+
+    Reload Cursor.
+  </Tab>
+  <Tab value="Other MCP clients">
+    Any client that can launch an MCP server over stdio works. Give it:
+
+    - **Command:** the output of `arlowe mcp config | jq -r '.mcpServers.arlowe.command'`
+    - **Arguments:** `mcp` and `serve`
+    - **Transport:** stdio
+
+    The server speaks JSON-RPC 2.0 over stdin/stdout; stderr carries human-readable log lines.
+  </Tab>
+</Tabs>
+
+## 5. Confirm it worked
+
+Ask your agent: *"What Arlowe tools do you have?"* It should list them, or call `get_permissions` to find out.
+
+If it reports zero tools:
+- Run `arlowe mcp status` — the master switch has to be on and at least one tier allowed.
+- Check your client's MCP logs — restart it after editing the config.
+- Look at stderr from `arlowe mcp serve` by running it once by hand: it logs refusals to stderr.
+
+## Uninstall
+
+Remove the `arlowe` entry from your MCP client's config and restart the client. No files are left behind: the server is launched on demand and stops when stdin closes.

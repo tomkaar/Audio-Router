@@ -422,7 +422,7 @@ paths:
         content:
           application/json:
             schema: { $ref: "#/components/schemas/PutSettings" }
-            example: { showVolumeHUD: true, volumeHUDPosition: topMiddle }
+            example: { showVolumeHUD: true, volumeHUDPosition: topMiddle, mcp: { enabled: true, observe: true } }
       responses:
         "200":
           description: All the settings.
@@ -699,10 +699,23 @@ components:
 
     Settings:
       type: object
-      required: [showVolumeHUD, volumeHUDPosition]
+      required: [showVolumeHUD, volumeHUDPosition, mcp]
       properties:
         showVolumeHUD: { type: boolean, description: Show the app's own volume overlay for the keys it takes. }
         volumeHUDPosition: { $ref: "#/components/schemas/VolumeHUDPosition" }
+        mcp: { $ref: "#/components/schemas/MCPSettings" }
+
+    MCPSettings:
+      type: object
+      required: [enabled, observe, adjust, route]
+      description: |
+        MCP server opt-in flags. All default off. The CLI's `arlowe mcp serve` exits non-zero when `enabled` is
+        false, and advertises only the tools whose tier is on (`observe`, `adjust`, `route`). See /docs/mcp.
+      properties:
+        enabled: { type: boolean, description: Master switch for the MCP server. }
+        observe: { type: boolean, description: Read-only tools (get_audio_state, list_applications, list_audio_devices, get_application). }
+        adjust: { type: boolean, description: Level tools (set_application_volume, set_application_mute, set_system_volume, set_device_volume). }
+        route: { type: boolean, description: Routing tools (set_application_output, clear_application_output, set_default_output). }
 
     Artwork:
       type: object
@@ -766,6 +779,16 @@ components:
       properties:
         showVolumeHUD: { type: boolean }
         volumeHUDPosition: { $ref: "#/components/schemas/VolumeHUDPosition" }
+        mcp: { $ref: "#/components/schemas/PutMCPSettings" }
+
+    PutMCPSettings:
+      type: object
+      description: Partial update of `settings.mcp`. Each field left out keeps its value.
+      properties:
+        enabled: { type: boolean }
+        observe: { type: boolean }
+        adjust: { type: boolean }
+        route: { type: boolean }
 
     PutBrowserSession:
       type: object

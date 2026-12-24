@@ -10,6 +10,8 @@
 		AA0000000000000000000038 /* ArgumentParser in Frameworks */ = {isa = PBXBuildFile; productRef = AA0000000000000000000039 /* ArgumentParser */; };
 		AA0000000000000000000040 /* ArgumentParser in Frameworks */ = {isa = PBXBuildFile; productRef = AA0000000000000000000041 /* ArgumentParser */; };
 		AA0000000000000000000049 /* arlowe-cli in Embed Command Line Tool */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000030 /* arlowe-cli */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		AA0000000000000000000054 /* MCP in Frameworks */ = {isa = PBXBuildFile; productRef = AA0000000000000000000052 /* MCP */; };
+		AA0000000000000000000055 /* MCP in Frameworks */ = {isa = PBXBuildFile; productRef = AA0000000000000000000053 /* MCP */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -96,6 +98,11 @@
 			path = ArloweCLITests;
 			sourceTree = "<group>";
 		};
+		AA0000000000000000000050 /* MCP */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = MCP;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -118,6 +125,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				AA0000000000000000000038 /* ArgumentParser in Frameworks */,
+				AA0000000000000000000054 /* MCP in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -126,6 +134,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				AA0000000000000000000040 /* ArgumentParser in Frameworks */,
+				AA0000000000000000000055 /* MCP in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -139,6 +148,7 @@
 				AA0000000000000000000020 /* AudioEngine */,
 				AA0000000000000000000021 /* Shared */,
 				AA0000000000000000000032 /* CLI */,
+				AA0000000000000000000050 /* MCP */,
 				AA0000000000000000000006 /* ArloweTests */,
 				AA0000000000000000000033 /* ArloweCLITests */,
 				AA0000000000000000000003 /* Config */,
@@ -233,10 +243,12 @@
 			fileSystemSynchronizedGroups = (
 				AA0000000000000000000021 /* Shared */,
 				AA0000000000000000000032 /* CLI */,
+				AA0000000000000000000050 /* MCP */,
 			);
 			name = ArloweCLI;
 			packageProductDependencies = (
 				AA0000000000000000000039 /* ArgumentParser */,
+				AA0000000000000000000052 /* MCP */,
 			);
 			productName = ArloweCLI;
 			productReference = AA0000000000000000000030 /* arlowe-cli */;
@@ -258,10 +270,12 @@
 				AA0000000000000000000021 /* Shared */,
 				AA0000000000000000000032 /* CLI */,
 				AA0000000000000000000033 /* ArloweCLITests */,
+				AA0000000000000000000050 /* MCP */,
 			);
 			name = ArloweCLITests;
 			packageProductDependencies = (
 				AA0000000000000000000041 /* ArgumentParser */,
+				AA0000000000000000000053 /* MCP */,
 			);
 			productName = ArloweCLITests;
 			productReference = AA0000000000000000000031 /* ArloweCLITests.xctest */;
@@ -303,6 +317,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				AA000000000000000000004A /* XCRemoteSwiftPackageReference "swift-argument-parser" */,
+				AA0000000000000000000051 /* XCRemoteSwiftPackageReference "swift-sdk" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = AA0000000000000000000004 /* Products */;
@@ -657,6 +672,14 @@
 				minimumVersion = 1.8.2;
 			};
 		};
+		AA0000000000000000000051 /* XCRemoteSwiftPackageReference "swift-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/modelcontextprotocol/swift-sdk";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.0.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -669,6 +692,16 @@
 			isa = XCSwiftPackageProductDependency;
 			package = AA000000000000000000004A /* XCRemoteSwiftPackageReference "swift-argument-parser" */;
 			productName = ArgumentParser;
+		};
+		AA0000000000000000000052 /* MCP */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AA0000000000000000000051 /* XCRemoteSwiftPackageReference "swift-sdk" */;
+			productName = MCP;
+		};
+		AA0000000000000000000053 /* MCP */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AA0000000000000000000051 /* XCRemoteSwiftPackageReference "swift-sdk" */;
+			productName = MCP;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

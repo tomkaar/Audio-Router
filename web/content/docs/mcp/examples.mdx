@@ -1,0 +1,98 @@
+---
+title: Examples
+description: Illustrative prompts and the tool calls that typically follow.
+---
+
+Each box below is a prompt you can copy-paste into your MCP client, plus the sequence of tool calls a well-behaved agent is likely to make. These are illustrative — not guarantees. Every agent is different, models change over time, and your prompt's phrasing shifts things. If the agent asks you to clarify instead of acting, that's usually fine.
+
+<Callout type="warn" title="Results will vary">
+  The model picks which tools to call and in what order. It may skip steps that seem obvious, add steps you didn't ask for, or refuse the whole task. Keep an eye on the panel — `arlowe watch` in another terminal is a nice live reference.
+</Callout>
+
+## Observe
+
+<Scenario
+  title="See what's playing"
+  prompt="What apps are making sound right now, and where is each one playing?"
+  calls={[
+    { name: "get_audio_state", why: "one call tells it both the default output and every playing app" }
+  ]}
+/>
+
+<Scenario
+  title="Inspect one app's rule"
+  prompt="Does Spotify have a rule in Arlowe, and if so, which device does it play on?"
+  calls={[
+    { name: "list_applications", why: "to confirm Spotify's bundle id" },
+    { name: "get_application",   why: "with the id to retrieve the rule and its device", args: '{ "bundleId": "com.spotify.client" }' }
+  ]}
+/>
+
+## Adjust
+
+<Scenario
+  title="Mute Zoom while recording"
+  prompt="Mute Zoom's audio in Arlowe for now. I'll tell you when to bring it back."
+  calls={[
+    { name: "list_applications",     why: "to find Zoom's bundle id" },
+    { name: "set_application_mute",  why: "with mute set to true", args: '{ "bundleId": "us.zoom.xos", "muted": true }' }
+  ]}
+/>
+
+<Scenario
+  title="Drop Safari to 20%"
+  prompt="Lower Safari's volume to 20% but leave Music where it is."
+  calls={[
+    { name: "list_applications",       why: "to find Safari's bundle id" },
+    { name: "set_application_volume",  why: "volume 0.2 on Safari only", args: '{ "bundleId": "com.apple.Safari", "volume": 0.2 }' }
+  ]}
+/>
+
+<Scenario
+  title="Quieten the room"
+  prompt="Set the system volume to 30% and leave mute alone."
+  calls={[
+    { name: "set_system_volume", args: '{ "volume": 0.3 }' }
+  ]}
+/>
+
+## Route
+
+<Scenario
+  title="Send Spotify to the AirPods"
+  prompt="Route Spotify to my AirPods so I can keep working at my desk audio."
+  calls={[
+    { name: "list_audio_devices",      why: "to find the AirPods' UID" },
+    { name: "list_applications",       why: "to find Spotify's bundle id" },
+    { name: "set_application_output",  why: "Spotify → AirPods",
+      args: '{ "bundleId": "com.spotify.client", "deviceUID": "AppleBluetoothHeadphoneDevice-…" }' }
+  ]}
+/>
+
+<Scenario
+  title="Put Music back on the default output"
+  prompt="Stop routing Music — just let it play on whatever the system default is."
+  calls={[
+    { name: "clear_application_output", args: '{ "bundleId": "com.apple.Music" }' }
+  ]}
+/>
+
+<Scenario
+  title="Switch the whole Mac to the external speakers"
+  prompt="Make the Desk Speakers the system default output."
+  calls={[
+    { name: "list_audio_devices",  why: "to find the Desk Speakers' UID" },
+    { name: "set_default_output",  args: '{ "deviceUID": "AppleUSBAudioEngine-…-DeskSpeakers" }' }
+  ]}
+/>
+
+## Troubleshooting
+
+If a tool call fails, the response's `error.code` tells you which bucket the problem's in — the model usually knows how to recover:
+
+- `arlowe_not_running` — launch Arlowe. The agent's only recovery is to ask you to open it.
+- `unknown_app` — call `list_applications`; the agent may have guessed the bundle id.
+- `unknown_device` — call `list_audio_devices`; the device may have been unplugged.
+- `needs_rule` — the app has no rule, so there's no volume/mute to change. Route it first.
+- `arlowe_not_allowed` — the tier the model needs is off. `arlowe mcp allow <tier>` or flip it in the panel.
+- `arlowe_app_refused` — the App returned a specific error; the message spells out why (`invalid_body`, `device_not_found`, …).

@@ -34,6 +34,8 @@ struct StatusMenu: View {
             InputDevicesSection(model: model)
             rulesSection
             Divider()
+            MCPSection(model: model)
+            Divider()
             footer
         }
         .padding(14)

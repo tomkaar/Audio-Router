@@ -1,0 +1,49 @@
+import Foundation
+import MCP
+
+/// `clear_application_output`: remove an app's rule (Phase 16.9). The app plays untapped on the system default
+/// output again. Returns success even when the app had no rule — matching the API's 204-whether-or-not semantics.
+enum ClearApplicationOutputTool {
+    static let name = "clear_application_output"
+
+    struct Arguments: Decodable, Sendable {
+        let bundleId: String
+    }
+
+    struct Payload: Encodable, Sendable {
+        let bundleId: String
+        let hadRule: Bool
+    }
+
+    static func run(context: MCPToolContext, arguments: Arguments) async -> CallTool.Result {
+        await MCPToolResult.withApp(context) {
+            let state = try await context.appClient.fetchState()
+            let hadRule = state.rules.contains { $0.bundleId == arguments.bundleId }
+            try await context.appClient.delete("/v1/rules/\(percentEncode(arguments.bundleId))")
+            let payload = Payload(bundleId: arguments.bundleId, hadRule: hadRule)
+            let line = hadRule
+                ? "Rule for '\(arguments.bundleId)' removed; the app now plays on the system default."
+                : "No rule for '\(arguments.bundleId)'; nothing to remove."
+            return MCPToolResult.ok(summary: line, payload: payload)
+        }
+    }
+
+    static func register(on server: Server, context: MCPToolContext) async -> Server.ToolRegistration {
+        return await server.addTool(
+            Tool(
+                name: name,
+                description: """
+                    Remove one app's rule so it plays on the system default output. Succeeds even when the app had \
+                    no rule (idempotent). The response includes `hadRule` so callers can tell the two cases apart.
+                    """,
+                inputSchema: [
+                    "type": "object",
+                    "properties": ["bundleId": ["type": "string", "description": "The app's bundle id."]],
+                    "required": ["bundleId"],
+                    "additionalProperties": false,
+                ]
+            ),
+            arguments: Arguments.self
+        ) { args, _ in await run(context: context, arguments: args) }
+    }
+}

@@ -48,6 +48,10 @@ Allow it in System Settings ▸ Privacy & Security ▸ Automation ▸ Arlowe Aud
 
 Not a macOS permission: the browser shows what the extension may do when you load it. What it sees and sends is in [Browser Tabs](/docs/browser-tabs#what-the-extension-sees).
 
+## The MCP Server
+
+Not a macOS permission: an opt-in local server that lets an AI client (Claude Desktop, Cursor, …) read audio state and change it the way the panel does. Off by default; what it exposes is split into three tiers you turn on one at a time. Nothing goes online; no raw audio is ever sent. The MCP client is a separate question — what it does with the tool results and your prompt is governed by *its* vendor's policy. See [MCP Server ▸ Privacy](/docs/mcp/privacy) for the rest.
+
 ## Not Needed
 
 - **No microphone, camera, contacts or access to your files.** Arlowe Audio Router writes only its own `settings.json` and, for the browser extension, one file in each browser's folder.

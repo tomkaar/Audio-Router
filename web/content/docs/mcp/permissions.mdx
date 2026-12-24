@@ -1,0 +1,79 @@
+---
+title: Permissions
+description: The master switch, the three tiers, and how to toggle them.
+---
+
+Arlowe's MCP server has four flags, saved in `~/Library/Application Support/Arlowe/settings.json` under `settings.mcp`:
+
+```json
+{
+  "mcp": {
+    "enabled": false,
+    "observe": false,
+    "adjust": false,
+    "route": false
+  }
+}
+```
+
+All four default **off**. Any process you let launch `arlowe mcp serve` reads this file at startup and watches it for changes while it runs — flipping a tier in the panel updates the model's tool list within a second, no restart needed.
+
+## The master switch
+
+`enabled` gates the whole server. When it's off:
+
+- `arlowe mcp serve` logs a one-line reason to stderr and exits with a non-zero code. MCP clients surface that as a startup failure.
+- Any session running when you flip it off exits cleanly within a file-write cycle.
+
+Turning the master switch off without touching the tier flags keeps your tier choices for next time.
+
+## The three tiers
+
+Each tier is independent. Turn on only what the session needs.
+
+| Tier | Grants |
+|---|---|
+| **observe** | `get_audio_state`, `list_applications`, `list_audio_devices`, `get_application` |
+| **adjust** | `set_application_volume`, `set_application_mute`, `set_system_volume`, `set_device_volume` |
+| **route** | `set_application_output`, `clear_application_output`, `set_default_output` |
+
+The `get_permissions` tool is always available, even when every tier is off — the model needs a way to find out what it can do when its first few calls get denied.
+
+## Toggling them
+
+<Tabs items={["Panel", "Terminal"]}>
+  <Tab value="Panel">
+    Open the menu bar panel, scroll to **MCP Server**. Below the master switch, three sub-toggles:
+
+    - **Observe** — read-only tools
+    - **Adjust** — volume and mute changes
+    - **Route** — change which device an app plays on
+
+    Flipping a tier takes effect in any running MCP session within ~1 second.
+  </Tab>
+  <Tab value="Terminal">
+    ```bash
+    arlowe mcp status                 # show the current state
+    arlowe mcp enable                 # master on
+    arlowe mcp allow observe          # allow a tier
+    arlowe mcp allow adjust
+    arlowe mcp allow route
+    arlowe mcp deny adjust            # take a tier back
+    arlowe mcp disable                # master off
+    ```
+
+    The CLI writes through the running App's socket API, so panel and terminal stay in sync. See [`arlowe mcp`](/docs/cli/mcp).
+  </Tab>
+</Tabs>
+
+## What the model sees
+
+- `tools/list` returns only the tools your tiers currently allow — the model can't see or try to call anything beyond that.
+- `get_permissions` returns the current tier state plus a short description of each, so a well-prompted model asks for exactly what it needs when it needs it.
+- A per-call refusal (if the App somehow lost a tier between `tools/list` and the call) carries `error.code = "arlowe_not_allowed"`.
+
+## Scope and limits
+
+- **Per-user settings.** Settings live in your home folder and the socket is `0600` — only your user can read or write either.
+- **No fine-grained per-app gating from MCP.** Adjust lets the model change *any* app's volume; it can't be limited to, say, only Spotify. If you need that, keep the tier off and change things in the panel.
+- **No destructive scopes.** There is no "delete rule" tool; `clear_application_output` removes the rule, but Arlowe never deletes anything else.

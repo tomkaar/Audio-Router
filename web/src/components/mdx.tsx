@@ -4,6 +4,7 @@ import { Tab, Tabs } from 'fumadocs-ui/components/tabs';
 import type { MDXComponents } from 'mdx/types';
 import { Mermaid } from '@/components/mdx/mermaid';
 import { OpenApiDownload } from '@/components/mdx/openapi-download';
+import { Scenario } from '@/components/mdx/scenario';
 
 // The components the pages in content/docs can use without importing them.
 // Tabs: the Panel | Raycast | Terminal ways to do one task. Steps: numbered procedures.
@@ -13,6 +14,7 @@ export function getMDXComponents(components?: MDXComponents) {
     ...defaultMdxComponents,
     OpenApiDownload,
     Mermaid,
+    Scenario,
     Step,
     Steps,
     Tab,

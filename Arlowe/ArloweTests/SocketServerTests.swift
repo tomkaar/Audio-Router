@@ -80,6 +80,38 @@ enum UnixSocketClient {
     static func send(_ text: String, to path: String) async throws -> String {
         try await exchange(path: path, chunks: [Data(text.utf8)])
     }
+
+    /// Opens a socket, sends `request`, reads until `marker`, and returns the open fd. Caller must `close()` it.
+    /// For tests that need the client-side fd to stay alive while they poll the server.
+    static func openStreaming(_ request: String, from path: String, until marker: String) async throws -> Int32 {
+        try await Task.detached {
+            let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+            guard fd >= 0 else { throw Failure(description: "socket() failed") }
+            var timeout = timeval(tv_sec: 3, tv_usec: 0)
+            setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
+            var address = sockaddr_un()
+            address.sun_family = sa_family_t(AF_UNIX)
+            withUnsafeMutableBytes(of: &address.sun_path) { $0.copyBytes(from: path.utf8.prefix(103)) }
+            let connected = withUnsafePointer(to: &address) {
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                    connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+                }
+            }
+            guard connected == 0 else { close(fd); throw Failure(description: "connect() failed: errno \(errno)") }
+            _ = request.withCString { write(fd, $0, strlen($0)) }
+            var response = ""
+            var buffer = [UInt8](repeating: 0, count: 4096)
+            while !response.contains(marker) {
+                let count = read(fd, &buffer, buffer.count)
+                if count <= 0 {
+                    close(fd)
+                    throw Failure(description: "closed or timed out before \(marker.debugDescription); got \(response.debugDescription)")
+                }
+                response += String(decoding: buffer[0..<count], as: UTF8.self)
+            }
+            return fd
+        }.value
+    }
 }
 
 @MainActor
@@ -90,8 +122,11 @@ struct SocketServerTests {
     /// The stream `GET /v1/events` answers with; set by a test before the request.
     private let events = EventsBox()
 
-    private func makeServer(timeout: Duration = .seconds(5), keepAlive: Duration = .seconds(15)) -> SocketServer {
-        SocketServer(socketURL: socketURL, requestTimeout: timeout, keepAliveInterval: keepAlive) { [events] request in
+    private func makeServer(timeout: Duration = .seconds(5), keepAlive: Duration = .seconds(15),
+                            maxConnections: Int = 32, maxStreamingPendingBytes: Int = 256 * 1024) -> SocketServer {
+        SocketServer(socketURL: socketURL, requestTimeout: timeout, keepAliveInterval: keepAlive,
+                     maxConnections: maxConnections,
+                     maxStreamingPendingBytes: maxStreamingPendingBytes) { [events] request in
             if request.pathSegments == ["v1", "events"], let stream = events.stream {
                 return .eventStream(stream)
             }
@@ -246,6 +281,89 @@ struct SocketServerTests {
         await #expect(throws: SocketServer.StartError.pathTooLong(long.path)) {
             try await SocketServer(socketURL: long) { _ in HTTPResponse(status: .ok) }.start()
         }
+    }
+
+    /// A parent dir owned by us but wider than 0700 (a fresh install from before the private-dir guard inherits
+    /// `Application Support`'s default 0755) must be tightened to 0700 by `start()`, not refused — refusing would
+    /// strand every existing installation on a one-time chmod the user can't guess from the log line.
+    @Test func tightensExistingParentDirectoryToOhSevenHundred() async throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "arlowe-perm-\(UUID().uuidString.prefix(8))")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        _ = chmod(dir.path, 0o755)
+
+        let socket = dir.appending(path: "ctl.sock")
+        let server = SocketServer(socketURL: socket) { _ in HTTPResponse(status: .ok) }
+        try await server.start()
+        defer { server.stop() }
+
+        var info = stat()
+        #expect(lstat(dir.path, &info) == 0)
+        #expect((info.st_mode & 0o777) == 0o700)
+    }
+
+    /// Over the connection cap: the extra connections are cancelled before the server reads any request, so the
+    /// client sees an empty read / reset rather than an HTTP response.
+    @Test func dropsNewConnectionsPastTheConcurrencyCap() async throws {
+        let (stream, _) = AsyncStream.makeStream(of: String.self)
+        events.stream = stream
+        let server = makeServer(maxConnections: 2)  // tiny cap so we can hit it with two SSE streams
+        try await server.start()
+        defer { server.stop() }
+
+        // Two long-lived SSE connections take the two slots. Hold the client-side fds open so the server's
+        // connection count stays at 2 while we poke with a third attempt.
+        let fd1 = try await UnixSocketClient.openStreaming("GET /v1/events HTTP/1.1\r\n\r\n", from: socketURL.path, until: "200 OK")
+        let fd2 = try await UnixSocketClient.openStreaming("GET /v1/events HTTP/1.1\r\n\r\n", from: socketURL.path, until: "200 OK")
+        defer { close(fd1); close(fd2) }
+        try await waitUntil { server.connectionCount == 2 }
+
+        // The third attempt lands, is cancelled by the server, and comes back empty.
+        let response = try await UnixSocketClient.send("GET /v1/ping HTTP/1.1\r\n\r\n", to: socketURL.path)
+        #expect(response.isEmpty, "Expected the cancelled connection to read empty, got: \(response.debugDescription)")
+        #expect(server.connectionCount == 2)
+    }
+
+    /// Set the per-stream pending-write ceiling very low, push more than that at a client that has stopped reading,
+    /// and watch the server drop the subscriber instead of letting the queue grow without bound.
+    @Test func dropsSSESubscriberWhenPendingWritesCrossTheCeiling() async throws {
+        let (stream, continuation) = AsyncStream.makeStream(of: String.self)
+        events.stream = stream
+        let server = makeServer(maxStreamingPendingBytes: 2 * 1024)  // 2 KB ceiling for the test
+        try await server.start()
+        defer { server.stop() }
+
+        // Open the SSE stream and HOLD the client-side fd open without further reads. The server's pending-write
+        // queue grows as we push events and the kernel's send buffer fills.
+        let fd = try await UnixSocketClient.openStreaming("GET /v1/events HTTP/1.1\r\n\r\n", from: socketURL.path, until: "200 OK")
+        defer { close(fd) }
+        try await waitUntil { server.connectionCount == 1 }
+
+        // Push ~1 MB of events: well past both the kernel's SNDBUF and our 2 KB software ceiling. Once accounting
+        // crosses the ceiling, the exchange is closed and connectionCount drops to 0.
+        let kibEvent = HTTPResponse.event("state", data: String(repeating: "x", count: 1024))
+        for _ in 0..<1024 { continuation.yield(kibEvent) }
+
+        try await waitUntil { server.connectionCount == 0 }
+    }
+
+    /// Creating a fresh dir via `start()`: the directory must end up 0700 and the socket inside it must be 0600.
+    @Test func createsTheParentDirectoryAs0700() async throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "arlowe-fresh-\(UUID().uuidString.prefix(8))")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let socket = dir.appending(path: "ctl.sock")
+
+        let server = SocketServer(socketURL: socket) { _ in HTTPResponse(status: .ok) }
+        try await server.start()
+        defer { server.stop() }
+
+        var info = stat()
+        #expect(lstat(dir.path, &info) == 0)
+        #expect((info.st_mode & 0o777) == 0o700)
+        #expect(info.st_uid == getuid())
+
+        #expect(lstat(socket.path, &info) == 0)
+        #expect((info.st_mode & 0o777) == 0o600)
     }
 }
 

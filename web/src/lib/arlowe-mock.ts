@@ -103,7 +103,11 @@ export const sampleState = {
   systemVolume: { deviceUID: SPEAKERS, deviceName: "MacBook Pro Speakers", volume: 0.6, muted: false },
   activeAudioDevice: { deviceUID: EARPODS, deviceName: "Desk EarPods", isConnected: true, volume: 0.5, muted: false, volumeKeys: "active" },
   hiddenDevices: [{ deviceUID: MONITOR, deviceName: "LG ULTRAGEAR", isConnected: true }],
-  settings: { showVolumeHUD: true, volumeHUDPosition: "topRight" },
+  settings: {
+    showVolumeHUD: true,
+    volumeHUDPosition: "topRight",
+    mcp: { enabled: false, observe: false, adjust: false, route: false },
+  },
   inputDevices,
   hiddenInputs: [] as Array<unknown>,
   browserSessions: [
@@ -491,7 +495,18 @@ export function handleMockRequest(method: string, path: string, body?: string, q
       if (isResponse(put)) return put
       if (put.volumeHUDPosition !== undefined && !["topLeft", "topMiddle", "topRight"].includes(put.volumeHUDPosition as string))
         return fail(400, "invalid_body", 'Expected a JSON body like {"volumeHUDPosition": "topRight"}')
-      return ok({ ...sampleState.settings, ...put })
+      const mcpPatch = (put as { mcp?: unknown }).mcp
+      let mcp = sampleState.settings.mcp
+      if (mcpPatch !== undefined) {
+        if (!mcpPatch || typeof mcpPatch !== "object" || Array.isArray(mcpPatch))
+          return fail(400, "invalid_body", 'Expected `mcp` to be an object like {"enabled": true, "observe": true}')
+        for (const [key, value] of Object.entries(mcpPatch))
+          if (!["enabled", "observe", "adjust", "route"].includes(key) || (value !== undefined && typeof value !== "boolean"))
+            return fail(400, "invalid_body", 'Expected `mcp` to be an object like {"enabled": true, "observe": true}')
+        mcp = { ...mcp, ...(mcpPatch as Partial<typeof mcp>) }
+      }
+      const { mcp: _ignored, ...flat } = put as typeof put & { mcp?: unknown }
+      return ok({ ...sampleState.settings, ...flat, mcp })
     }
 
     case resource === "browsers" && segments.length === 4: {

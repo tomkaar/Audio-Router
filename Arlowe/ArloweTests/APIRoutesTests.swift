@@ -454,6 +454,33 @@ struct APIRoutesTests {
         #expect(try call("GET", "/v1/settings").status == .methodNotAllowed)
     }
 
+    @Test func mcpFlagsStartOffAndPutMergesEachField() throws {
+        #expect(try decode(API.State.self, try call("GET", "/v1/state")).settings.mcp == MCPSettings())
+
+        let enabled = try decode(API.Settings.self,
+                                 try call("PUT", "/v1/settings", body: #"{"mcp":{"enabled":true}}"#))
+        #expect(enabled.mcp == MCPSettings(enabled: true))
+        #expect(model.store.settings.mcp == MCPSettings(enabled: true))
+
+        let withObserve = try decode(API.Settings.self,
+                                     try call("PUT", "/v1/settings", body: #"{"mcp":{"observe":true}}"#))
+        #expect(withObserve.mcp == MCPSettings(enabled: true, observe: true))
+
+        let allOn = try decode(API.Settings.self,
+                               try call("PUT", "/v1/settings",
+                                        body: #"{"mcp":{"adjust":true,"route":true}}"#))
+        #expect(allOn.mcp == MCPSettings(enabled: true, observe: true, adjust: true, route: true))
+
+        let keptHUD = try decode(API.Settings.self, try call("PUT", "/v1/settings", body: #"{"mcp":{"enabled":false}}"#))
+        #expect(keptHUD.showVolumeHUD == true)  // Volume HUD field untouched by MCP patches
+        #expect(keptHUD.mcp.enabled == false && keptHUD.mcp.observe == true)
+    }
+
+    @Test func mcpFlagsInvalidBody() throws {
+        #expect(errorCode(try call("PUT", "/v1/settings", body: #"{"mcp":{"enabled":"yes"}}"#)) == "invalid_body")
+        #expect(errorCode(try call("PUT", "/v1/settings", body: #"{"mcp":"off"}"#)) == "invalid_body")
+    }
+
     // MARK: Hidden devices
 
     private func hiddenPath(_ uid: String) -> String {

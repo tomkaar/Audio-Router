@@ -355,11 +355,17 @@ extension AppModel {
     private func putSettings(body: Data) -> HTTPResponse {
         guard let put = try? JSONDecoder().decode(API.PutSettings.self, from: body) else {
             return .error(.badRequest, code: "invalid_body",
-                          message: #"Expected a JSON body like {"showVolumeHUD": false} or {"volumeHUDPosition": "topLeft"} (topLeft, topMiddle, topRight)"#)
+                          message: #"Expected a JSON body like {"showVolumeHUD": false}, {"volumeHUDPosition": "topLeft"} (topLeft, topMiddle, topRight), or {"mcp": {"enabled": true, "observe": true, "adjust": false, "route": false}}"#)
         }
         var updated = store.settings
         if let show = put.showVolumeHUD { updated.showVolumeHUD = show }
         if let position = put.volumeHUDPosition { updated.volumeHUDPosition = position }
+        if let mcp = put.mcp {
+            if let enabled = mcp.enabled { updated.mcp.enabled = enabled }
+            if let observe = mcp.observe { updated.mcp.observe = observe }
+            if let adjust = mcp.adjust { updated.mcp.adjust = adjust }
+            if let route = mcp.route { updated.mcp.route = route }
+        }
         do {
             try store.setSettings(updated)
         } catch {
@@ -369,7 +375,9 @@ extension AppModel {
     }
 
     private func settingsForAPI() -> API.Settings {
-        API.Settings(showVolumeHUD: store.settings.showVolumeHUD, volumeHUDPosition: store.settings.volumeHUDPosition)
+        API.Settings(showVolumeHUD: store.settings.showVolumeHUD,
+                     volumeHUDPosition: store.settings.volumeHUDPosition,
+                     mcp: store.settings.mcp)
     }
 
     // MARK: - PUT / DELETE /v1/devices/{deviceUID}/name

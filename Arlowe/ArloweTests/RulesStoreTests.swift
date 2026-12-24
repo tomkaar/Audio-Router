@@ -593,6 +593,43 @@ struct RulesStoreTests {
         #expect(store.settings == Settings(showVolumeHUD: false, volumeHUDPosition: .topRight))
     }
 
+    /// MCP flags round-trip through the file; missing or partial `mcp` object loads as defaults (all off).
+    @Test func mcpFlagsPersistAndLoadBack() throws {
+        let store = RulesStore(fileURL: fileURL)
+        try store.setSettings(Settings(mcp: MCPSettings(enabled: true, observe: true)))
+
+        let saved = try String(contentsOf: fileURL, encoding: .utf8)
+        #expect(saved.contains(#""mcp" : {"#))
+        #expect(saved.contains(#""enabled" : true"#))
+        #expect(saved.contains(#""observe" : true"#))
+
+        #expect(RulesStore(fileURL: fileURL).settings.mcp == MCPSettings(enabled: true, observe: true))
+
+        // Partial mcp object on disk: unknown fields missing are all false.
+        try write(#"{ "version": 1, "rules": [], "settings": { "showVolumeHUD": true, "volumeHUDPosition": "topRight", "mcp": { "enabled": true } } }"#)
+        #expect(RulesStore(fileURL: fileURL).settings.mcp == MCPSettings(enabled: true))
+
+        // No `mcp` key at all: all defaults.
+        try write(#"{ "version": 1, "rules": [], "settings": { "showVolumeHUD": true, "volumeHUDPosition": "topRight" } }"#)
+        #expect(RulesStore(fileURL: fileURL).settings.mcp == MCPSettings())
+    }
+
+    /// `MCPSettings.read(from:)` — the CLI's standalone disk read when the App isn't running.
+    @Test func mcpSettingsStandaloneRead() throws {
+        // Missing file → defaults, no throw.
+        let missing = fileURL.deletingLastPathComponent().appending(path: "absent.json")
+        #expect(MCPSettings.read(from: missing) == MCPSettings())
+
+        // Corrupt file → defaults (the CLI has nothing to do with a parse error here beyond "MCP disabled").
+        try write("{ this is not json")
+        #expect(MCPSettings.read(from: fileURL) == MCPSettings())
+
+        // A real file written by the store round-trips.
+        let store = RulesStore(fileURL: fileURL)
+        try store.setSettings(Settings(mcp: MCPSettings(enabled: true, observe: true, route: true)))
+        #expect(MCPSettings.read(from: fileURL) == MCPSettings(enabled: true, observe: true, route: true))
+    }
+
     @Test func corruptFileIsMovedAsideAndWeStartEmpty() throws {
         try write("{ this is not json")
         let store = RulesStore(fileURL: fileURL)

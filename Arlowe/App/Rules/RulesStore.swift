@@ -263,7 +263,19 @@ final class RulesStore {
     func setSettings(_ updated: Settings) throws {
         guard updated != settings else { return }
         try commit(settings: updated)
-        Log.rules.info("Settings saved: volume overlay \(updated.showVolumeHUD ? "on" : "off", privacy: .public), \(updated.volumeHUDPosition.rawValue, privacy: .public)")
+        let summary = mcpSummary(updated.mcp)
+        Log.rules.info("Settings saved: volume overlay \(updated.showVolumeHUD ? "on" : "off", privacy: .public), \(updated.volumeHUDPosition.rawValue, privacy: .public), MCP \(summary, privacy: .public)")
+    }
+
+    /// One-line summary of the MCP flags for the "Settings saved" log line: `"off"`, `"on (no tiers)"`,
+    /// or `"on (observe, adjust)"`.
+    private func mcpSummary(_ mcp: MCPSettings) -> String {
+        guard mcp.enabled else { return "off" }
+        var tiers: [String] = []
+        if mcp.observe { tiers.append("observe") }
+        if mcp.adjust  { tiers.append("adjust") }
+        if mcp.route   { tiers.append("route") }
+        return "on (\(tiers.isEmpty ? "no tiers" : tiers.joined(separator: ", ")))"
     }
 
     // MARK: - Persistence

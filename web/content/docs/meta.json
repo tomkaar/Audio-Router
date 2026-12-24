@@ -7,6 +7,7 @@
     "menu-bar-panel",
     "cli",
     "api",
+    "mcp",
     "settings-json",
     "permissions",
     "---Under the Hood---",

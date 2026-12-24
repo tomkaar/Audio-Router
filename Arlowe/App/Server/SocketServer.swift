@@ -30,12 +30,18 @@ final class SocketServer {
         case pathTooLong(String)
         case anotherInstanceRunning(String)
         case listenerFailed(String)
+        /// The socket's parent directory exists but isn't owned by us, or its mode isn't 0700. We refuse to start
+        /// rather than silently tighten it, because loose perms on this folder let any process on the box speak to
+        /// Arlowe's API, and that may be the sign of something worth investigating.
+        case directoryNotPrivate(path: String, mode: UInt16, ownerUID: UInt32)
 
         var description: String {
             switch self {
             case .pathTooLong(let path): "Socket path is too long for a Unix socket: \(path)"
             case .anotherInstanceRunning(let path): "Another Arlowe Audio Router is already serving \(path)"
             case .listenerFailed(let reason): "Couldn't open the API socket: \(reason)"
+            case .directoryNotPrivate(let path, let mode, let uid):
+                "The API socket's folder isn't private: \(path) is mode 0\(String(mode & 0o777, radix: 8)) (should be 0700), owner is \(uid == getuid() ? "yours" : "uid \(uid)"). Set it to 0700 and owned by you, then relaunch."
             }
         }
     }
@@ -48,16 +54,32 @@ final class SocketServer {
     private let handler: Handler
     private let requestTimeout: Duration
     private let keepAliveInterval: Duration
+    /// Hard upper bound on concurrent connections (Phase 16.4). SSE streams count against it. New accepts past the
+    /// cap are cancelled before a request lands, so there's no HTTP body for the client; the socket just resets.
+    private let maxConnections: Int
+    /// Soft upper bound on an SSE connection's pending-write queue (Phase 16.4). A client that stops reading has its
+    /// exchange closed when queued-but-unsent bytes cross this, to keep one stalled subscriber from growing our
+    /// memory indefinitely. Only streaming writes are tracked; one-shot responses are already bounded by their body
+    /// size (HTTPRequestParser.maxBodyBytes).
+    private let maxStreamingPendingBytes: Int
     private var listener: NWListener?
     private var exchanges: [ObjectIdentifier: Exchange] = [:]
 
+    /// Last time we emitted the "connection cap reached" warning. Rate-limit the log so a chatty client can't flood
+    /// the system log.
+    private var lastCapWarning: ContinuousClock.Instant?
+
     var isListening: Bool { listener != nil }
+    var connectionCount: Int { exchanges.count }
 
     init(socketURL: URL = SocketServer.defaultSocketURL, requestTimeout: Duration = .seconds(5),
-         keepAliveInterval: Duration = .seconds(15), handler: @escaping Handler) {
+         keepAliveInterval: Duration = .seconds(15), maxConnections: Int = 32,
+         maxStreamingPendingBytes: Int = 256 * 1024, handler: @escaping Handler) {
         self.socketURL = socketURL
         self.requestTimeout = requestTimeout
         self.keepAliveInterval = keepAliveInterval
+        self.maxConnections = maxConnections
+        self.maxStreamingPendingBytes = maxStreamingPendingBytes
         self.handler = handler
     }
 
@@ -70,7 +92,7 @@ final class SocketServer {
         guard path.utf8.count < MemoryLayout.size(ofValue: sockaddr_un().sun_path) else {
             throw StartError.pathTooLong(path)
         }
-        try? FileManager.default.createDirectory(at: socketURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Self.ensurePrivateDirectory(at: socketURL.deletingLastPathComponent().path)
         if FileManager.default.fileExists(atPath: path) {
             if Self.isAcceptingConnections(at: path) { throw StartError.anotherInstanceRunning(path) }
             unlink(path)  // stale: left by a crash or kill -9
@@ -142,8 +164,15 @@ final class SocketServer {
         let startedAt = ContinuousClock.now
         private(set) var isClosed = false
 
-        init(_ connection: NWConnection) {
+        /// Bytes handed to `connection.send` on this exchange whose completion hasn't fired yet. Only moved by
+        /// streaming writes (`send(_:)`); one-shot responses don't need the accounting.
+        private(set) var pendingStreamingBytes: Int = 0
+        /// When this exchange's pending-write queue is allowed to grow before we close it. 0 or negative = no cap.
+        private let maxPendingBytes: Int
+
+        init(_ connection: NWConnection, maxPendingBytes: Int = Int.max) {
             self.connection = connection
+            self.maxPendingBytes = maxPendingBytes
         }
 
         func close() {
@@ -166,19 +195,42 @@ final class SocketServer {
             })
         }
 
-        /// Writes part of a streamed response; a failed write (the client is gone) closes the exchange.
+        /// Writes part of a streamed response; a failed write (the client is gone) closes the exchange. Backpressure
+        /// (Phase 16.4): if our in-flight queue would cross `maxPendingBytes`, close immediately rather than let a
+        /// stalled subscriber grow memory without bound.
         func send(_ data: Data) {
             guard !isClosed else { return }
+            if maxPendingBytes > 0, pendingStreamingBytes + data.count > maxPendingBytes {
+                Log.api.warning("Dropping SSE subscriber: \(self.pendingStreamingBytes + data.count, privacy: .public) bytes queued, cap is \(self.maxPendingBytes, privacy: .public)")
+                close()
+                return
+            }
+            pendingStreamingBytes += data.count
             connection.send(content: data, completion: .contentProcessed { [weak self] error in
-                guard error != nil else { return }
-                MainActor.assumeIsolated { self?.close() }
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.pendingStreamingBytes = max(0, self.pendingStreamingBytes - data.count)
+                    if error != nil { self.close() }
+                }
             })
         }
     }
 
     private func accept(_ connection: NWConnection) {
+        if exchanges.count >= maxConnections {
+            // Over the cap: drop the new connection on the floor. The socket resets without an HTTP response (the
+            // request hasn't been read yet, and HTTP has no "429 Too Many Connections" that'd apply before any body
+            // on the wire). Warn at most once every 30 s.
+            connection.cancel()
+            let now = ContinuousClock.now
+            if lastCapWarning == nil || now - (lastCapWarning ?? now) >= .seconds(30) {
+                Log.api.warning("API connection cap reached (\(self.maxConnections, privacy: .public)); dropping new connections")
+                lastCapWarning = now
+            }
+            return
+        }
         let id = ObjectIdentifier(connection)
-        let exchange = Exchange(connection)
+        let exchange = Exchange(connection, maxPendingBytes: maxStreamingPendingBytes)
         exchanges[id] = exchange
 
         connection.stateUpdateHandler = { [weak self] state in
@@ -295,5 +347,48 @@ final class SocketServer {
         guard let fd = try? UnixSocket.connect(path: path) else { return false }
         close(fd)
         return true
+    }
+
+    // MARK: - Private-directory check
+
+    /// Makes sure the socket's parent folder exists, is owned by us, and has mode 0700. Creates it with the right
+    /// perms if it's missing; when it exists and is owned by us but wider than 0700, tightens it in place (a fresh
+    /// install from before this guard inherited `Application Support`'s default 0755, so refusing would strand
+    /// every existing user on a one-time chmod). Refuses only when the folder is owned by someone else, which is
+    /// the real security concern this check exists for.
+    nonisolated static func ensurePrivateDirectory(at path: String) throws {
+        var info = stat()
+        if lstat(path, &info) == 0 {
+            let isDir = (info.st_mode & S_IFMT) == S_IFDIR
+            let mode = info.st_mode & 0o777
+            guard isDir else {
+                throw StartError.directoryNotPrivate(path: path, mode: mode, ownerUID: info.st_uid)
+            }
+            guard info.st_uid == getuid() else {
+                throw StartError.directoryNotPrivate(path: path, mode: mode, ownerUID: info.st_uid)
+            }
+            if mode != 0o700 {
+                guard chmod(path, 0o700) == 0 else {
+                    throw StartError.listenerFailed("Couldn't tighten \(path) to 0700: \(String(cString: strerror(errno)))")
+                }
+            }
+            return
+        }
+        // Doesn't exist: create it, intermediates included, and chmod the leaf to 0700 (createDirectory's
+        // `attributes` applies only to the leaf). The intermediate `Application Support` is already there.
+        do {
+            try FileManager.default.createDirectory(
+                atPath: path, withIntermediateDirectories: true,
+                attributes: [.posixPermissions: NSNumber(value: 0o700)]
+            )
+        } catch {
+            throw StartError.listenerFailed("Couldn't create \(path): \(error.localizedDescription)")
+        }
+        // Verify what we just made matches (defence against a race between stat and createDirectory).
+        if lstat(path, &info) == 0 {
+            if (info.st_mode & 0o777) != 0o700 || info.st_uid != getuid() {
+                throw StartError.directoryNotPrivate(path: path, mode: info.st_mode & 0o777, ownerUID: info.st_uid)
+            }
+        }
     }
 }

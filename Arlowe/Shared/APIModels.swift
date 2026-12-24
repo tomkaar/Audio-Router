@@ -45,6 +45,14 @@ enum API {
         let showVolumeHUD: Bool
         /// Where that overlay shows: `topLeft`, `topMiddle` or `topRight` (the default).
         let volumeHUDPosition: VolumeHUDPosition
+        /// MCP server opt-in flags (Phase 16). Always written; all four default false.
+        let mcp: MCPSettings
+
+        init(showVolumeHUD: Bool, volumeHUDPosition: VolumeHUDPosition, mcp: MCPSettings = MCPSettings()) {
+            self.showVolumeHUD = showVolumeHUD
+            self.volumeHUDPosition = volumeHUDPosition
+            self.mcp = mcp
+        }
     }
 
     /// Body of `PUT /v1/devices/{deviceUID}/name`. Blank = macOS's name again (as `DELETE`).
@@ -56,6 +64,33 @@ enum API {
         let showVolumeHUD: Bool?
         /// A value other than the three positions fails decoding: `invalid_body`.
         let volumeHUDPosition: VolumeHUDPosition?
+        /// Partial MCP flag update: each sub-field left out keeps its value. The whole `mcp` object left out keeps
+        /// all four.
+        let mcp: PutMCPSettings?
+
+        init(showVolumeHUD: Bool? = nil,
+             volumeHUDPosition: VolumeHUDPosition? = nil,
+             mcp: PutMCPSettings? = nil) {
+            self.showVolumeHUD = showVolumeHUD
+            self.volumeHUDPosition = volumeHUDPosition
+            self.mcp = mcp
+        }
+    }
+
+    /// Partial update of `settings.mcp`: each field left out keeps its value. Separate from `MCPSettings` because
+    /// that one has concrete `Bool` fields (always present in the state); this one's are all optional.
+    struct PutMCPSettings: Codable, Equatable, Sendable {
+        let enabled: Bool?
+        let observe: Bool?
+        let adjust: Bool?
+        let route: Bool?
+
+        init(enabled: Bool? = nil, observe: Bool? = nil, adjust: Bool? = nil, route: Bool? = nil) {
+            self.enabled = enabled
+            self.observe = observe
+            self.adjust = adjust
+            self.route = route
+        }
     }
 
     /// A device hidden from the pickers. Hidden only from lists: rules routed to it, the system volume and the volume
