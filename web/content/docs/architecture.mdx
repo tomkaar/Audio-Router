@@ -1,0 +1,28 @@
+---
+title: Architecture
+icon: Boxes
+description: The four client surfaces, the one API, and the app that owns the audio.
+---
+
+Arlowe Audio Router has one place that decides anything — the menu bar app — and four places user intent can enter from. Every client speaks the same JSON over the same Unix domain socket; the app validates, routes and, after any change, pushes the whole state back on an SSE stream. The panel, Raycast and the terminal never disagree because they all read the same stream.
+
+<ArchitectureDiagram />
+
+## The Four Clients
+
+- **Terminal** — the `arlowe` command, shipped inside the app as `Contents/Helpers/arlowe-cli`. One file per subcommand; never touches CoreAudio or `settings.json`.
+- **AI clients** — Claude, Cursor and the like start `arlowe mcp` over stdio; the same binary serves MCP tools through the Swift MCP SDK.
+- **Raycast** — a TypeScript extension that opens the socket directly, without going through `arlowe-cli`.
+- **Browser** — a Chromium extension. Chrome starts the app itself as the extension's [native messaging](https://developer.chrome.com/docs/apps/nativeMessaging) host; that host forwards to the same socket.
+
+The CLI binary and the native host are *clients* too, drawn as a layer of their own because they translate a different wire format (shell args, stdio frames) into the socket's HTTP/JSON. Raycast skips that layer because it already speaks JSON.
+
+## The API
+
+A Unix domain socket at `ctl.sock` under the app's container. Plain HTTP/1.1 with JSON bodies, plus one long-lived endpoint — `GET /v1/events` — that re-sends the whole state after every change. See the [Socket API reference](/docs/api) for the full shape.
+
+## The App
+
+The menu bar app owns everything downstream of the API: the rules store (`settings.json`), the permission probe, the router, the taps, the aggregate devices, the volume keys, the browser-session index. No other process reads or writes audio, and no other process persists state.
+
+For the mechanism behind each piece — how process taps are set up, how the router decides what to start and stop, how browser tabs travel from the page to the panel, how the `arlowe` command plans a change — see [How It Works](/docs/how-it-works).
