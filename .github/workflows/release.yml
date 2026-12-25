@@ -191,9 +191,11 @@ jobs:
           SIGN_FLAGS=""
           [ "$IDENTITY" != "-" ] && SIGN_FLAGS="--timestamp"
           # DEVELOPMENT_TEAM applies to the main app and every SPM dependency: without it Xcode refuses to sign
-          # swift-crypto_Crypto and similar targets from a CLI build. Ad hoc signing (no .p12) needs no team.
+          # swift-crypto_Crypto and similar targets from a CLI build. CODE_SIGN_STYLE=Manual stops the SPM
+          # targets from falling back to automatic signing, which would conflict with the Developer ID identity.
+          # Ad hoc signing (no .p12) needs neither.
           TEAM_SETTING=()
-          [ -n "$TEAM" ] && TEAM_SETTING=(DEVELOPMENT_TEAM="$TEAM")
+          [ -n "$TEAM" ] && TEAM_SETTING=(DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Manual)
           # Command-line build settings beat the project's, so the version comes from the tag without editing
           # project.pbxproj. The build number is the run number: it only ever goes up.
           # CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO keeps Xcode from adding get-task-allow (lets a debugger attach),
