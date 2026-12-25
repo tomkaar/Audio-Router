@@ -50,27 +50,29 @@ enum SetDeviceVolumeTool {
         }
     }
 
+    static let tool = Tool(
+        name: name,
+        description: """
+            Set an output device's own volume and/or mute, as Control Center does for it. Validates the \
+            deviceUID against list_audio_devices before sending the change. Fails with `unknown_device` or \
+            `invalid_volume`.
+            """,
+        inputSchema: [
+            "type": "object",
+            "properties": [
+                "deviceUID": ["type": "string", "description": "The device's UID from list_audio_devices."],
+                "volume": ["type": "number", "minimum": 0, "maximum": 1],
+                "muted": ["type": "boolean"],
+            ],
+            "required": ["deviceUID"],
+            "additionalProperties": false,
+        ],
+        annotations: [.idempotent, .nonDestructive]
+    )
+
     static func register(on server: Server, context: MCPToolContext) async -> Server.ToolRegistration {
-        return await server.addTool(
-            Tool(
-                name: name,
-                description: """
-                    Set an output device's own volume and/or mute, as Control Center does for it. Validates the \
-                    deviceUID against list_audio_devices before sending the change. Fails with `unknown_device` or \
-                    `invalid_volume`.
-                    """,
-                inputSchema: [
-                    "type": "object",
-                    "properties": [
-                        "deviceUID": ["type": "string", "description": "The device's UID from list_audio_devices."],
-                        "volume": ["type": "number", "minimum": 0, "maximum": 1],
-                        "muted": ["type": "boolean"],
-                    ],
-                    "required": ["deviceUID"],
-                    "additionalProperties": false,
-                ]
-            ),
-            arguments: Arguments.self
-        ) { args, _ in await run(context: context, arguments: args) }
+        return await server.addTool(tool, arguments: Arguments.self) { args, _ in
+            await run(context: context, arguments: args)
+        }
     }
 }

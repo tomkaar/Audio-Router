@@ -35,23 +35,25 @@ enum SetDefaultOutputTool {
         }
     }
 
+    static let tool = Tool(
+        name: name,
+        description: """
+            Change the macOS system default output device, as System Settings ▸ Sound ▸ Output does. \
+            Validates the deviceUID against list_audio_devices first. Rules that follow the system default \
+            move with this change.
+            """,
+        inputSchema: [
+            "type": "object",
+            "properties": ["deviceUID": ["type": "string", "description": "A device UID from list_audio_devices."]],
+            "required": ["deviceUID"],
+            "additionalProperties": false,
+        ],
+        annotations: [.idempotent, .nonDestructive]
+    )
+
     static func register(on server: Server, context: MCPToolContext) async -> Server.ToolRegistration {
-        return await server.addTool(
-            Tool(
-                name: name,
-                description: """
-                    Change the macOS system default output device, as System Settings ▸ Sound ▸ Output does. \
-                    Validates the deviceUID against list_audio_devices first. Rules that follow the system default \
-                    move with this change.
-                    """,
-                inputSchema: [
-                    "type": "object",
-                    "properties": ["deviceUID": ["type": "string", "description": "A device UID from list_audio_devices."]],
-                    "required": ["deviceUID"],
-                    "additionalProperties": false,
-                ]
-            ),
-            arguments: Arguments.self
-        ) { args, _ in await run(context: context, arguments: args) }
+        return await server.addTool(tool, arguments: Arguments.self) { args, _ in
+            await run(context: context, arguments: args)
+        }
     }
 }

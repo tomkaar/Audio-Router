@@ -3,6 +3,7 @@ import { Step, Steps } from 'fumadocs-ui/components/steps';
 import { Tab, Tabs } from 'fumadocs-ui/components/tabs';
 import type { MDXComponents } from 'mdx/types';
 import { CliCommand, ExampleRequest, ExampleResponse } from '@/components/cli-command';
+import { ExampleInvocation, MCPTool } from '@/components/mcp-tool';
 import { Mermaid } from '@/components/mdx/mermaid';
 import { OpenApiDownload } from '@/components/mdx/openapi-download';
 import { Scenario } from '@/components/mdx/scenario';
@@ -16,6 +17,8 @@ export function getMDXComponents(components?: MDXComponents) {
     CliCommand,
     ExampleRequest,
     ExampleResponse,
+    MCPTool,
+    ExampleInvocation,
     OpenApiDownload,
     Mermaid,
     Scenario,

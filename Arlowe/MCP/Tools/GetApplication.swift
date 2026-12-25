@@ -57,24 +57,24 @@ enum GetApplicationTool {
         }
     }
 
+    static let tool = Tool(
+        name: name,
+        description: """
+            Look up one app by its bundle id and return its name, whether it's playing right now, and its \
+            Arlowe rule (destination, volume, mute, status) if it has one. Fails with error code \
+            'unknown_app' when the bundle id has no running process and no rule.
+            """,
+        inputSchema: [
+            "type": "object",
+            "properties": ["bundleId": ["type": "string", "description": "The app's bundle identifier, e.g. 'com.spotify.client'."]],
+            "required": ["bundleId"],
+            "additionalProperties": false,
+        ],
+        annotations: [.readOnly, .idempotent]
+    )
+
     static func register(on server: Server, context: MCPToolContext) async -> Server.ToolRegistration {
-        return await server.addTool(
-            Tool(
-                name: name,
-                description: """
-                    Look up one app by its bundle id and return its name, whether it's playing right now, and its \
-                    Arlowe rule (destination, volume, mute, status) if it has one. Fails with error code \
-                    'unknown_app' when the bundle id has no running process and no rule.
-                    """,
-                inputSchema: [
-                    "type": "object",
-                    "properties": ["bundleId": ["type": "string", "description": "The app's bundle identifier, e.g. 'com.spotify.client'."]],
-                    "required": ["bundleId"],
-                    "additionalProperties": false,
-                ]
-            ),
-            arguments: Arguments.self
-        ) { args, _ in
+        return await server.addTool(tool, arguments: Arguments.self) { args, _ in
             await run(context: context, arguments: args)
         }
     }

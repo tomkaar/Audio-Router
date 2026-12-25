@@ -40,17 +40,18 @@ enum ListAudioDevicesTool {
         }
     }
 
+    static let tool = Tool(
+        name: name,
+        description: """
+            List the output devices currently visible to macOS, with their UIDs, transport, default/hidden \
+            flags, and per-device volume/mute. Hidden devices are included so an existing rule routed to \
+            one can still be reported.
+            """,
+        inputSchema: ["type": "object", "properties": [:], "additionalProperties": false],
+        annotations: [.readOnly, .idempotent]
+    )
+
     static func register(on server: Server, context: MCPToolContext) async -> Server.ToolRegistration {
-        return await server.addTool(
-            Tool(
-                name: name,
-                description: """
-                    List the output devices currently visible to macOS, with their UIDs, transport, default/hidden \
-                    flags, and per-device volume/mute. Hidden devices are included so an existing rule routed to \
-                    one can still be reported.
-                    """,
-                inputSchema: ["type": "object", "properties": [:], "additionalProperties": false]
-            )
-        ) { _, _ in await run(context: context) }
+        return await server.addTool(tool) { _, _ in await run(context: context) }
     }
 }

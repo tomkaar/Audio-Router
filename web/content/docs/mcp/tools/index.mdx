@@ -1,0 +1,45 @@
+---
+title: Tools
+description: Every MCP tool Arlowe advertises, with its arguments and shape of the result.
+---
+
+Each tool returns both a short text summary (for text-first clients) and a structured JSON payload (for agents). Errors are returned as `isError: true` with a stable `error.code` so a well-prompted model can detect and recover.
+
+Tools are gated by three tiers — [`observe`](./observe), [`adjust`](./adjust) and [`route`](./route). A tool only appears in a client's `tools/list` when its tier is on. One tool is always available, below.
+
+<Cards>
+  <Card title="Observe" href="/docs/mcp/tools/observe" description="Read audio state — devices, apps, rules, volumes." />
+  <Card title="Adjust" href="/docs/mcp/tools/adjust" description="Change volumes and mutes on apps, the system, and devices." />
+  <Card title="Route" href="/docs/mcp/tools/route" description="Send an app's audio to a device, clear its route, or change the system default." />
+</Cards>
+
+## `get_permissions` [#tool-get_permissions]
+
+<MCPTool name="get_permissions">
+  Always available, regardless of which tiers are on. Call it when a tool call fails with `arlowe_not_allowed` to see what the user has to turn on. The structured payload lists every tier with its current `allowed` flag and the `settingPath` to flip, plus a flat `availableTools` list that mirrors `tools/list`.
+
+  <ExampleInvocation>
+  ```json
+  {
+    "name": "get_permissions",
+    "arguments": {}
+  }
+  ```
+  </ExampleInvocation>
+</MCPTool>
+
+## Error codes [#error-codes]
+
+| `error.code` | Meaning |
+|---|---|
+| `arlowe_not_running` | The Arlowe Audio Router App isn't running — nothing to read or change. |
+| `unknown_app` | The `bundleId` has no running process and no rule. |
+| `unknown_device` | The `deviceUID` isn't in the current device list. |
+| `invalid_volume` | A `volume` argument was outside 0–1, or `set_system_volume`/`set_device_volume` was called without either `volume` or `muted`. |
+| `needs_rule` | `set_application_volume`/`mute` was called for an app with no rule. |
+| `arlowe_app_refused` | The App returned a 4xx/5xx; the payload carries the App's own `code` and `message`. |
+| `arlowe_not_allowed` | The tool's tier was flipped off between `tools/list` and the call. Call `get_permissions` to find out which. |
+
+## Changing the list at runtime [#list-changed]
+
+The server sets the MCP `tools.listChanged` capability and emits `notifications/tools/list_changed` every time you flip a tier. Clients that honour that notification refresh their tool list within ~1 second of a toggle.

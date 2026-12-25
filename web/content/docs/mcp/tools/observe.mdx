@@ -1,0 +1,68 @@
+---
+title: Observe
+description: Read-only tools — audio state, apps, devices and rules.
+---
+
+Advertised only when `arlowe mcp allow observe` is on. Every tool here is marked `readOnly` + `idempotent` — safe to call any time.
+
+## `get_audio_state` [#tool-get_audio_state]
+
+<MCPTool name="get_audio_state">
+  Compact snapshot of Arlowe's current audio state: the system default output, system volume, the active device used by the volume keys, and the apps currently playing with the device they're routed to. The right first call for a model orienting itself.
+
+  <ExampleInvocation>
+  ```json
+  {
+    "name": "get_audio_state",
+    "arguments": {}
+  }
+  ```
+  </ExampleInvocation>
+</MCPTool>
+
+## `list_applications` [#tool-list_applications]
+
+<MCPTool name="list_applications">
+  Every app with an audio process in Arlowe right now, each with `bundleId`, `name`, `isPlaying`, and rule metadata (`ruleDeviceName`, `ruleStatus`) when a rule exists. Use this to find the bundle id for a later `adjust` or `route` call.
+
+  <ExampleInvocation>
+  ```json
+  {
+    "name": "list_applications",
+    "arguments": {}
+  }
+  ```
+  </ExampleInvocation>
+</MCPTool>
+
+## `list_audio_devices` [#tool-list_audio_devices]
+
+<MCPTool name="list_audio_devices">
+  Every output device macOS knows about: `deviceUID`, `name`, `transport`, `isDefault`, `volume`/`muted`, `isHidden`. Hidden devices are included so an existing rule routed to one can still be reported.
+
+  <ExampleInvocation>
+  ```json
+  {
+    "name": "list_audio_devices",
+    "arguments": {}
+  }
+  ```
+  </ExampleInvocation>
+</MCPTool>
+
+## `get_application` [#tool-get_application]
+
+<MCPTool name="get_application">
+  Returns details for one app, including its rule if it has one. Fails with `error.code = "unknown_app"` when the bundle id has no running process and no rule.
+
+  <ExampleInvocation>
+  ```json
+  {
+    "name": "get_application",
+    "arguments": {
+      "bundleId": "com.spotify.client"
+    }
+  }
+  ```
+  </ExampleInvocation>
+</MCPTool>

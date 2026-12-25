@@ -54,26 +54,28 @@ enum SetApplicationOutputTool {
         }
     }
 
+    static let tool = Tool(
+        name: name,
+        description: """
+            Route one app's audio to a specific output device. Creates the rule if missing, replaces the \
+            main destination if present. Pass `"default"` as deviceUID to make the rule follow the system \
+            default output. Fails with `unknown_device` for an unrecognised UID.
+            """,
+        inputSchema: [
+            "type": "object",
+            "properties": [
+                "bundleId": ["type": "string", "description": "The app's bundle id."],
+                "deviceUID": ["type": "string", "description": "A device UID from list_audio_devices, or the literal 'default' to follow the system default."],
+            ],
+            "required": ["bundleId", "deviceUID"],
+            "additionalProperties": false,
+        ],
+        annotations: [.idempotent, .nonDestructive]
+    )
+
     static func register(on server: Server, context: MCPToolContext) async -> Server.ToolRegistration {
-        return await server.addTool(
-            Tool(
-                name: name,
-                description: """
-                    Route one app's audio to a specific output device. Creates the rule if missing, replaces the \
-                    main destination if present. Pass `"default"` as deviceUID to make the rule follow the system \
-                    default output. Fails with `unknown_device` for an unrecognised UID.
-                    """,
-                inputSchema: [
-                    "type": "object",
-                    "properties": [
-                        "bundleId": ["type": "string", "description": "The app's bundle id."],
-                        "deviceUID": ["type": "string", "description": "A device UID from list_audio_devices, or the literal 'default' to follow the system default."],
-                    ],
-                    "required": ["bundleId", "deviceUID"],
-                    "additionalProperties": false,
-                ]
-            ),
-            arguments: Arguments.self
-        ) { args, _ in await run(context: context, arguments: args) }
+        return await server.addTool(tool, arguments: Arguments.self) { args, _ in
+            await run(context: context, arguments: args)
+        }
     }
 }

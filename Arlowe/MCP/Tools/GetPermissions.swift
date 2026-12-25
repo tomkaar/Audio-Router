@@ -12,20 +12,21 @@ enum GetPermissionsTool {
 
     /// Registers the tool on `server`. `context` is the snapshot captured at startup — replaced wholesale when
     /// permissions change live (16.10).
+    static let tool = Tool(
+        name: name,
+        description: """
+            List the Arlowe tools this client is currently allowed to call, and what the user has to turn on \
+            to grant more. Always safe to call. Call this when a tool call fails with 'arlowe_not_allowed' \
+            so you know what to ask the user for.
+            """,
+        inputSchema: ["type": "object", "properties": [:], "additionalProperties": false],
+        annotations: [.readOnly, .idempotent]
+    )
+
     static func register(on server: Server, context: MCPToolContext) async -> Server.ToolRegistration {
         let output = payload(for: context.settings)
         let summary = humanSummary(for: context.settings)
-        return await server.addTool(
-            Tool(
-                name: name,
-                description: """
-                    List the Arlowe tools this client is currently allowed to call, and what the user has to turn on \
-                    to grant more. Always safe to call. Call this when a tool call fails with 'arlowe_not_allowed' \
-                    so you know what to ask the user for.
-                    """,
-                inputSchema: ["type": "object", "properties": [:], "additionalProperties": false]
-            )
-        ) { _, _ in
+        return await server.addTool(tool) { _, _ in
             let encoded = try JSONEncoder.pretty.encode(output)
             let json = String(decoding: encoded, as: UTF8.self)
             let value = try JSONDecoder().decode(Value.self, from: encoded)

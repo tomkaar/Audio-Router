@@ -40,27 +40,29 @@ enum SetApplicationVolumeTool {
         }
     }
 
+    static let tool = Tool(
+        name: name,
+        description: """
+            Set the Arlowe rule's volume for one app, 0–1. Requires a rule to exist. Perceptual (0.5 sounds \
+            about half as loud). Does not unmute. Fails with `needs_rule` when the app has no rule and \
+            `invalid_volume` when out of range.
+            """,
+        inputSchema: [
+            "type": "object",
+            "properties": [
+                "bundleId": ["type": "string", "description": "The app's bundle id."],
+                "volume": ["type": "number", "minimum": 0, "maximum": 1, "description": "Rule volume, 0–1."],
+            ],
+            "required": ["bundleId", "volume"],
+            "additionalProperties": false,
+        ],
+        annotations: [.idempotent, .nonDestructive]
+    )
+
     static func register(on server: Server, context: MCPToolContext) async -> Server.ToolRegistration {
-        return await server.addTool(
-            Tool(
-                name: name,
-                description: """
-                    Set the Arlowe rule's volume for one app, 0–1. Requires a rule to exist. Perceptual (0.5 sounds \
-                    about half as loud). Does not unmute. Fails with `needs_rule` when the app has no rule and \
-                    `invalid_volume` when out of range.
-                    """,
-                inputSchema: [
-                    "type": "object",
-                    "properties": [
-                        "bundleId": ["type": "string", "description": "The app's bundle id."],
-                        "volume": ["type": "number", "minimum": 0, "maximum": 1, "description": "Rule volume, 0–1."],
-                    ],
-                    "required": ["bundleId", "volume"],
-                    "additionalProperties": false,
-                ]
-            ),
-            arguments: Arguments.self
-        ) { args, _ in await run(context: context, arguments: args) }
+        return await server.addTool(tool, arguments: Arguments.self) { args, _ in
+            await run(context: context, arguments: args)
+        }
     }
 }
 

@@ -41,17 +41,18 @@ enum ListApplicationsTool {
         }
     }
 
+    static let tool = Tool(
+        name: name,
+        description: """
+            List every app that currently has an audio process in Arlowe, with its bundle id, whether it's \
+            playing right now, and any rule Arlowe has for it. Use this to find the bundle id for a later \
+            adjust or route call.
+            """,
+        inputSchema: ["type": "object", "properties": [:], "additionalProperties": false],
+        annotations: [.readOnly, .idempotent]
+    )
+
     static func register(on server: Server, context: MCPToolContext) async -> Server.ToolRegistration {
-        return await server.addTool(
-            Tool(
-                name: name,
-                description: """
-                    List every app that currently has an audio process in Arlowe, with its bundle id, whether it's \
-                    playing right now, and any rule Arlowe has for it. Use this to find the bundle id for a later \
-                    adjust or route call.
-                    """,
-                inputSchema: ["type": "object", "properties": [:], "additionalProperties": false]
-            )
-        ) { _, _ in await run(context: context) }
+        return await server.addTool(tool) { _, _ in await run(context: context) }
     }
 }

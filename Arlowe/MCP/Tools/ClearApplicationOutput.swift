@@ -28,22 +28,24 @@ enum ClearApplicationOutputTool {
         }
     }
 
+    static let tool = Tool(
+        name: name,
+        description: """
+            Remove one app's rule so it plays on the system default output. Succeeds even when the app had \
+            no rule (idempotent). The response includes `hadRule` so callers can tell the two cases apart.
+            """,
+        inputSchema: [
+            "type": "object",
+            "properties": ["bundleId": ["type": "string", "description": "The app's bundle id."]],
+            "required": ["bundleId"],
+            "additionalProperties": false,
+        ],
+        annotations: [.idempotent, .nonDestructive]
+    )
+
     static func register(on server: Server, context: MCPToolContext) async -> Server.ToolRegistration {
-        return await server.addTool(
-            Tool(
-                name: name,
-                description: """
-                    Remove one app's rule so it plays on the system default output. Succeeds even when the app had \
-                    no rule (idempotent). The response includes `hadRule` so callers can tell the two cases apart.
-                    """,
-                inputSchema: [
-                    "type": "object",
-                    "properties": ["bundleId": ["type": "string", "description": "The app's bundle id."]],
-                    "required": ["bundleId"],
-                    "additionalProperties": false,
-                ]
-            ),
-            arguments: Arguments.self
-        ) { args, _ in await run(context: context, arguments: args) }
+        return await server.addTool(tool, arguments: Arguments.self) { args, _ in
+            await run(context: context, arguments: args)
+        }
     }
 }

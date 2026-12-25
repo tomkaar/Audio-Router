@@ -15,6 +15,6 @@ struct MCP: ParsableCommand {
             Context Protocol. Opt-in — the master switch lives in the panel's MCP Server section, or via a later \
             `arlowe mcp enable`, and defaults off.
             """,
-        subcommands: [Serve.self, Config.self, Status.self, Tools.self, Enable.self, Disable.self, Allow.self, Deny.self]
+        subcommands: [Serve.self, Config.self, Status.self, Tools.self, Enable.self, Disable.self, Allow.self, Deny.self, DumpTools.self]
     )
 }

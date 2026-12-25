@@ -1,0 +1,77 @@
+---
+title: Adjust
+description: Change volumes and mutes on apps, the system, and devices.
+---
+
+Advertised only when `arlowe mcp allow adjust` is on. Every tool here is `idempotent` and `non-destructive` — the change can be reversed by calling the tool again with the previous value.
+
+## `set_application_volume` [#tool-set_application_volume]
+
+<MCPTool name="set_application_volume">
+  Sets the Arlowe rule's volume for one app, 0–1 (perceptual — 0.5 sounds about half as loud). Requires a rule to exist: without one, the app plays untapped on the system default, so there's no Arlowe volume to change — fails with `needs_rule`. Does not unmute. Out-of-range returns `invalid_volume`.
+
+  <ExampleInvocation>
+  ```json
+  {
+    "name": "set_application_volume",
+    "arguments": {
+      "bundleId": "com.spotify.client",
+      "volume": 0.5
+    }
+  }
+  ```
+  </ExampleInvocation>
+</MCPTool>
+
+## `set_application_mute` [#tool-set_application_mute]
+
+<MCPTool name="set_application_mute">
+  Mutes or unmutes one app's rule. Independent of volume — unmuting brings the same level back. Same `needs_rule` guard as [`set_application_volume`](#tool-set_application_volume).
+
+  <ExampleInvocation>
+  ```json
+  {
+    "name": "set_application_mute",
+    "arguments": {
+      "bundleId": "com.spotify.client",
+      "muted": true
+    }
+  }
+  ```
+  </ExampleInvocation>
+</MCPTool>
+
+## `set_system_volume` [#tool-set_system_volume]
+
+<MCPTool name="set_system_volume">
+  Changes the default output device's own volume or mute, as the macOS volume slider does. At least one of `volume` (0–1) or `muted` is required; both are independent. Fails with `invalid_volume` when neither is given or `volume` is out of range.
+
+  <ExampleInvocation>
+  ```json
+  {
+    "name": "set_system_volume",
+    "arguments": {
+      "volume": 0.3
+    }
+  }
+  ```
+  </ExampleInvocation>
+</MCPTool>
+
+## `set_device_volume` [#tool-set_device_volume]
+
+<MCPTool name="set_device_volume">
+  Sets one output device's own volume and/or mute, as Control Center does. Validates the `deviceUID` against [`list_audio_devices`](./observe#tool-list_audio_devices) before sending the change; returns `unknown_device` or `invalid_volume` otherwise.
+
+  <ExampleInvocation>
+  ```json
+  {
+    "name": "set_device_volume",
+    "arguments": {
+      "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1",
+      "volume": 0.5
+    }
+  }
+  ```
+  </ExampleInvocation>
+</MCPTool>

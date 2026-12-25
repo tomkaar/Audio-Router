@@ -40,25 +40,27 @@ enum SetSystemVolumeTool {
         }
     }
 
+    static let tool = Tool(
+        name: name,
+        description: """
+            Set the macOS system volume and/or mute on the default output. At least one of `volume` (0–1) \
+            or `muted` is required; both are independent. Fails with `invalid_volume` when neither is given \
+            or `volume` is out of range.
+            """,
+        inputSchema: [
+            "type": "object",
+            "properties": [
+                "volume": ["type": "number", "minimum": 0, "maximum": 1],
+                "muted": ["type": "boolean"],
+            ],
+            "additionalProperties": false,
+        ],
+        annotations: [.idempotent, .nonDestructive]
+    )
+
     static func register(on server: Server, context: MCPToolContext) async -> Server.ToolRegistration {
-        return await server.addTool(
-            Tool(
-                name: name,
-                description: """
-                    Set the macOS system volume and/or mute on the default output. At least one of `volume` (0–1) \
-                    or `muted` is required; both are independent. Fails with `invalid_volume` when neither is given \
-                    or `volume` is out of range.
-                    """,
-                inputSchema: [
-                    "type": "object",
-                    "properties": [
-                        "volume": ["type": "number", "minimum": 0, "maximum": 1],
-                        "muted": ["type": "boolean"],
-                    ],
-                    "additionalProperties": false,
-                ]
-            ),
-            arguments: Arguments.self
-        ) { args, _ in await run(context: context, arguments: args) }
+        return await server.addTool(tool, arguments: Arguments.self) { args, _ in
+            await run(context: context, arguments: args)
+        }
     }
 }

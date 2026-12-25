@@ -39,25 +39,27 @@ enum SetApplicationMuteTool {
         }
     }
 
+    static let tool = Tool(
+        name: name,
+        description: """
+            Mute or unmute one app's rule. Independent of volume — unmuting brings the same level back. \
+            Fails with `needs_rule` when the app has no rule in Arlowe.
+            """,
+        inputSchema: [
+            "type": "object",
+            "properties": [
+                "bundleId": ["type": "string", "description": "The app's bundle id."],
+                "muted": ["type": "boolean", "description": "true to silence, false to restore sound."],
+            ],
+            "required": ["bundleId", "muted"],
+            "additionalProperties": false,
+        ],
+        annotations: [.idempotent, .nonDestructive]
+    )
+
     static func register(on server: Server, context: MCPToolContext) async -> Server.ToolRegistration {
-        return await server.addTool(
-            Tool(
-                name: name,
-                description: """
-                    Mute or unmute one app's rule. Independent of volume — unmuting brings the same level back. \
-                    Fails with `needs_rule` when the app has no rule in Arlowe.
-                    """,
-                inputSchema: [
-                    "type": "object",
-                    "properties": [
-                        "bundleId": ["type": "string", "description": "The app's bundle id."],
-                        "muted": ["type": "boolean", "description": "true to silence, false to restore sound."],
-                    ],
-                    "required": ["bundleId", "muted"],
-                    "additionalProperties": false,
-                ]
-            ),
-            arguments: Arguments.self
-        ) { args, _ in await run(context: context, arguments: args) }
+        return await server.addTool(tool, arguments: Arguments.self) { args, _ in
+            await run(context: context, arguments: args)
+        }
     }
 }

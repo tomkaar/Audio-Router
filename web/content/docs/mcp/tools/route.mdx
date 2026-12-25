@@ -1,0 +1,58 @@
+---
+title: Route
+description: Send an app's audio to a device, clear its route, or change the system default.
+---
+
+Advertised only when `arlowe mcp allow route` is on. Routing is reversible — every tool here is `idempotent` and `non-destructive`.
+
+## `set_application_output` [#tool-set_application_output]
+
+<MCPTool name="set_application_output">
+  Routes one app's audio to a specific output device. Creates the rule if missing, replaces the main destination if present. Pass the literal string `"default"` as `deviceUID` to make the rule follow the system default output. Fails with `unknown_device` for an unrecognised UID.
+
+  <ExampleInvocation>
+  ```json
+  {
+    "name": "set_application_output",
+    "arguments": {
+      "bundleId": "com.spotify.client",
+      "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1"
+    }
+  }
+  ```
+  </ExampleInvocation>
+</MCPTool>
+
+## `clear_application_output` [#tool-clear_application_output]
+
+<MCPTool name="clear_application_output">
+  Removes one app's rule so it plays on the system default output. Succeeds even when the app had no rule. The structured payload includes `hadRule` so the model can tell the two cases apart.
+
+  <ExampleInvocation>
+  ```json
+  {
+    "name": "clear_application_output",
+    "arguments": {
+      "bundleId": "com.spotify.client"
+    }
+  }
+  ```
+  </ExampleInvocation>
+</MCPTool>
+
+## `set_default_output` [#tool-set_default_output]
+
+<MCPTool name="set_default_output">
+  Changes the macOS system default output device, as System Settings ▸ Sound ▸ Output does. Validates the `deviceUID` against [`list_audio_devices`](./observe#tool-list_audio_devices) first; returns `unknown_device` otherwise. Rules that follow the system default move with this change.
+
+  <ExampleInvocation>
+  ```json
+  {
+    "name": "set_default_output",
+    "arguments": {
+      "deviceUID": "BuiltInSpeakerDevice"
+    }
+  }
+  ```
+  </ExampleInvocation>
+</MCPTool>

@@ -1,0 +1,260 @@
+[
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "readOnlyHint": true
+    },
+    "description": "List the Arlowe tools this client is currently allowed to call, and what the user has to turn on to grant more. Always safe to call. Call this when a tool call fails with 'arlowe_not_allowed' so you know what to ask the user for.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "name": "get_permissions",
+    "tier": "always"
+  },
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "readOnlyHint": true
+    },
+    "description": "Compact snapshot of Arlowe's current audio state: the system default output, system volume, the active device used by the volume keys, and the apps currently playing with the device they're routed to. Safe to call any time observe is allowed.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "name": "get_audio_state",
+    "tier": "observe"
+  },
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "readOnlyHint": true
+    },
+    "description": "List every app that currently has an audio process in Arlowe, with its bundle id, whether it's playing right now, and any rule Arlowe has for it. Use this to find the bundle id for a later adjust or route call.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "name": "list_applications",
+    "tier": "observe"
+  },
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "readOnlyHint": true
+    },
+    "description": "List the output devices currently visible to macOS, with their UIDs, transport, default/hidden flags, and per-device volume/mute. Hidden devices are included so an existing rule routed to one can still be reported.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "name": "list_audio_devices",
+    "tier": "observe"
+  },
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "readOnlyHint": true
+    },
+    "description": "Look up one app by its bundle id and return its name, whether it's playing right now, and its Arlowe rule (destination, volume, mute, status) if it has one. Fails with error code 'unknown_app' when the bundle id has no running process and no rule.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "bundleId": {
+          "description": "The app's bundle identifier, e.g. 'com.spotify.client'.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "bundleId"
+      ],
+      "type": "object"
+    },
+    "name": "get_application",
+    "tier": "observe"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "description": "Set the Arlowe rule's volume for one app, 0–1. Requires a rule to exist. Perceptual (0.5 sounds about half as loud). Does not unmute. Fails with `needs_rule` when the app has no rule and `invalid_volume` when out of range.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "bundleId": {
+          "description": "The app's bundle id.",
+          "type": "string"
+        },
+        "volume": {
+          "description": "Rule volume, 0–1.",
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "bundleId",
+        "volume"
+      ],
+      "type": "object"
+    },
+    "name": "set_application_volume",
+    "tier": "adjust"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "description": "Mute or unmute one app's rule. Independent of volume — unmuting brings the same level back. Fails with `needs_rule` when the app has no rule in Arlowe.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "bundleId": {
+          "description": "The app's bundle id.",
+          "type": "string"
+        },
+        "muted": {
+          "description": "true to silence, false to restore sound.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "bundleId",
+        "muted"
+      ],
+      "type": "object"
+    },
+    "name": "set_application_mute",
+    "tier": "adjust"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "description": "Set the macOS system volume and/or mute on the default output. At least one of `volume` (0–1) or `muted` is required; both are independent. Fails with `invalid_volume` when neither is given or `volume` is out of range.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "muted": {
+          "type": "boolean"
+        },
+        "volume": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "name": "set_system_volume",
+    "tier": "adjust"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "description": "Set an output device's own volume and/or mute, as Control Center does for it. Validates the deviceUID against list_audio_devices before sending the change. Fails with `unknown_device` or `invalid_volume`.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "deviceUID": {
+          "description": "The device's UID from list_audio_devices.",
+          "type": "string"
+        },
+        "muted": {
+          "type": "boolean"
+        },
+        "volume": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "deviceUID"
+      ],
+      "type": "object"
+    },
+    "name": "set_device_volume",
+    "tier": "adjust"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "description": "Route one app's audio to a specific output device. Creates the rule if missing, replaces the main destination if present. Pass `\"default\"` as deviceUID to make the rule follow the system default output. Fails with `unknown_device` for an unrecognised UID.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "bundleId": {
+          "description": "The app's bundle id.",
+          "type": "string"
+        },
+        "deviceUID": {
+          "description": "A device UID from list_audio_devices, or the literal 'default' to follow the system default.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "bundleId",
+        "deviceUID"
+      ],
+      "type": "object"
+    },
+    "name": "set_application_output",
+    "tier": "route"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "description": "Remove one app's rule so it plays on the system default output. Succeeds even when the app had no rule (idempotent). The response includes `hadRule` so callers can tell the two cases apart.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "bundleId": {
+          "description": "The app's bundle id.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "bundleId"
+      ],
+      "type": "object"
+    },
+    "name": "clear_application_output",
+    "tier": "route"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "description": "Change the macOS system default output device, as System Settings ▸ Sound ▸ Output does. Validates the deviceUID against list_audio_devices first. Rules that follow the system default move with this change.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "deviceUID": {
+          "description": "A device UID from list_audio_devices.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "deviceUID"
+      ],
+      "type": "object"
+    },
+    "name": "set_default_output",
+    "tier": "route"
+  }
+]

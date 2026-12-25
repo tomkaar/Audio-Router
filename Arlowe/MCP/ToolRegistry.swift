@@ -44,6 +44,60 @@ enum MCPToolRegistry {
         }
     }
 
+    /// Every tool name the registry knows, regardless of tier. Used by the docs snapshot (`arlowe mcp dump-tools`)
+    /// to emit every tool's metadata without starting the server. Keep in sync with `register(by:on:context:)`.
+    static let allToolNames: [String] = [
+        GetPermissionsTool.name,
+        GetAudioStateTool.name,
+        ListApplicationsTool.name,
+        ListAudioDevicesTool.name,
+        GetApplicationTool.name,
+        SetApplicationVolumeTool.name,
+        SetApplicationMuteTool.name,
+        SetSystemVolumeTool.name,
+        SetDeviceVolumeTool.name,
+        SetApplicationOutputTool.name,
+        ClearApplicationOutputTool.name,
+        SetDefaultOutputTool.name,
+    ]
+
+    /// The tool definition (name/description/inputSchema/annotations) for one tool, from its `static let tool` —
+    /// no server required. Used by the docs snapshot. Returns nil for an unknown name.
+    static func toolDefinition(for name: String) -> Tool? {
+        switch name {
+        case GetPermissionsTool.name: return GetPermissionsTool.tool
+        case GetAudioStateTool.name: return GetAudioStateTool.tool
+        case ListApplicationsTool.name: return ListApplicationsTool.tool
+        case ListAudioDevicesTool.name: return ListAudioDevicesTool.tool
+        case GetApplicationTool.name: return GetApplicationTool.tool
+        case SetApplicationVolumeTool.name: return SetApplicationVolumeTool.tool
+        case SetApplicationMuteTool.name: return SetApplicationMuteTool.tool
+        case SetSystemVolumeTool.name: return SetSystemVolumeTool.tool
+        case SetDeviceVolumeTool.name: return SetDeviceVolumeTool.tool
+        case SetApplicationOutputTool.name: return SetApplicationOutputTool.tool
+        case ClearApplicationOutputTool.name: return ClearApplicationOutputTool.tool
+        case SetDefaultOutputTool.name: return SetDefaultOutputTool.tool
+        default: return nil
+        }
+    }
+
+    /// Returns "always" for an ungated tool (e.g. `get_permissions`), otherwise the tier name required to advertise
+    /// it ("observe", "adjust", "route"). Derived from `advertisedNames(for:)` so it can't drift from the registry.
+    static func tier(for name: String) -> String {
+        let ungated = advertisedNames(for: MCPSettings(enabled: true))
+        if ungated.contains(name) { return "always" }
+        for tier in MCPSettings.Tier.allCases {
+            var s = MCPSettings(enabled: true)
+            switch tier {
+            case .observe: s.observe = true
+            case .adjust: s.adjust = true
+            case .route: s.route = true
+            }
+            if advertisedNames(for: s).contains(name) { return tier.rawValue }
+        }
+        return "unknown"
+    }
+
     /// The names of the tools the registry would advertise for a given settings snapshot. Mirrors what `register`
     /// actually adds to a `Server`; the two grow together as steps 16.7–16.9 land the per-tier tools. Used by
     /// `get_permissions` to tell the model what's reachable without round-tripping through the SDK's list endpoint.

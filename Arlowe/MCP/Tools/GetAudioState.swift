@@ -56,17 +56,18 @@ enum GetAudioStateTool {
         return parts.joined(separator: "; ")
     }
 
+    static let tool = Tool(
+        name: name,
+        description: """
+            Compact snapshot of Arlowe's current audio state: the system default output, system volume, the \
+            active device used by the volume keys, and the apps currently playing with the device they're \
+            routed to. Safe to call any time observe is allowed.
+            """,
+        inputSchema: ["type": "object", "properties": [:], "additionalProperties": false],
+        annotations: [.readOnly, .idempotent]
+    )
+
     static func register(on server: Server, context: MCPToolContext) async -> Server.ToolRegistration {
-        return await server.addTool(
-            Tool(
-                name: name,
-                description: """
-                    Compact snapshot of Arlowe's current audio state: the system default output, system volume, the \
-                    active device used by the volume keys, and the apps currently playing with the device they're \
-                    routed to. Safe to call any time observe is allowed.
-                    """,
-                inputSchema: ["type": "object", "properties": [:], "additionalProperties": false]
-            )
-        ) { _, _ in await run(context: context) }
+        return await server.addTool(tool) { _, _ in await run(context: context) }
     }
 }
