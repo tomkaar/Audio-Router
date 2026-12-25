@@ -1,11 +1,11 @@
 import type { BaseLayoutProps } from 'fumadocs-ui/layouts/shared';
-import { Globe } from 'lucide-react';
+import { Download, Globe } from 'lucide-react';
 import { ArloweIcon } from '@/components/arlowe-icon';
 import { REPO_URL } from '@/lib/links';
 import { appName, docsRoute } from './shared';
 
 // The docs' navbar and sidebar: the app icon and name (to the docs' first page), the
-// website, and the repository.
+// website, the downloads section on the home page, and the repository.
 export function baseOptions(): BaseLayoutProps {
   return {
     nav: {
@@ -17,7 +17,10 @@ export function baseOptions(): BaseLayoutProps {
       ),
       url: docsRoute,
     },
-    links: [{ text: 'Website', url: '/', icon: <Globe /> }],
+    links: [
+      { text: 'Website', url: '/', icon: <Globe /> },
+      { text: 'Download', url: '/#download', icon: <Download /> },
+    ],
     githubUrl: REPO_URL,
   };
 }

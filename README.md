@@ -21,7 +21,7 @@ Per-app audio output for macOS: Music in the EarPods while Safari plays on the s
 macOS has no setting for this. Arlowe Audio Router adds one, with a small menu bar app that does the routing and
 optional extensions for Raycast and Chrome. Requires macOS 26 or later.
 
-[Website](https://arlowe.app) · [Docs](https://arlowe.app/docs) · [Quick Start](https://arlowe.app/docs/quick-start) · [Permissions and Privacy](https://arlowe.app/docs/permissions) · [Download](https://arlowe.app/#downloads)
+[Website](https://arlowe.app) · [Docs](https://arlowe.app/docs) · [Quick Start](https://arlowe.app/docs/quick-start) · [Permissions and Privacy](https://arlowe.app/docs/permissions) · [Download](https://arlowe.app/#download)
 
 ## Features
 
