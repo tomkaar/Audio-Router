@@ -61,34 +61,12 @@ struct StatusDetailsMenu: View {
         .help("Details")
     }
 
-    /// The `arlowe` command: where it stands, then Install (also to point it at this copy) and Uninstall. The `…`:
-    /// both ask for the administrator password.
+    /// Diagnostic-only line for the `arlowe` command: where the link points, and the last error if any. The actual
+    /// Install / Uninstall buttons live in the panel's `CLISection`.
     @ViewBuilder private var commandLineToolItems: some View {
-        let tool = model.commandLineTool
         Text(verbatim: "Command line tool: \(commandLineToolLine)")
-        // Installing links *this* copy; from a build folder that link breaks with the next clean build.
-        if tool.status != .installed, tool.status != .notOurs,
-           !LaunchAtLogin.isInstalled(bundlePath: Bundle.main.bundlePath) {
-            Text("This copy runs from a build folder: install from the copy in /Applications")
-        }
-        if let error = tool.lastError {
+        if let error = model.commandLineTool.lastError {
             Text(verbatim: "⚠ \(error)")
-        }
-        switch tool.status {
-        case .notInstalled, .otherCopy:
-            Button(tool.status == .notInstalled ? "Install Command Line Tool…" : "Point arlowe at This Copy…") {
-                Task { await tool.install() }
-            }
-            .disabled(tool.isWorking || !tool.isAvailable)
-        case .installed, .notOurs:
-            EmptyView()
-        }
-        switch tool.status {
-        case .installed, .otherCopy:
-            Button("Uninstall Command Line Tool…") { Task { await tool.uninstall() } }
-                .disabled(tool.isWorking)
-        case .notInstalled, .notOurs:
-            EmptyView()
         }
     }
 

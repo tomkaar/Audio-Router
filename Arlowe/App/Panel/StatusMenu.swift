@@ -35,6 +35,7 @@ struct StatusMenu: View {
             rulesSection
             Divider()
             MCPSection(model: model)
+            CLISection(model: model)
             Divider()
             footer
         }
