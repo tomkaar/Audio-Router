@@ -21,6 +21,7 @@ enum Collapsible {
         static let routedApps = Key(rawValue: "routedAppsCollapsed")
         static let mcpServer = Key(rawValue: "mcpServerCollapsed")
         static let commandLineTool = Key(rawValue: "commandLineToolCollapsed")
+        static let volumeOverlay = Key(rawValue: "volumeOverlayCollapsed")
 
         /// A browser's section (13.5), by `BrowserPanel.Group.id`, its bundle ID:
         /// "browserCollapsed.com.google.Chrome". Kept when the browser quits, so the section comes back as it was.
