@@ -1,21 +1,18 @@
-# TanStack Start + shadcn/ui
+# arlowe.app
 
-This is a template for a new TanStack Start project with React, TypeScript, and shadcn/ui.
+The Arlowe Audio Router website and documentation, served at [arlowe.app](https://arlowe.app). Built with [TanStack Start](https://tanstack.com/start), [Fumadocs](https://fumadocs.vercel.app) for the docs, and [shadcn/ui](https://ui.shadcn.com) for the components.
 
-## Adding components
-
-To add components to your app, run the following command:
-
-```bash
-npx shadcn@latest add button
+```sh
+npm install
+npm run dev          # localhost:3000
+npm run build
+npm run check        # lint + typecheck
 ```
 
-This will place the ui components in the `components` directory.
+## Where things live
 
-## Using components
-
-To use the components in your app, import them as follows:
-
-```tsx
-import { Button } from "@/components/ui/button";
-```
+- `content/docs/` — docs pages (MDX). Each folder's `meta.json` orders its pages in the sidebar; `docs/meta.json` sets the top-level groups.
+- `src/components/` — site components (hero, features, extensions, downloads, panel tour, FAQ).
+- `src/routes/` — file-based routing: `_site/*` for the marketing site, `docs/*` for the docs.
+- `openapi.yaml` — the socket API's contract, rendered at `/docs/api`.
+- `assets/images/` — composed site images. `public/screenshots/` — raw app screenshots used in docs and the README.
