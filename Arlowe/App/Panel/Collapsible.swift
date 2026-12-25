@@ -19,6 +19,7 @@ enum Collapsible {
         static let outputDevices = Key(rawValue: "outputDevicesCollapsed")
         static let inputDevices = Key(rawValue: "inputDevicesCollapsed")
         static let routedApps = Key(rawValue: "routedAppsCollapsed")
+        static let mcpServer = Key(rawValue: "mcpServerCollapsed")
 
         /// A browser's section (13.5), by `BrowserPanel.Group.id`, its bundle ID:
         /// "browserCollapsed.com.google.Chrome". Kept when the browser quits, so the section comes back as it was.
@@ -27,6 +28,13 @@ enum Collapsible {
 
     static func isCollapsed(_ key: Key) -> Bool {
         UserDefaults.standard.bool(forKey: key.rawValue)
+    }
+
+    /// Like `isCollapsed(_:)` but returns `default` when the key has never been written. Use for sections that
+    /// should start collapsed (MCP Server): a plain `bool(forKey:)` would read `false` and show them expanded.
+    static func isCollapsed(_ key: Key, default fallback: Bool) -> Bool {
+        if UserDefaults.standard.object(forKey: key.rawValue) == nil { return fallback }
+        return UserDefaults.standard.bool(forKey: key.rawValue)
     }
 
     static func save(_ isCollapsed: Bool, _ key: Key) {
