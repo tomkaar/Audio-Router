@@ -32,7 +32,7 @@ export function Scenario({ title, prompt, calls }: ScenarioProps) {
       <h3 className="text-lg font-semibold mb-3">{title}</h3>
       <p className="text-sm text-fd-muted-foreground mb-2">You type:</p>
       <CodeBlock>
-        <Pre>{prompt}</Pre>
+        <Pre className="px-4 py-1">{prompt}</Pre>
       </CodeBlock>
       <p className="text-sm text-fd-muted-foreground mt-4 mb-2">Illustrative tool calls:</p>
       <ol className="space-y-2 pl-6 list-decimal marker:text-fd-muted-foreground">
