@@ -1,5 +1,5 @@
 {
   "title": "CLI",
   "icon": "Terminal",
-  "pages": ["status", "watch", "apps", "devices", "inputs", "keys", "settings", "mcp"]
+  "pages": ["install", "commands"]
 }

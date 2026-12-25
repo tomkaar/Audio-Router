@@ -1,0 +1,4 @@
+{
+  "title": "Commands",
+  "pages": ["index", "status", "watch", "apps", "devices", "inputs", "keys", "settings", "mcp"]
+}

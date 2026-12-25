@@ -8,7 +8,7 @@ A change is anything Arlowe Audio Router sees: a volume key, a slider in the pan
 ## Watch the status [#arlowe-watch]
 
 <CliCommand command="watch">
-  Redraws the [status](/docs/cli/status) screen after every change, until Ctrl-C. Piped into a file or another command, frames follow each other under a line with their time, so the output reads as a log.
+  Redraws the [status](/docs/cli/commands/status) screen after every change, until Ctrl-C. Piped into a file or another command, frames follow each other under a line with their time, so the output reads as a log.
 
   `--json` sends one line of JSON per change: the whole state (`GET /v1/state`), sent at once on connect and then after every change. Each line reaches the next command as it happens.
 

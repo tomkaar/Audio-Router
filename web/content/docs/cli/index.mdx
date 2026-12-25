@@ -3,16 +3,11 @@ title: CLI
 description: How the arlowe command names things, what it prints, its exit codes and versions.
 ---
 
-`arlowe help <command>` or `arlowe <command> --help` explains each one in the terminal. Installing it is in [Using the Terminal](/docs/terminal).
+`arlowe help <command>` or `arlowe <command> --help` explains each one in the terminal.
 
 <Cards>
-  <Card title="Status" href="/docs/cli/status" description="Whether the app runs, and what it's doing." />
-  <Card title="Watch" href="/docs/cli/watch" description="The status again after every change, or a stream of JSON." />
-  <Card title="Apps" href="/docs/cli/apps" description="List apps, set their volume, mute them, and choose where they play." />
-  <Card title="Devices" href="/docs/cli/devices" description="List output devices, pick the default, set their own volume, hide and rename them." />
-  <Card title="Inputs" href="/docs/cli/inputs" description="List microphones, pick the default input, set their level, hide and rename them." />
-  <Card title="Volume Keys" href="/docs/cli/keys" description="Choose the device the volume keys control." />
-  <Card title="Settings" href="/docs/cli/settings" description="The volume overlay: on or off, and where it shows." />
+  <Card title="Install" href="/docs/cli/install" description="Install the arlowe command and set up Tab completion." />
+  <Card title="Commands" href="/docs/cli/commands" description="Every arlowe subcommand, one per page." />
 </Cards>
 
 <Callout title="The examples come from a sample Mac">
@@ -83,17 +78,3 @@ Note: arlowe 0.5.0, app 0.4.1. Restart Arlowe Audio Router to update it.
 ```
 
 A command that needs a newer app than the one running says so, and changes nothing.
-
-## Installing by Hand
-
-**⋯ ▸ Install Command Line Tool…** in the panel makes these two links. To make them yourself:
-
-```bash
-sudo mkdir -p /usr/local/bin /usr/local/share/zsh/site-functions
-sudo ln -sf /Applications/Arlowe.app/Contents/Helpers/arlowe-cli /usr/local/bin/arlowe
-sudo ln -sf /Applications/Arlowe.app/Contents/Resources/Completions/_arlowe /usr/local/share/zsh/site-functions/_arlowe
-```
-
-**Uninstall Command Line Tool…** in the same menu removes both. If `/usr/local/bin/arlowe` is another program, Arlowe Audio Router leaves it alone and says so.
-
-The completion scripts can also be printed with `arlowe --generate-completion-script zsh`, `bash` or `fish`.

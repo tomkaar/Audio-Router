@@ -1,0 +1,69 @@
+---
+title: Install
+icon: Download
+description: Install the arlowe command and set up Tab completion in your shell.
+---
+
+The `arlowe` command comes inside Arlowe Audio Router: installing it makes a link into `/Applications/Arlowe.app`, so updating the app updates the command too.
+
+## Installing from the Panel
+
+In the panel, click **⋯ ▸ Install Command Line Tool…** and enter your administrator password. Then, in a new terminal:
+
+```bash
+arlowe status
+```
+
+```text title="Output"
+Arlowe Audio Router 0.5.0 · permission granted
+Output   EarPods 60%
+Input    MacBook Pro Microphone 60%
+Routed   Music → MacBook Pro Speakers 100% · not running
+         Spotify → EarPods 60% · ▶ playing
+```
+
+Install it from the copy in `/Applications`: a link into Xcode's build folder breaks with the next clean build. The ⋯ menu shows whether it's installed, and fixes a link that points at another copy.
+
+## Installing by Hand
+
+The panel menu makes these two links. To make them yourself:
+
+```bash
+sudo mkdir -p /usr/local/bin /usr/local/share/zsh/site-functions
+sudo ln -sf /Applications/Arlowe.app/Contents/Helpers/arlowe-cli /usr/local/bin/arlowe
+sudo ln -sf /Applications/Arlowe.app/Contents/Resources/Completions/_arlowe /usr/local/share/zsh/site-functions/_arlowe
+```
+
+## Uninstalling
+
+**⋯ ▸ Uninstall Command Line Tool…** in the same menu removes both links. If `/usr/local/bin/arlowe` is another program, Arlowe Audio Router leaves it alone and says so.
+
+## Tab Completion
+
+Tab completes commands, options, and the names of your apps and devices: `arlowe apps route spo` then Tab gives `Spotify`.
+
+<Tabs items={['zsh', 'bash', 'fish']}>
+  <Tab value="zsh">
+    Works after installing. If Tab offers nothing in a new terminal, clear zsh's completion cache:
+
+    ```bash
+    rm -f ~/.zcompdump*; exec zsh
+    ```
+  </Tab>
+  <Tab value="bash">
+    Add to `~/.bashrc` or `~/.bash_profile`:
+
+    ```bash
+    source /Applications/Arlowe.app/Contents/Resources/Completions/arlowe.bash
+    ```
+  </Tab>
+  <Tab value="fish">
+    Not tested:
+
+    ```bash
+    ln -s /Applications/Arlowe.app/Contents/Resources/Completions/arlowe.fish ~/.config/fish/completions/arlowe.fish
+    ```
+  </Tab>
+</Tabs>
+
+Names come from the running app: while it isn't running, Tab offers no names. The completion scripts can also be printed with `arlowe --generate-completion-script zsh`, `bash` or `fish`.
