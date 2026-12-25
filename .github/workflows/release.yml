@@ -170,14 +170,30 @@ jobs:
             exit 1
           fi
 
+          # SPM dependencies (swift-crypto etc.) also go through code signing, and Xcode refuses to sign them
+          # without a team, even when the main app sets one in project.pbxproj. The ten-character team ID lives in
+          # the identity's common name, like "Developer ID Application: Name (ABC1234567)"; pull it out and hand
+          # it to xcodebuild as DEVELOPMENT_TEAM so every target gets it.
+          TEAM="$(grep -oE '\([A-Z0-9]{10}\)' <<<"$IDENTITIES" | head -1 | tr -d '()')"
+          if [ -z "$TEAM" ]; then
+            echo "::error::Could not extract the team ID from the signing identity"
+            exit 1
+          fi
+          echo "team=$TEAM" >> "$GITHUB_OUTPUT"
+
       - name: Build
         env:
           IDENTITY: ${{ steps.signing.outputs.identity }}
+          TEAM: ${{ steps.signing.outputs.team }}
         run: |
           xcodebuild -version
           # A secure timestamp: notarization requires one. An ad hoc signature can't have one.
           SIGN_FLAGS=""
           [ "$IDENTITY" != "-" ] && SIGN_FLAGS="--timestamp"
+          # DEVELOPMENT_TEAM applies to the main app and every SPM dependency: without it Xcode refuses to sign
+          # swift-crypto_Crypto and similar targets from a CLI build. Ad hoc signing (no .p12) needs no team.
+          TEAM_SETTING=()
+          [ -n "$TEAM" ] && TEAM_SETTING=(DEVELOPMENT_TEAM="$TEAM")
           # Command-line build settings beat the project's, so the version comes from the tag without editing
           # project.pbxproj. The build number is the run number: it only ever goes up.
           # CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO keeps Xcode from adding get-task-allow (lets a debugger attach),
@@ -187,6 +203,7 @@ jobs:
             MARKETING_VERSION="$VERSION" \
             CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
             CODE_SIGN_IDENTITY="$IDENTITY" \
+            "${TEAM_SETTING[@]}" \
             OTHER_CODE_SIGN_FLAGS="$SIGN_FLAGS" \
             CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
             build
