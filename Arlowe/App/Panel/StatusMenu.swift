@@ -34,8 +34,11 @@ struct StatusMenu: View {
             InputDevicesSection(model: model)
             rulesSection
             Divider()
-            MCPSection(model: model)
-            CLISection(model: model)
+            // MCP and CLI are a pair of settings-ish accordions; tighter than the 14 pt rhythm between other sections.
+            VStack(alignment: .leading, spacing: 6) {
+                MCPSection(model: model)
+                CLISection(model: model)
+            }
             Divider()
             footer
         }
