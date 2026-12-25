@@ -3,54 +3,63 @@ title: Watch
 description: Show the status again after every change, or stream it as JSON.
 ---
 
-| Command | What it does |
-|---|---|
-| `arlowe watch` | The [status](/docs/cli/status) screen, redrawn after every change, until Ctrl-C |
-| `arlowe watch --json` | One line of JSON per change: the whole state |
+A change is anything Arlowe Audio Router sees: a volume key, a slider in the panel, a device plugged in, an app starting to play, another client's change. `arlowe watch` reads the [events stream](/docs/api/state), the one Raycast's lists use.
 
-A change is anything Arlowe Audio Router sees: a volume key, a slider in the panel, a device plugged in, an app starting to play, another client's change.
+## Watch the status [#arlowe-watch]
 
-## `arlowe watch`
+<CliCommand command="watch">
+  Redraws the [status](/docs/cli/status) screen after every change, until Ctrl-C. Piped into a file or another command, frames follow each other under a line with their time, so the output reads as a log.
 
-In a terminal each change redraws the screen:
+  `--json` sends one line of JSON per change: the whole state (`GET /v1/state`), sent at once on connect and then after every change. Each line reaches the next command as it happens.
 
-```bash
-arlowe watch
-```
+  Like every command but `status`, `watch` starts the app first if it isn't running. When the app quits, it prints `Arlowe Audio Router stopped.` on stderr and exits with `3`.
 
-```text title="Output"
-Arlowe Audio Router 0.5.0 · permission granted
-Output   MacBook Pro Speakers 60%
-Input    MacBook Pro Microphone 75%
-Keys     Desk EarPods 50%
-Routed   Music → Desk EarPods 100%, WH-1000XM6 50% (device missing) · ▶ playing
-         Safari → default (MacBook Pro Speakers) muted · silent
+  <ExampleRequest variant="success" label="Screen">
+  ```bash
+  arlowe watch
+  ```
+  </ExampleRequest>
 
-Updated 14:02:03 · Ctrl-C to stop
-```
+  <ExampleRequest variant="json" label="--json">
+  ```bash
+  arlowe watch --json | jq -c --unbuffered '{device: .systemVolume.deviceName, volume: .systemVolume.volume}'
+  ```
+  </ExampleRequest>
 
-Piped into a file or another command, the frames follow each other under a line with their time, so the output reads as a log:
+  <ExampleResponse variant="success" label="Screen">
+  ```text
+  Arlowe Audio Router 0.5.0 · permission granted
+  Output   MacBook Pro Speakers 60%
+  Input    MacBook Pro Microphone 75%
+  Keys     Desk EarPods 50%
+  Routed   Music → Desk EarPods 100%, WH-1000XM6 50% (device missing) · ▶ playing
+           Safari → default (MacBook Pro Speakers) muted · silent
 
-```text title="Output"
---- 14:02:03
-Arlowe Audio Router 0.5.0; permission granted
-Output   MacBook Pro Speakers 60%
-…
-```
+  Updated 14:02:03 · Ctrl-C to stop
+  ```
 
-When Arlowe Audio Router quits, it prints `Arlowe Audio Router stopped.` on stderr and exits with `3`. Like every command but `status`, it starts the app first if it isn't running.
+  Piped (no colors, `▶` becomes `playing`, etc.):
 
-## `arlowe watch --json`
+  ```text
+  --- 14:02:03
+  Arlowe Audio Router 0.5.0; permission granted
+  Output   MacBook Pro Speakers 60%
+  …
+  ```
+  </ExampleResponse>
 
-Each line is the answer of [`GET /v1/state`](/docs/api/state), sent at once and then after every change. Each line reaches the next command as it happens:
+  <ExampleResponse variant="json" label="--json">
+  ```text
+  {"device":"MacBook Pro Speakers","volume":0.6}
+  {"device":"MacBook Pro Speakers","volume":0.5375}
+  ```
+  </ExampleResponse>
 
-```bash
-arlowe watch --json | jq -c --unbuffered '{device: .systemVolume.deviceName, volume: .systemVolume.volume}'
-```
+  <ExampleResponse variant="error" label="App quit">
+  ```text
+  Arlowe Audio Router stopped.
+  ```
 
-```text title="Output"
-{"device":"MacBook Pro Speakers","volume":0.6}
-{"device":"MacBook Pro Speakers","volume":0.5375}
-```
-
-This reads the app's [events stream](/docs/api/state), the one Raycast's lists use.
+  Printed on stderr, with exit code `3`.
+  </ExampleResponse>
+</CliCommand>

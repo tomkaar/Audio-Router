@@ -3,100 +3,188 @@ title: Inputs
 description: List microphones, pick the default input, set their level, and hide or rename them.
 ---
 
-| Command | What it does |
-|---|---|
-| `arlowe inputs list [--all] [--json]` | Inputs, the default first. Hidden ones only when one is the default; `--all`: every one |
-| `arlowe inputs default <input>` | Makes the input the default input, as System Settings ▸ Sound does |
-| `arlowe inputs volume <input> <0–100>` | Sets the input's level (gain). **It doesn't unmute** |
-| `arlowe inputs mute <input>` | Mutes the input |
-| `arlowe inputs unmute <input>` | Unmutes it |
-| `arlowe inputs hide <input>` | Leaves the input out of the input lists |
-| `arlowe inputs show <input>` | Lists a hidden input again |
-| `arlowe inputs rename <input> <name>` | Gives the device your own name; `--reset` for macOS's |
-
 A device with a mic and a speaker, like the EarPods, is under both `inputs` and [`devices`](/docs/cli/devices), with one name but separate levels, hidden separately. `default` as the input is whichever input is the default now.
 
-## `arlowe inputs list`
+## List inputs [#arlowe-inputs-list]
 
-```bash
-arlowe inputs list
-```
+<CliCommand command="inputs list">
+  Prints the inputs, the default first, then by name. Hidden inputs are left out unless one is the default. `--all` lists every one, hidden or not.
 
-```text title="Output"
-INPUT                   VOLUME  TYPE      ROLE     UID
-MacBook Pro Microphone  75%     built-in  default  BuiltInMicrophoneDevice
-Desk EarPods            49%     usb       –        AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:2
-```
+  - **VOLUME** is the input's level, `muted`, or `–` when it has no level control.
+  - **ROLE** is `default` (the default input) and `hidden`.
 
-- **VOLUME** is the input's level, `muted`, or `–` when it has no level control.
-- **ROLE** is `default` (the default input) and `hidden`.
+  `--json` prints the listed inputs' entries from [`GET /v1/state`](/docs/api/state).
 
-`--json` prints the listed inputs' entries from [`GET /v1/state`](/docs/api/state):
+  <ExampleRequest variant="success" label="Table">
+  ```bash
+  arlowe inputs list
+  ```
+  </ExampleRequest>
 
-```bash
-arlowe inputs list --json | jq -r '.inputDevices[] | select(.isDefault) | .name'
-```
+  <ExampleRequest variant="json" label="--json">
+  ```bash
+  arlowe inputs list --json
+  ```
+  </ExampleRequest>
 
-```text title="Output"
-MacBook Pro Microphone
-```
+  <ExampleResponse variant="success" label="Table">
+  ```text
+  INPUT                   VOLUME  TYPE      ROLE     UID
+  MacBook Pro Microphone  75%     built-in  default  BuiltInMicrophoneDevice
+  Desk EarPods            49%     usb       –        AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:2
+  ```
+  </ExampleResponse>
 
-## `arlowe inputs default`
+  <ExampleResponse variant="json" label="--json">
+  ```json
+  {
+    "inputDevices": [
+      {
+        "isDefault": true,
+        "isHidden": false,
+        "muted": false,
+        "name": "MacBook Pro Microphone",
+        "systemName": "MacBook Pro Microphone",
+        "transport": "built-in",
+        "uid": "BuiltInMicrophoneDevice",
+        "volume": 0.75
+      },
+      {
+        "isDefault": false,
+        "isHidden": false,
+        "muted": false,
+        "name": "Desk EarPods",
+        "systemName": "EarPods Microphone",
+        "transport": "usb",
+        "uid": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:2",
+        "volume": 0.49
+      }
+    ]
+  }
+  ```
+  </ExampleResponse>
+</CliCommand>
 
-```bash
-arlowe inputs default desk
-```
+## Set the default input [#arlowe-inputs-default]
 
-```text title="Output"
-Desk EarPods is now the default input.
-```
+<CliCommand command="inputs default">
+  As System Settings ▸ Sound ▸ Input does.
 
-## `arlowe inputs volume`
+  <ExampleRequest>
+  ```bash
+  arlowe inputs default desk
+  ```
+  </ExampleRequest>
 
-Sets the level, 0–100. Unlike an output's volume, **it never unmutes**: a muted mic stays muted until you unmute it, and the message says so:
+  <ExampleResponse variant="success">
+  ```text
+  Desk EarPods is now the default input.
+  ```
+  </ExampleResponse>
+</CliCommand>
 
-```bash
-arlowe inputs mute mac
-arlowe inputs volume mac 40
-```
+## Set an input's gain [#arlowe-inputs-volume]
 
-```text title="Output"
-MacBook Pro Microphone muted.
-MacBook Pro Microphone set to 40% (still muted).
-```
+<CliCommand command="inputs volume">
+  Unlike an output's volume, **this never unmutes**: a muted mic stays muted until you unmute it, and the message says so.
 
-## `arlowe inputs mute` and `unmute`
+  <ExampleRequest>
+  ```bash
+  arlowe inputs mute mac
+  arlowe inputs volume mac 40
+  ```
+  </ExampleRequest>
 
-```bash
-arlowe inputs unmute mac
-```
+  <ExampleResponse variant="success">
+  ```text
+  MacBook Pro Microphone muted.
+  MacBook Pro Microphone set to 40% (still muted).
+  ```
+  </ExampleResponse>
+</CliCommand>
 
-```text title="Output"
-MacBook Pro Microphone unmuted.
-```
+## Mute an input [#arlowe-inputs-mute]
 
-## `arlowe inputs hide` and `show`
+<CliCommand command="inputs mute">
+  <ExampleRequest>
+  ```bash
+  arlowe inputs mute mac
+  ```
+  </ExampleRequest>
 
-Hiding an input leaves its output side, if it has one, as it is. The default input stays listed while it's the default.
+  <ExampleResponse variant="success">
+  ```text
+  MacBook Pro Microphone muted.
+  ```
+  </ExampleResponse>
+</CliCommand>
 
-```bash
-arlowe inputs hide desk
-```
+## Unmute an input [#arlowe-inputs-unmute]
 
-```text title="Output"
-Desk EarPods is hidden.
-```
+<CliCommand command="inputs unmute">
+  <ExampleRequest>
+  ```bash
+  arlowe inputs unmute mac
+  ```
+  </ExampleRequest>
 
-`show` finds a hidden input also while it's unplugged, by the name Arlowe Audio Router remembers:
+  <ExampleResponse variant="success">
+  ```text
+  MacBook Pro Microphone unmuted.
+  ```
+  </ExampleResponse>
+</CliCommand>
 
-```bash
-arlowe inputs show desk
-```
+## Hide an input [#arlowe-inputs-hide]
 
-```text title="Output"
-Desk EarPods is shown again.
-```
+<CliCommand command="inputs hide">
+  Hiding an input leaves its output side, if it has one, as it is. The default input stays listed while it's the default.
 
-## `arlowe inputs rename`
+  <ExampleRequest>
+  ```bash
+  arlowe inputs hide desk
+  ```
+  </ExampleRequest>
 
-A device has one name for its input and its output, so this renames both. It works like [`arlowe devices rename`](/docs/cli/devices#arlowe-devices-rename).
+  <ExampleResponse variant="success">
+  ```text
+  Desk EarPods is hidden.
+  ```
+  </ExampleResponse>
+</CliCommand>
+
+## Show a hidden input [#arlowe-inputs-show]
+
+<CliCommand command="inputs show">
+  `show` finds a hidden input also while it's unplugged, by the name Arlowe Audio Router remembers.
+
+  <ExampleRequest>
+  ```bash
+  arlowe inputs show desk
+  ```
+  </ExampleRequest>
+
+  <ExampleResponse variant="success">
+  ```text
+  Desk EarPods is shown again.
+  ```
+  </ExampleResponse>
+</CliCommand>
+
+## Rename an input [#arlowe-inputs-rename]
+
+<CliCommand command="inputs rename">
+  A device has one name for its input and its output, so this renames both. It works like [`arlowe devices rename`](/docs/cli/devices#arlowe-devices-rename).
+
+  <ExampleRequest>
+  ```bash
+  arlowe inputs rename mac "Studio Mic"
+  ```
+  </ExampleRequest>
+
+  <ExampleResponse variant="success">
+  ```text
+  MacBook Pro Microphone is now "Studio Mic".
+  ```
+  </ExampleResponse>
+</CliCommand>

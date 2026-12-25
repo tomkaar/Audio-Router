@@ -1,0 +1,3292 @@
+{
+  "command": {
+    "abstract": "Control Arlowe Audio Router from the command line.",
+    "arguments": [
+      {
+        "abstract": "Show the version.",
+        "isOptional": true,
+        "isRepeating": false,
+        "kind": "flag",
+        "names": [
+          {
+            "kind": "long",
+            "name": "version"
+          }
+        ],
+        "parsingStrategy": "default",
+        "preferredName": {
+          "kind": "long",
+          "name": "version"
+        },
+        "shouldDisplay": true,
+        "valueName": "version"
+      },
+      {
+        "abstract": "Show help information.",
+        "isOptional": true,
+        "isRepeating": false,
+        "kind": "flag",
+        "names": [
+          {
+            "kind": "short",
+            "name": "h"
+          },
+          {
+            "kind": "long",
+            "name": "help"
+          }
+        ],
+        "parsingStrategy": "default",
+        "preferredName": {
+          "kind": "long",
+          "name": "help"
+        },
+        "shouldDisplay": true,
+        "valueName": "help"
+      }
+    ],
+    "commandName": "arlowe",
+    "discussion": "Talks to the running Arlowe Audio Router over its local socket, like the Raycast extension does.",
+    "shouldDisplay": true,
+    "subcommands": [
+      {
+        "abstract": "Show what Arlowe Audio Router is doing.",
+        "arguments": [
+          {
+            "abstract": "Print the app's JSON (the socket API's shapes) instead of a table.",
+            "isOptional": true,
+            "isRepeating": false,
+            "kind": "flag",
+            "names": [
+              {
+                "kind": "long",
+                "name": "json"
+              }
+            ],
+            "parsingStrategy": "default",
+            "preferredName": {
+              "kind": "long",
+              "name": "json"
+            },
+            "shouldDisplay": true,
+            "valueName": "json"
+          },
+          {
+            "abstract": "Show the version.",
+            "isOptional": true,
+            "isRepeating": false,
+            "kind": "flag",
+            "names": [
+              {
+                "kind": "long",
+                "name": "version"
+              }
+            ],
+            "parsingStrategy": "default",
+            "preferredName": {
+              "kind": "long",
+              "name": "version"
+            },
+            "shouldDisplay": true,
+            "valueName": "version"
+          },
+          {
+            "abstract": "Show help information.",
+            "isOptional": true,
+            "isRepeating": false,
+            "kind": "flag",
+            "names": [
+              {
+                "kind": "short",
+                "name": "h"
+              },
+              {
+                "kind": "long",
+                "name": "help"
+              }
+            ],
+            "parsingStrategy": "default",
+            "preferredName": {
+              "kind": "long",
+              "name": "help"
+            },
+            "shouldDisplay": true,
+            "valueName": "help"
+          }
+        ],
+        "commandName": "status",
+        "discussion": "Never starts the app. Exits with 3 when it isn't running.",
+        "shouldDisplay": true,
+        "superCommands": [
+          "arlowe"
+        ]
+      },
+      {
+        "abstract": "Show the status again after every change, until you stop it (Ctrl-C).",
+        "arguments": [
+          {
+            "abstract": "Print each state as one line of JSON instead of the status screen.",
+            "isOptional": true,
+            "isRepeating": false,
+            "kind": "flag",
+            "names": [
+              {
+                "kind": "long",
+                "name": "json"
+              }
+            ],
+            "parsingStrategy": "default",
+            "preferredName": {
+              "kind": "long",
+              "name": "json"
+            },
+            "shouldDisplay": true,
+            "valueName": "json"
+          },
+          {
+            "abstract": "Show the version.",
+            "isOptional": true,
+            "isRepeating": false,
+            "kind": "flag",
+            "names": [
+              {
+                "kind": "long",
+                "name": "version"
+              }
+            ],
+            "parsingStrategy": "default",
+            "preferredName": {
+              "kind": "long",
+              "name": "version"
+            },
+            "shouldDisplay": true,
+            "valueName": "version"
+          },
+          {
+            "abstract": "Show help information.",
+            "isOptional": true,
+            "isRepeating": false,
+            "kind": "flag",
+            "names": [
+              {
+                "kind": "short",
+                "name": "h"
+              },
+              {
+                "kind": "long",
+                "name": "help"
+              }
+            ],
+            "parsingStrategy": "default",
+            "preferredName": {
+              "kind": "long",
+              "name": "help"
+            },
+            "shouldDisplay": true,
+            "valueName": "help"
+          }
+        ],
+        "commandName": "watch",
+        "discussion": "With --json, one line of JSON per change: the whole state, as in GET /v1/state. Ends with exit code 3 when Arlowe Audio Router quits.",
+        "shouldDisplay": true,
+        "superCommands": [
+          "arlowe"
+        ]
+      },
+      {
+        "abstract": "List apps and control how they play.",
+        "arguments": [
+          {
+            "abstract": "Show the version.",
+            "isOptional": true,
+            "isRepeating": false,
+            "kind": "flag",
+            "names": [
+              {
+                "kind": "long",
+                "name": "version"
+              }
+            ],
+            "parsingStrategy": "default",
+            "preferredName": {
+              "kind": "long",
+              "name": "version"
+            },
+            "shouldDisplay": true,
+            "valueName": "version"
+          },
+          {
+            "abstract": "Show help information.",
+            "isOptional": true,
+            "isRepeating": false,
+            "kind": "flag",
+            "names": [
+              {
+                "kind": "short",
+                "name": "h"
+              },
+              {
+                "kind": "long",
+                "name": "help"
+              }
+            ],
+            "parsingStrategy": "default",
+            "preferredName": {
+              "kind": "long",
+              "name": "help"
+            },
+            "shouldDisplay": true,
+            "valueName": "help"
+          }
+        ],
+        "commandName": "apps",
+        "shouldDisplay": true,
+        "subcommands": [
+          {
+            "abstract": "List routed apps and apps playing now.",
+            "arguments": [
+              {
+                "abstract": "Also list apps that aren't routed and aren't playing.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "all"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "all"
+                },
+                "shouldDisplay": true,
+                "valueName": "all"
+              },
+              {
+                "abstract": "Print the app's JSON (the socket API's shapes) instead of a table.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "json"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "json"
+                },
+                "shouldDisplay": true,
+                "valueName": "json"
+              },
+              {
+                "abstract": "Show the version.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "version"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "version"
+                },
+                "shouldDisplay": true,
+                "valueName": "version"
+              },
+              {
+                "abstract": "Show help information.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "short",
+                    "name": "h"
+                  },
+                  {
+                    "kind": "long",
+                    "name": "help"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "help"
+                },
+                "shouldDisplay": true,
+                "valueName": "help"
+              }
+            ],
+            "commandName": "list",
+            "discussion": "With --all, every app with audio, the system's own processes included.",
+            "shouldDisplay": true,
+            "superCommands": [
+              "arlowe",
+              "apps"
+            ]
+          },
+          {
+            "abstract": "Mute an app, on every device it plays on.",
+            "arguments": [
+              {
+                "abstract": "The app: its name or bundle ID.",
+                "completionKind": {
+                  "custom": {}
+                },
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "app"
+              },
+              {
+                "abstract": "Mute it on this one of its devices only.",
+                "completionKind": {
+                  "custom": {}
+                },
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "device"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "device"
+                },
+                "shouldDisplay": true,
+                "valueName": "device"
+              },
+              {
+                "abstract": "Show the version.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "version"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "version"
+                },
+                "shouldDisplay": true,
+                "valueName": "version"
+              },
+              {
+                "abstract": "Show help information.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "short",
+                    "name": "h"
+                  },
+                  {
+                    "kind": "long",
+                    "name": "help"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "help"
+                },
+                "shouldDisplay": true,
+                "valueName": "help"
+              }
+            ],
+            "commandName": "mute",
+            "discussion": "An app that isn't routed yet gets a rule that follows the system default.",
+            "shouldDisplay": true,
+            "superCommands": [
+              "arlowe",
+              "apps"
+            ]
+          },
+          {
+            "abstract": "Unmute an app, on every device it plays on.",
+            "arguments": [
+              {
+                "abstract": "The app: its name or bundle ID.",
+                "completionKind": {
+                  "custom": {}
+                },
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "app"
+              },
+              {
+                "abstract": "Unmute it on this one of its devices only.",
+                "completionKind": {
+                  "custom": {}
+                },
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "device"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "device"
+                },
+                "shouldDisplay": true,
+                "valueName": "device"
+              },
+              {
+                "abstract": "Show the version.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "version"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "version"
+                },
+                "shouldDisplay": true,
+                "valueName": "version"
+              },
+              {
+                "abstract": "Show help information.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "short",
+                    "name": "h"
+                  },
+                  {
+                    "kind": "long",
+                    "name": "help"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "help"
+                },
+                "shouldDisplay": true,
+                "valueName": "help"
+              }
+            ],
+            "commandName": "unmute",
+            "discussion": "It plays at the volume it had before it was muted.",
+            "shouldDisplay": true,
+            "superCommands": [
+              "arlowe",
+              "apps"
+            ]
+          },
+          {
+            "abstract": "Set an app's volume, 0–100. Also unmutes it.",
+            "arguments": [
+              {
+                "abstract": "The app: its name or bundle ID.",
+                "completionKind": {
+                  "custom": {}
+                },
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "app"
+              },
+              {
+                "abstract": "The volume, 0–100.",
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "volume"
+              },
+              {
+                "abstract": "Set it on this one of the app's devices only.",
+                "completionKind": {
+                  "custom": {}
+                },
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "device"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "device"
+                },
+                "shouldDisplay": true,
+                "valueName": "device"
+              },
+              {
+                "abstract": "Set it on every device the app plays on.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "all"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "all"
+                },
+                "shouldDisplay": true,
+                "valueName": "all"
+              },
+              {
+                "abstract": "Show the version.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "version"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "version"
+                },
+                "shouldDisplay": true,
+                "valueName": "version"
+              },
+              {
+                "abstract": "Show help information.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "short",
+                    "name": "h"
+                  },
+                  {
+                    "kind": "long",
+                    "name": "help"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "help"
+                },
+                "shouldDisplay": true,
+                "valueName": "help"
+              }
+            ],
+            "commandName": "volume",
+            "discussion": "For an app on several devices, say which with --device, or use --all for every one.\nAn app that isn't routed yet gets a rule that follows the system default.",
+            "shouldDisplay": true,
+            "superCommands": [
+              "arlowe",
+              "apps"
+            ]
+          },
+          {
+            "abstract": "Play an app on a device.",
+            "arguments": [
+              {
+                "abstract": "The app: its name, or a bundle ID for an app that isn't running.",
+                "completionKind": {
+                  "custom": {}
+                },
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "app"
+              },
+              {
+                "abstract": "The device: its name, UID, or \"default\".",
+                "completionKind": {
+                  "custom": {}
+                },
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "device"
+              },
+              {
+                "abstract": "Keep the devices it plays on now and add this one.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "add"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "add"
+                },
+                "shouldDisplay": true,
+                "valueName": "add"
+              },
+              {
+                "abstract": "Show the version.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "version"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "version"
+                },
+                "shouldDisplay": true,
+                "valueName": "version"
+              },
+              {
+                "abstract": "Show help information.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "short",
+                    "name": "h"
+                  },
+                  {
+                    "kind": "long",
+                    "name": "help"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "help"
+                },
+                "shouldDisplay": true,
+                "valueName": "help"
+              }
+            ],
+            "commandName": "route",
+            "discussion": "Replaces where it plays now: afterwards it plays only there. With --add, also there.\nUse \"default\" as the device to follow the system default output.",
+            "shouldDisplay": true,
+            "superCommands": [
+              "arlowe",
+              "apps"
+            ]
+          },
+          {
+            "abstract": "Stop routing an app: it plays on the system default again.",
+            "arguments": [
+              {
+                "abstract": "The app: its name or bundle ID.",
+                "completionKind": {
+                  "custom": {}
+                },
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "app"
+              },
+              {
+                "abstract": "Stop playing it on this one of its devices only.",
+                "completionKind": {
+                  "custom": {}
+                },
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "option",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "device"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "device"
+                },
+                "shouldDisplay": true,
+                "valueName": "device"
+              },
+              {
+                "abstract": "Show the version.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "version"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "version"
+                },
+                "shouldDisplay": true,
+                "valueName": "version"
+              },
+              {
+                "abstract": "Show help information.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "short",
+                    "name": "h"
+                  },
+                  {
+                    "kind": "long",
+                    "name": "help"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "help"
+                },
+                "shouldDisplay": true,
+                "valueName": "help"
+              }
+            ],
+            "commandName": "unroute",
+            "discussion": "With --device, stop playing it on that one device only.",
+            "shouldDisplay": true,
+            "superCommands": [
+              "arlowe",
+              "apps"
+            ]
+          }
+        ],
+        "superCommands": [
+          "arlowe"
+        ]
+      },
+      {
+        "abstract": "List output devices and control them.",
+        "arguments": [
+          {
+            "abstract": "Show the version.",
+            "isOptional": true,
+            "isRepeating": false,
+            "kind": "flag",
+            "names": [
+              {
+                "kind": "long",
+                "name": "version"
+              }
+            ],
+            "parsingStrategy": "default",
+            "preferredName": {
+              "kind": "long",
+              "name": "version"
+            },
+            "shouldDisplay": true,
+            "valueName": "version"
+          },
+          {
+            "abstract": "Show help information.",
+            "isOptional": true,
+            "isRepeating": false,
+            "kind": "flag",
+            "names": [
+              {
+                "kind": "short",
+                "name": "h"
+              },
+              {
+                "kind": "long",
+                "name": "help"
+              }
+            ],
+            "parsingStrategy": "default",
+            "preferredName": {
+              "kind": "long",
+              "name": "help"
+            },
+            "shouldDisplay": true,
+            "valueName": "help"
+          }
+        ],
+        "commandName": "devices",
+        "shouldDisplay": true,
+        "subcommands": [
+          {
+            "abstract": "List output devices, the default first.",
+            "arguments": [
+              {
+                "abstract": "Also list hidden devices nothing uses.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "all"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "all"
+                },
+                "shouldDisplay": true,
+                "valueName": "all"
+              },
+              {
+                "abstract": "Print the app's JSON (the socket API's shapes) instead of a table.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "json"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "json"
+                },
+                "shouldDisplay": true,
+                "valueName": "json"
+              },
+              {
+                "abstract": "Show the version.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "version"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "version"
+                },
+                "shouldDisplay": true,
+                "valueName": "version"
+              },
+              {
+                "abstract": "Show help information.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "short",
+                    "name": "h"
+                  },
+                  {
+                    "kind": "long",
+                    "name": "help"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "help"
+                },
+                "shouldDisplay": true,
+                "valueName": "help"
+              }
+            ],
+            "commandName": "list",
+            "discussion": "Hidden devices are left out unless something uses them. With --all, every connected output.",
+            "shouldDisplay": true,
+            "superCommands": [
+              "arlowe",
+              "devices"
+            ]
+          },
+          {
+            "abstract": "Make a device the default output.",
+            "arguments": [
+              {
+                "abstract": "The device: its name or UID.",
+                "completionKind": {
+                  "custom": {}
+                },
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "device"
+              },
+              {
+                "abstract": "Show the version.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "version"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "version"
+                },
+                "shouldDisplay": true,
+                "valueName": "version"
+              },
+              {
+                "abstract": "Show help information.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "short",
+                    "name": "h"
+                  },
+                  {
+                    "kind": "long",
+                    "name": "help"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "help"
+                },
+                "shouldDisplay": true,
+                "valueName": "help"
+              }
+            ],
+            "commandName": "default",
+            "discussion": "Like System Settings ▸ Sound ▸ Output. Apps that follow the system default move with it.",
+            "shouldDisplay": true,
+            "superCommands": [
+              "arlowe",
+              "devices"
+            ]
+          },
+          {
+            "abstract": "Set a device's own volume, 0–100. Also unmutes it.",
+            "arguments": [
+              {
+                "abstract": "The device: its name, UID, or \"default\".",
+                "completionKind": {
+                  "custom": {}
+                },
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "device"
+              },
+              {
+                "abstract": "The volume, 0–100.",
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "volume"
+              },
+              {
+                "abstract": "Show the version.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "version"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "version"
+                },
+                "shouldDisplay": true,
+                "valueName": "version"
+              },
+              {
+                "abstract": "Show help information.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "short",
+                    "name": "h"
+                  },
+                  {
+                    "kind": "long",
+                    "name": "help"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "help"
+                },
+                "shouldDisplay": true,
+                "valueName": "help"
+              }
+            ],
+            "commandName": "volume",
+            "discussion": "The device's volume, as the volume keys change it. Use \"default\" for the default output.",
+            "shouldDisplay": true,
+            "superCommands": [
+              "arlowe",
+              "devices"
+            ]
+          },
+          {
+            "abstract": "Mute a device.",
+            "arguments": [
+              {
+                "abstract": "The device: its name, UID, or \"default\".",
+                "completionKind": {
+                  "custom": {}
+                },
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "device"
+              },
+              {
+                "abstract": "Show the version.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "version"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "version"
+                },
+                "shouldDisplay": true,
+                "valueName": "version"
+              },
+              {
+                "abstract": "Show help information.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "short",
+                    "name": "h"
+                  },
+                  {
+                    "kind": "long",
+                    "name": "help"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "help"
+                },
+                "shouldDisplay": true,
+                "valueName": "help"
+              }
+            ],
+            "commandName": "mute",
+            "shouldDisplay": true,
+            "superCommands": [
+              "arlowe",
+              "devices"
+            ]
+          },
+          {
+            "abstract": "Unmute a device.",
+            "arguments": [
+              {
+                "abstract": "The device: its name, UID, or \"default\".",
+                "completionKind": {
+                  "custom": {}
+                },
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "device"
+              },
+              {
+                "abstract": "Show the version.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "version"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "version"
+                },
+                "shouldDisplay": true,
+                "valueName": "version"
+              },
+              {
+                "abstract": "Show help information.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "short",
+                    "name": "h"
+                  },
+                  {
+                    "kind": "long",
+                    "name": "help"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "help"
+                },
+                "shouldDisplay": true,
+                "valueName": "help"
+              }
+            ],
+            "commandName": "unmute",
+            "shouldDisplay": true,
+            "superCommands": [
+              "arlowe",
+              "devices"
+            ]
+          },
+          {
+            "abstract": "Hide a device from the lists and pickers.",
+            "arguments": [
+              {
+                "abstract": "The device: its name or UID.",
+                "completionKind": {
+                  "custom": {}
+                },
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "device"
+              },
+              {
+                "abstract": "Show the version.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "version"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "version"
+                },
+                "shouldDisplay": true,
+                "valueName": "version"
+              },
+              {
+                "abstract": "Show help information.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "short",
+                    "name": "h"
+                  },
+                  {
+                    "kind": "long",
+                    "name": "help"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "help"
+                },
+                "shouldDisplay": true,
+                "valueName": "help"
+              }
+            ],
+            "commandName": "hide",
+            "discussion": "Like the panel's Show in Lists. Hiding stops nothing: a hidden device still plays, and stays listed while something uses it (the default output, the volume keys, an app routed to it).",
+            "shouldDisplay": true,
+            "superCommands": [
+              "arlowe",
+              "devices"
+            ]
+          },
+          {
+            "abstract": "Show a hidden device in the lists again.",
+            "arguments": [
+              {
+                "abstract": "The device: its name or UID.",
+                "completionKind": {
+                  "custom": {}
+                },
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "device"
+              },
+              {
+                "abstract": "Show the version.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "version"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "version"
+                },
+                "shouldDisplay": true,
+                "valueName": "version"
+              },
+              {
+                "abstract": "Show help information.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "short",
+                    "name": "h"
+                  },
+                  {
+                    "kind": "long",
+                    "name": "help"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "help"
+                },
+                "shouldDisplay": true,
+                "valueName": "help"
+              }
+            ],
+            "commandName": "show",
+            "discussion": "Also for a hidden device that's unplugged, by the name Arlowe Audio Router remembers.",
+            "shouldDisplay": true,
+            "superCommands": [
+              "arlowe",
+              "devices"
+            ]
+          },
+          {
+            "abstract": "Give a device your own name, or macOS's name back.",
+            "arguments": [
+              {
+                "abstract": "The device: its name or UID.",
+                "completionKind": {
+                  "custom": {}
+                },
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "device"
+              },
+              {
+                "abstract": "The new name. Leave it out with --reset.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "name"
+              },
+              {
+                "abstract": "Go back to macOS's name for it.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "reset"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "reset"
+                },
+                "shouldDisplay": true,
+                "valueName": "reset"
+              },
+              {
+                "abstract": "Show the version.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "version"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "version"
+                },
+                "shouldDisplay": true,
+                "valueName": "version"
+              },
+              {
+                "abstract": "Show help information.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "short",
+                    "name": "h"
+                  },
+                  {
+                    "kind": "long",
+                    "name": "help"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "help"
+                },
+                "shouldDisplay": true,
+                "valueName": "help"
+              }
+            ],
+            "commandName": "rename",
+            "discussion": "The name shows everywhere: the panel, Raycast, the volume overlay and these lists. A device with a mic and a speaker has one name for both.",
+            "shouldDisplay": true,
+            "superCommands": [
+              "arlowe",
+              "devices"
+            ]
+          }
+        ],
+        "superCommands": [
+          "arlowe"
+        ]
+      },
+      {
+        "abstract": "List input devices (microphones) and control them.",
+        "arguments": [
+          {
+            "abstract": "Show the version.",
+            "isOptional": true,
+            "isRepeating": false,
+            "kind": "flag",
+            "names": [
+              {
+                "kind": "long",
+                "name": "version"
+              }
+            ],
+            "parsingStrategy": "default",
+            "preferredName": {
+              "kind": "long",
+              "name": "version"
+            },
+            "shouldDisplay": true,
+            "valueName": "version"
+          },
+          {
+            "abstract": "Show help information.",
+            "isOptional": true,
+            "isRepeating": false,
+            "kind": "flag",
+            "names": [
+              {
+                "kind": "short",
+                "name": "h"
+              },
+              {
+                "kind": "long",
+                "name": "help"
+              }
+            ],
+            "parsingStrategy": "default",
+            "preferredName": {
+              "kind": "long",
+              "name": "help"
+            },
+            "shouldDisplay": true,
+            "valueName": "help"
+          }
+        ],
+        "commandName": "inputs",
+        "shouldDisplay": true,
+        "subcommands": [
+          {
+            "abstract": "List input devices, the default first.",
+            "arguments": [
+              {
+                "abstract": "Also list hidden inputs.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "all"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "all"
+                },
+                "shouldDisplay": true,
+                "valueName": "all"
+              },
+              {
+                "abstract": "Print the app's JSON (the socket API's shapes) instead of a table.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "json"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "json"
+                },
+                "shouldDisplay": true,
+                "valueName": "json"
+              },
+              {
+                "abstract": "Show the version.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "version"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "version"
+                },
+                "shouldDisplay": true,
+                "valueName": "version"
+              },
+              {
+                "abstract": "Show help information.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "short",
+                    "name": "h"
+                  },
+                  {
+                    "kind": "long",
+                    "name": "help"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "help"
+                },
+                "shouldDisplay": true,
+                "valueName": "help"
+              }
+            ],
+            "commandName": "list",
+            "discussion": "Hidden inputs are left out unless one is the default. With --all, every connected input.",
+            "shouldDisplay": true,
+            "superCommands": [
+              "arlowe",
+              "inputs"
+            ]
+          },
+          {
+            "abstract": "Make an input the default input.",
+            "arguments": [
+              {
+                "abstract": "The input: its name or UID.",
+                "completionKind": {
+                  "custom": {}
+                },
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "input"
+              },
+              {
+                "abstract": "Show the version.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "version"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "version"
+                },
+                "shouldDisplay": true,
+                "valueName": "version"
+              },
+              {
+                "abstract": "Show help information.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "short",
+                    "name": "h"
+                  },
+                  {
+                    "kind": "long",
+                    "name": "help"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "help"
+                },
+                "shouldDisplay": true,
+                "valueName": "help"
+              }
+            ],
+            "commandName": "default",
+            "discussion": "Like System Settings ▸ Sound ▸ Input: the mic apps record from unless they pick their own.",
+            "shouldDisplay": true,
+            "superCommands": [
+              "arlowe",
+              "inputs"
+            ]
+          },
+          {
+            "abstract": "Set an input's level (gain), 0–100.",
+            "arguments": [
+              {
+                "abstract": "The input: its name, UID, or \"default\".",
+                "completionKind": {
+                  "custom": {}
+                },
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "input"
+              },
+              {
+                "abstract": "The level, 0–100.",
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "volume"
+              },
+              {
+                "abstract": "Show the version.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "version"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "version"
+                },
+                "shouldDisplay": true,
+                "valueName": "version"
+              },
+              {
+                "abstract": "Show help information.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "short",
+                    "name": "h"
+                  },
+                  {
+                    "kind": "long",
+                    "name": "help"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "help"
+                },
+                "shouldDisplay": true,
+                "valueName": "help"
+              }
+            ],
+            "commandName": "volume",
+            "discussion": "Doesn't unmute a muted input: use `arlowe inputs unmute` for that.",
+            "shouldDisplay": true,
+            "superCommands": [
+              "arlowe",
+              "inputs"
+            ]
+          },
+          {
+            "abstract": "Mute an input.",
+            "arguments": [
+              {
+                "abstract": "The input: its name, UID, or \"default\".",
+                "completionKind": {
+                  "custom": {}
+                },
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "input"
+              },
+              {
+                "abstract": "Show the version.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "version"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "version"
+                },
+                "shouldDisplay": true,
+                "valueName": "version"
+              },
+              {
+                "abstract": "Show help information.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "short",
+                    "name": "h"
+                  },
+                  {
+                    "kind": "long",
+                    "name": "help"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "help"
+                },
+                "shouldDisplay": true,
+                "valueName": "help"
+              }
+            ],
+            "commandName": "mute",
+            "shouldDisplay": true,
+            "superCommands": [
+              "arlowe",
+              "inputs"
+            ]
+          },
+          {
+            "abstract": "Unmute an input.",
+            "arguments": [
+              {
+                "abstract": "The input: its name, UID, or \"default\".",
+                "completionKind": {
+                  "custom": {}
+                },
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "input"
+              },
+              {
+                "abstract": "Show the version.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "version"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "version"
+                },
+                "shouldDisplay": true,
+                "valueName": "version"
+              },
+              {
+                "abstract": "Show help information.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "short",
+                    "name": "h"
+                  },
+                  {
+                    "kind": "long",
+                    "name": "help"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "help"
+                },
+                "shouldDisplay": true,
+                "valueName": "help"
+              }
+            ],
+            "commandName": "unmute",
+            "shouldDisplay": true,
+            "superCommands": [
+              "arlowe",
+              "inputs"
+            ]
+          },
+          {
+            "abstract": "Hide an input from the lists.",
+            "arguments": [
+              {
+                "abstract": "The input: its name or UID.",
+                "completionKind": {
+                  "custom": {}
+                },
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "input"
+              },
+              {
+                "abstract": "Show the version.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "version"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "version"
+                },
+                "shouldDisplay": true,
+                "valueName": "version"
+              },
+              {
+                "abstract": "Show help information.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "short",
+                    "name": "h"
+                  },
+                  {
+                    "kind": "long",
+                    "name": "help"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "help"
+                },
+                "shouldDisplay": true,
+                "valueName": "help"
+              }
+            ],
+            "commandName": "hide",
+            "discussion": "Hides only the input side: a device with a speaker too stays among the outputs. The default input stays listed while it's the default.",
+            "shouldDisplay": true,
+            "superCommands": [
+              "arlowe",
+              "inputs"
+            ]
+          },
+          {
+            "abstract": "Show a hidden input in the lists again.",
+            "arguments": [
+              {
+                "abstract": "The input: its name or UID.",
+                "completionKind": {
+                  "custom": {}
+                },
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "input"
+              },
+              {
+                "abstract": "Show the version.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "version"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "version"
+                },
+                "shouldDisplay": true,
+                "valueName": "version"
+              },
+              {
+                "abstract": "Show help information.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "short",
+                    "name": "h"
+                  },
+                  {
+                    "kind": "long",
+                    "name": "help"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "help"
+                },
+                "shouldDisplay": true,
+                "valueName": "help"
+              }
+            ],
+            "commandName": "show",
+            "discussion": "Also for a hidden input that's unplugged, by the name Arlowe Audio Router remembers.",
+            "shouldDisplay": true,
+            "superCommands": [
+              "arlowe",
+              "inputs"
+            ]
+          },
+          {
+            "abstract": "Give an input your own name, or macOS's name back.",
+            "arguments": [
+              {
+                "abstract": "The input: its name or UID.",
+                "completionKind": {
+                  "custom": {}
+                },
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "input"
+              },
+              {
+                "abstract": "The new name. Leave it out with --reset.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "name"
+              },
+              {
+                "abstract": "Go back to macOS's name for it.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "reset"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "reset"
+                },
+                "shouldDisplay": true,
+                "valueName": "reset"
+              },
+              {
+                "abstract": "Show the version.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "version"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "version"
+                },
+                "shouldDisplay": true,
+                "valueName": "version"
+              },
+              {
+                "abstract": "Show help information.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "short",
+                    "name": "h"
+                  },
+                  {
+                    "kind": "long",
+                    "name": "help"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "help"
+                },
+                "shouldDisplay": true,
+                "valueName": "help"
+              }
+            ],
+            "commandName": "rename",
+            "discussion": "A device with a mic and a speaker has one name for both: this renames its output too.",
+            "shouldDisplay": true,
+            "superCommands": [
+              "arlowe",
+              "inputs"
+            ]
+          }
+        ],
+        "superCommands": [
+          "arlowe"
+        ]
+      },
+      {
+        "abstract": "Choose the device the volume keys control.",
+        "arguments": [
+          {
+            "abstract": "Show the version.",
+            "isOptional": true,
+            "isRepeating": false,
+            "kind": "flag",
+            "names": [
+              {
+                "kind": "long",
+                "name": "version"
+              }
+            ],
+            "parsingStrategy": "default",
+            "preferredName": {
+              "kind": "long",
+              "name": "version"
+            },
+            "shouldDisplay": true,
+            "valueName": "version"
+          },
+          {
+            "abstract": "Show help information.",
+            "isOptional": true,
+            "isRepeating": false,
+            "kind": "flag",
+            "names": [
+              {
+                "kind": "short",
+                "name": "h"
+              },
+              {
+                "kind": "long",
+                "name": "help"
+              }
+            ],
+            "parsingStrategy": "default",
+            "preferredName": {
+              "kind": "long",
+              "name": "help"
+            },
+            "shouldDisplay": true,
+            "valueName": "help"
+          }
+        ],
+        "commandName": "keys",
+        "shouldDisplay": true,
+        "subcommands": [
+          {
+            "abstract": "Show which device the volume keys control.",
+            "arguments": [
+              {
+                "abstract": "Print the app's JSON (the socket API's shapes) instead of a table.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "json"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "json"
+                },
+                "shouldDisplay": true,
+                "valueName": "json"
+              },
+              {
+                "abstract": "Show the version.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "version"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "version"
+                },
+                "shouldDisplay": true,
+                "valueName": "version"
+              },
+              {
+                "abstract": "Show help information.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "short",
+                    "name": "h"
+                  },
+                  {
+                    "kind": "long",
+                    "name": "help"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "help"
+                },
+                "shouldDisplay": true,
+                "valueName": "help"
+              }
+            ],
+            "commandName": "show",
+            "shouldDisplay": true,
+            "superCommands": [
+              "arlowe",
+              "keys"
+            ]
+          },
+          {
+            "abstract": "Make the volume keys control a device instead of the default output.",
+            "arguments": [
+              {
+                "abstract": "The device: its name, UID, or \"default\".",
+                "completionKind": {
+                  "custom": {}
+                },
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "device"
+              },
+              {
+                "abstract": "Show the version.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "version"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "version"
+                },
+                "shouldDisplay": true,
+                "valueName": "version"
+              },
+              {
+                "abstract": "Show help information.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "short",
+                    "name": "h"
+                  },
+                  {
+                    "kind": "long",
+                    "name": "help"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "help"
+                },
+                "shouldDisplay": true,
+                "valueName": "help"
+              }
+            ],
+            "commandName": "set",
+            "discussion": "Needs Accessibility: the first time, macOS asks for it. \"default\" hands the keys back to macOS, like `arlowe keys reset`.",
+            "shouldDisplay": true,
+            "superCommands": [
+              "arlowe",
+              "keys"
+            ]
+          },
+          {
+            "abstract": "Hand the volume keys back to macOS: they control the default output again.",
+            "arguments": [
+              {
+                "abstract": "Show the version.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "version"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "version"
+                },
+                "shouldDisplay": true,
+                "valueName": "version"
+              },
+              {
+                "abstract": "Show help information.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "short",
+                    "name": "h"
+                  },
+                  {
+                    "kind": "long",
+                    "name": "help"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "help"
+                },
+                "shouldDisplay": true,
+                "valueName": "help"
+              }
+            ],
+            "commandName": "reset",
+            "discussion": "No device's volume changes.",
+            "shouldDisplay": true,
+            "superCommands": [
+              "arlowe",
+              "keys"
+            ]
+          }
+        ],
+        "superCommands": [
+          "arlowe"
+        ]
+      },
+      {
+        "abstract": "Show and change Arlowe Audio Router's settings.",
+        "arguments": [
+          {
+            "abstract": "Show the version.",
+            "isOptional": true,
+            "isRepeating": false,
+            "kind": "flag",
+            "names": [
+              {
+                "kind": "long",
+                "name": "version"
+              }
+            ],
+            "parsingStrategy": "default",
+            "preferredName": {
+              "kind": "long",
+              "name": "version"
+            },
+            "shouldDisplay": true,
+            "valueName": "version"
+          },
+          {
+            "abstract": "Show help information.",
+            "isOptional": true,
+            "isRepeating": false,
+            "kind": "flag",
+            "names": [
+              {
+                "kind": "short",
+                "name": "h"
+              },
+              {
+                "kind": "long",
+                "name": "help"
+              }
+            ],
+            "parsingStrategy": "default",
+            "preferredName": {
+              "kind": "long",
+              "name": "help"
+            },
+            "shouldDisplay": true,
+            "valueName": "help"
+          }
+        ],
+        "commandName": "settings",
+        "discussion": "With the Raycast extension, its own preferences win: Raycast sends them the next time one of its commands or widgets runs.",
+        "shouldDisplay": true,
+        "subcommands": [
+          {
+            "abstract": "Show the settings.",
+            "arguments": [
+              {
+                "abstract": "Print the app's JSON (the socket API's shapes) instead of a table.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "json"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "json"
+                },
+                "shouldDisplay": true,
+                "valueName": "json"
+              },
+              {
+                "abstract": "Show the version.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "version"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "version"
+                },
+                "shouldDisplay": true,
+                "valueName": "version"
+              },
+              {
+                "abstract": "Show help information.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "short",
+                    "name": "h"
+                  },
+                  {
+                    "kind": "long",
+                    "name": "help"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "help"
+                },
+                "shouldDisplay": true,
+                "valueName": "help"
+              }
+            ],
+            "commandName": "show",
+            "shouldDisplay": true,
+            "superCommands": [
+              "arlowe",
+              "settings"
+            ]
+          },
+          {
+            "abstract": "Turn the volume overlay on or off.",
+            "arguments": [
+              {
+                "abstract": "on or off.",
+                "allValues": [
+                  "on",
+                  "off"
+                ],
+                "completionKind": {
+                  "list": {
+                    "values": [
+                      "on",
+                      "off"
+                    ]
+                  }
+                },
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "value"
+              },
+              {
+                "abstract": "Show the version.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "version"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "version"
+                },
+                "shouldDisplay": true,
+                "valueName": "version"
+              },
+              {
+                "abstract": "Show help information.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "short",
+                    "name": "h"
+                  },
+                  {
+                    "kind": "long",
+                    "name": "help"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "help"
+                },
+                "shouldDisplay": true,
+                "valueName": "help"
+              }
+            ],
+            "commandName": "overlay",
+            "discussion": "The overlay shows the level when the volume keys change a device Arlowe Audio Router controls.",
+            "shouldDisplay": true,
+            "superCommands": [
+              "arlowe",
+              "settings"
+            ]
+          },
+          {
+            "abstract": "Choose where the volume overlay shows.",
+            "arguments": [
+              {
+                "abstract": "top-left, top-middle or top-right.",
+                "allValues": [
+                  "top-left",
+                  "top-middle",
+                  "top-right"
+                ],
+                "completionKind": {
+                  "list": {
+                    "values": [
+                      "top-left",
+                      "top-middle",
+                      "top-right"
+                    ]
+                  }
+                },
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "position"
+              },
+              {
+                "abstract": "Show the version.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "version"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "version"
+                },
+                "shouldDisplay": true,
+                "valueName": "version"
+              },
+              {
+                "abstract": "Show help information.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "short",
+                    "name": "h"
+                  },
+                  {
+                    "kind": "long",
+                    "name": "help"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "help"
+                },
+                "shouldDisplay": true,
+                "valueName": "help"
+              }
+            ],
+            "commandName": "overlay-position",
+            "discussion": "Along the top of the screen with the mouse, under the menu bar.",
+            "shouldDisplay": true,
+            "superCommands": [
+              "arlowe",
+              "settings"
+            ]
+          }
+        ],
+        "superCommands": [
+          "arlowe"
+        ]
+      },
+      {
+        "abstract": "Run and manage Arlowe's MCP server for AI clients.",
+        "arguments": [
+          {
+            "abstract": "Show the version.",
+            "isOptional": true,
+            "isRepeating": false,
+            "kind": "flag",
+            "names": [
+              {
+                "kind": "long",
+                "name": "version"
+              }
+            ],
+            "parsingStrategy": "default",
+            "preferredName": {
+              "kind": "long",
+              "name": "version"
+            },
+            "shouldDisplay": true,
+            "valueName": "version"
+          },
+          {
+            "abstract": "Show help information.",
+            "isOptional": true,
+            "isRepeating": false,
+            "kind": "flag",
+            "names": [
+              {
+                "kind": "short",
+                "name": "h"
+              },
+              {
+                "kind": "long",
+                "name": "help"
+              }
+            ],
+            "parsingStrategy": "default",
+            "preferredName": {
+              "kind": "long",
+              "name": "help"
+            },
+            "shouldDisplay": true,
+            "valueName": "help"
+          }
+        ],
+        "commandName": "mcp",
+        "discussion": "Exposes Arlowe's audio controls to configured AI clients (Claude Desktop, Cursor, …) over the Model Context Protocol. Opt-in — the master switch lives in the panel's MCP Server section, or via a later `arlowe mcp enable`, and defaults off.",
+        "shouldDisplay": true,
+        "subcommands": [
+          {
+            "abstract": "Serve the MCP protocol over stdio for an AI client.",
+            "arguments": [
+              {
+                "abstract": "Log every tool call's arguments and result summary.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "verbose"
+                  },
+                  {
+                    "kind": "short",
+                    "name": "v"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "verbose"
+                },
+                "shouldDisplay": true,
+                "valueName": "verbose"
+              },
+              {
+                "abstract": "Log only errors.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "quiet"
+                  },
+                  {
+                    "kind": "short",
+                    "name": "q"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "quiet"
+                },
+                "shouldDisplay": true,
+                "valueName": "quiet"
+              },
+              {
+                "abstract": "Show the version.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "version"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "version"
+                },
+                "shouldDisplay": true,
+                "valueName": "version"
+              },
+              {
+                "abstract": "Show help information.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "short",
+                    "name": "h"
+                  },
+                  {
+                    "kind": "long",
+                    "name": "help"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "help"
+                },
+                "shouldDisplay": true,
+                "valueName": "help"
+              }
+            ],
+            "commandName": "serve",
+            "discussion": "Started by the MCP client over stdio; stdout is reserved for the protocol, stderr for logs. Normally there's no reason to run this by hand — the MCP client launches it when you've configured Arlowe as one of its servers (see `arlowe mcp config`, coming in a later step). Refuses to start when MCP is not enabled in Arlowe's settings.",
+            "shouldDisplay": true,
+            "superCommands": [
+              "arlowe",
+              "mcp"
+            ]
+          },
+          {
+            "abstract": "Print the MCP client config snippet for Arlowe.",
+            "arguments": [
+              {
+                "abstract": "Show the version.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "version"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "version"
+                },
+                "shouldDisplay": true,
+                "valueName": "version"
+              },
+              {
+                "abstract": "Show help information.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "short",
+                    "name": "h"
+                  },
+                  {
+                    "kind": "long",
+                    "name": "help"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "help"
+                },
+                "shouldDisplay": true,
+                "valueName": "help"
+              }
+            ],
+            "commandName": "config",
+            "discussion": "Paste the JSON into your MCP client's config and restart it. For Claude Desktop that's ~/Library/Application Support/Claude/claude_desktop_config.json; add the 'arlowe' server under its 'mcpServers' object.",
+            "shouldDisplay": true,
+            "superCommands": [
+              "arlowe",
+              "mcp"
+            ]
+          },
+          {
+            "abstract": "Show the MCP server's current enabled/tier state.",
+            "arguments": [
+              {
+                "abstract": "Print the app's JSON (the socket API's shapes) instead of a table.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "json"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "json"
+                },
+                "shouldDisplay": true,
+                "valueName": "json"
+              },
+              {
+                "abstract": "Show the version.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "version"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "version"
+                },
+                "shouldDisplay": true,
+                "valueName": "version"
+              },
+              {
+                "abstract": "Show help information.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "short",
+                    "name": "h"
+                  },
+                  {
+                    "kind": "long",
+                    "name": "help"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "help"
+                },
+                "shouldDisplay": true,
+                "valueName": "help"
+              }
+            ],
+            "commandName": "status",
+            "discussion": "Reads settings.json directly, so works whether the App is running or not. For a live list of advertised tools against a running MCP session use `arlowe mcp tools`.",
+            "shouldDisplay": true,
+            "superCommands": [
+              "arlowe",
+              "mcp"
+            ]
+          },
+          {
+            "abstract": "List the MCP tools currently advertised to clients.",
+            "arguments": [
+              {
+                "abstract": "Print the app's JSON (the socket API's shapes) instead of a table.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "json"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "json"
+                },
+                "shouldDisplay": true,
+                "valueName": "json"
+              },
+              {
+                "abstract": "Show the version.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "version"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "version"
+                },
+                "shouldDisplay": true,
+                "valueName": "version"
+              },
+              {
+                "abstract": "Show help information.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "short",
+                    "name": "h"
+                  },
+                  {
+                    "kind": "long",
+                    "name": "help"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "help"
+                },
+                "shouldDisplay": true,
+                "valueName": "help"
+              }
+            ],
+            "commandName": "tools",
+            "shouldDisplay": true,
+            "superCommands": [
+              "arlowe",
+              "mcp"
+            ]
+          },
+          {
+            "abstract": "Turn the MCP server on.",
+            "arguments": [
+              {
+                "abstract": "Show the version.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "version"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "version"
+                },
+                "shouldDisplay": true,
+                "valueName": "version"
+              },
+              {
+                "abstract": "Show help information.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "short",
+                    "name": "h"
+                  },
+                  {
+                    "kind": "long",
+                    "name": "help"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "help"
+                },
+                "shouldDisplay": true,
+                "valueName": "help"
+              }
+            ],
+            "commandName": "enable",
+            "discussion": "Pair with `arlowe mcp allow <tier>` to grant one of observe, adjust, or route.",
+            "shouldDisplay": true,
+            "superCommands": [
+              "arlowe",
+              "mcp"
+            ]
+          },
+          {
+            "abstract": "Turn the MCP server off.",
+            "arguments": [
+              {
+                "abstract": "Show the version.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "version"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "version"
+                },
+                "shouldDisplay": true,
+                "valueName": "version"
+              },
+              {
+                "abstract": "Show help information.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "short",
+                    "name": "h"
+                  },
+                  {
+                    "kind": "long",
+                    "name": "help"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "help"
+                },
+                "shouldDisplay": true,
+                "valueName": "help"
+              }
+            ],
+            "commandName": "disable",
+            "shouldDisplay": true,
+            "superCommands": [
+              "arlowe",
+              "mcp"
+            ]
+          },
+          {
+            "abstract": "Allow an MCP tier (observe, adjust, or route).",
+            "arguments": [
+              {
+                "abstract": "observe, adjust, or route.",
+                "allValues": [
+                  "observe",
+                  "adjust",
+                  "route"
+                ],
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "tier"
+              },
+              {
+                "abstract": "Show the version.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "version"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "version"
+                },
+                "shouldDisplay": true,
+                "valueName": "version"
+              },
+              {
+                "abstract": "Show help information.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "short",
+                    "name": "h"
+                  },
+                  {
+                    "kind": "long",
+                    "name": "help"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "help"
+                },
+                "shouldDisplay": true,
+                "valueName": "help"
+              }
+            ],
+            "commandName": "allow",
+            "discussion": "observe: read audio state (devices, apps, rules, volumes).\nadjust:  change volumes and mutes on apps, the system, and devices.\nroute:   send an app's audio to a device, clear its route, or change the system default.",
+            "shouldDisplay": true,
+            "superCommands": [
+              "arlowe",
+              "mcp"
+            ]
+          },
+          {
+            "abstract": "Deny an MCP tier (observe, adjust, or route).",
+            "arguments": [
+              {
+                "abstract": "observe, adjust, or route.",
+                "allValues": [
+                  "observe",
+                  "adjust",
+                  "route"
+                ],
+                "isOptional": false,
+                "isRepeating": false,
+                "kind": "positional",
+                "parsingStrategy": "default",
+                "shouldDisplay": true,
+                "valueName": "tier"
+              },
+              {
+                "abstract": "Show the version.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "long",
+                    "name": "version"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "version"
+                },
+                "shouldDisplay": true,
+                "valueName": "version"
+              },
+              {
+                "abstract": "Show help information.",
+                "isOptional": true,
+                "isRepeating": false,
+                "kind": "flag",
+                "names": [
+                  {
+                    "kind": "short",
+                    "name": "h"
+                  },
+                  {
+                    "kind": "long",
+                    "name": "help"
+                  }
+                ],
+                "parsingStrategy": "default",
+                "preferredName": {
+                  "kind": "long",
+                  "name": "help"
+                },
+                "shouldDisplay": true,
+                "valueName": "help"
+              }
+            ],
+            "commandName": "deny",
+            "shouldDisplay": true,
+            "superCommands": [
+              "arlowe",
+              "mcp"
+            ]
+          }
+        ],
+        "superCommands": [
+          "arlowe"
+        ]
+      },
+      {
+        "abstract": "Show subcommand help information.",
+        "arguments": [
+          {
+            "isOptional": true,
+            "isRepeating": true,
+            "kind": "positional",
+            "parsingStrategy": "default",
+            "shouldDisplay": true,
+            "valueName": "subcommands"
+          },
+          {
+            "isOptional": true,
+            "isRepeating": false,
+            "kind": "flag",
+            "names": [
+              {
+                "kind": "short",
+                "name": "h"
+              },
+              {
+                "kind": "long",
+                "name": "help"
+              },
+              {
+                "kind": "longWithSingleDash",
+                "name": "help"
+              }
+            ],
+            "parsingStrategy": "default",
+            "preferredName": {
+              "kind": "long",
+              "name": "help"
+            },
+            "shouldDisplay": false,
+            "valueName": "help"
+          },
+          {
+            "abstract": "Show the version.",
+            "isOptional": true,
+            "isRepeating": false,
+            "kind": "flag",
+            "names": [
+              {
+                "kind": "long",
+                "name": "version"
+              }
+            ],
+            "parsingStrategy": "default",
+            "preferredName": {
+              "kind": "long",
+              "name": "version"
+            },
+            "shouldDisplay": true,
+            "valueName": "version"
+          }
+        ],
+        "commandName": "help",
+        "shouldDisplay": true,
+        "superCommands": [
+          "arlowe"
+        ]
+      }
+    ]
+  },
+  "serializationVersion": 0
+}

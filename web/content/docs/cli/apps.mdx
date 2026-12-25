@@ -3,220 +3,245 @@ title: Apps
 description: List apps, set their volume, mute them, and choose where they play.
 ---
 
-| Command | What it does |
-|---|---|
-| `arlowe apps list [--all] [--json]` | Routed apps and apps playing now. `--all`: every app with audio, system processes too |
-| `arlowe apps mute <app> [--device <device>]` | Mutes the app on every device it plays on, or on one |
-| `arlowe apps unmute <app> [--device <device>]` | Unmutes it, the same way |
-| `arlowe apps volume <app> <0–100> [--device <device> \| --all]` | Sets the app's volume, and unmutes it |
-| `arlowe apps route <app> <device> [--add]` | Plays the app on that device **instead of** where it plays now. `--add`: on that device **too** |
-| `arlowe apps unroute <app> [--device <device>]` | Removes the rule: the app plays on the system default again. With `--device`, only that device |
-
 **An app without a rule** gets one when you mute it or set its volume: a rule that follows the system default. It keeps playing where it did.
 
-## `arlowe apps list`
+## List apps [#arlowe-apps-list]
 
-Apps with a rule, running or not, and apps playing now, by name.
+<CliCommand command="apps list">
+  Apps with a rule, running or not, and apps playing now, by name. `--all` adds every other app with audio, including the system's own audio processes.
 
-```bash
-arlowe apps list
-```
+  - **STATE** is `▶ playing`, `silent` (running, no sound) or `not running`. Piped into another command, the symbols become words.
+  - **ROUTE** lists the devices the app plays on, each with its level. `–` means no rule: the app plays where macOS sends it.
 
-```text title="Output"
-APP     BUNDLE ID         STATE      ROUTE
-Music   com.apple.Music   ▶ playing  Desk EarPods 100%, WH-1000XM6 50% (device missing)
-Safari  com.apple.Safari  silent     default (MacBook Pro Speakers) muted
-```
+  `--json` prints the listed apps' `apps` entries and every rule, as in [`GET /v1/state`](/docs/api/state).
 
-- **STATE** is `▶ playing`, `silent` (running, no sound) or `not running`.
-- **ROUTE** lists the devices the app plays on, each with its level. `–` means no rule: the app plays where macOS sends it.
+  <ExampleRequest variant="success" label="Table">
+  ```bash
+  arlowe apps list
+  ```
+  </ExampleRequest>
 
-`--all` adds every other app with audio, also the system's own audio processes. Spotify is running but silent, so only `--all` shows it:
+  <ExampleRequest variant="all" label="--all">
+  ```bash
+  arlowe apps list --all
+  ```
+  </ExampleRequest>
 
-```bash
-arlowe apps list --all
-```
+  <ExampleRequest variant="json" label="--json">
+  ```bash
+  arlowe apps list --json
+  ```
+  </ExampleRequest>
 
-```text title="Output"
-APP      BUNDLE ID           STATE      ROUTE
-Music    com.apple.Music     ▶ playing  Desk EarPods 100%, WH-1000XM6 50% (device missing)
-Safari   com.apple.Safari    silent     default (MacBook Pro Speakers) muted
-Spotify  com.spotify.client  silent     –
-```
+  <ExampleResponse variant="success" label="Table">
+  ```text
+  APP     BUNDLE ID         STATE      ROUTE
+  Music   com.apple.Music   ▶ playing  Desk EarPods 100%, WH-1000XM6 50% (device missing)
+  Safari  com.apple.Safari  silent     default (MacBook Pro Speakers) muted
+  ```
+  </ExampleResponse>
 
-Piped into another command, the symbols become words:
+  <ExampleResponse variant="all" label="--all">
+  ```text
+  APP      BUNDLE ID           STATE      ROUTE
+  Music    com.apple.Music     ▶ playing  Desk EarPods 100%, WH-1000XM6 50% (device missing)
+  Safari   com.apple.Safari    silent     default (MacBook Pro Speakers) muted
+  Spotify  com.spotify.client  silent     –
+  ```
+  </ExampleResponse>
 
-```bash
-arlowe apps list | cat
-```
+  <ExampleResponse variant="json" label="--json">
+  ```json
+  {
+    "apps": [
+      { "bundleId": "com.apple.Music", "isPlaying": true, "name": "Music" },
+      { "bundleId": "com.apple.Safari", "isPlaying": false, "name": "Safari" }
+    ],
+    "rules": [
+      {
+        "appName": "Music",
+        "bundleId": "com.apple.Music",
+        "deviceName": "Desk EarPods",
+        "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1",
+        "destinations": [
+          { "deviceName": "Desk EarPods", "muted": false, "status": "active", "volume": 1 },
+          { "deviceName": "WH-1000XM6", "muted": false, "status": "device-missing", "volume": 0.5 }
+        ],
+        "followsSystemDefault": false,
+        "muted": false,
+        "status": "active",
+        "volume": 1
+      }
+    ]
+  }
+  ```
 
-```text title="Output"
-APP     BUNDLE ID         STATE    ROUTE
-Music   com.apple.Music   playing  Desk EarPods 100%, WH-1000XM6 50% (device missing)
-Safari  com.apple.Safari  silent   default (MacBook Pro Speakers) muted
-```
+  The full shape is on [`GET /v1/state`](/docs/api/state).
+  </ExampleResponse>
+</CliCommand>
 
-`--json` prints the listed apps' `apps` entries and every rule, as in [`GET /v1/state`](/docs/api/state):
+## Mute an app [#arlowe-apps-mute]
 
-```bash
-arlowe apps list --json | jq -r '.rules[].appName'
-```
+<CliCommand command="apps mute">
+  Mutes the app on every device it plays on. `--device` mutes it on one of them only. An app without a rule gets one that follows the system default.
 
-```text title="Output"
-Music
-Safari
-```
+  <ExampleRequest>
+  ```bash
+  arlowe apps mute Music
+  arlowe apps mute Music --device wh
+  arlowe apps mute Spotify
+  ```
+  </ExampleRequest>
 
-## `arlowe apps mute`
+  <ExampleResponse variant="success">
+  ```text
+  Music muted on Desk EarPods and WH-1000XM6.
+  Music muted on WH-1000XM6.
+  Spotify muted (now routed: follows the system default).
+  ```
+  </ExampleResponse>
+</CliCommand>
 
-Mutes the app on every device it plays on. `--device` mutes it on one of them only.
+## Unmute an app [#arlowe-apps-unmute]
 
-```bash
-arlowe apps mute Music
-```
+<CliCommand command="apps unmute">
+  The same as mute, the other way. It plays at the volume it had before it was muted.
 
-```text title="Output"
-Music muted on Desk EarPods and WH-1000XM6.
-```
+  <ExampleRequest>
+  ```bash
+  arlowe apps unmute Safari
+  ```
+  </ExampleRequest>
 
-```bash
-arlowe apps mute Music --device wh
-```
+  <ExampleResponse variant="success">
+  ```text
+  Safari unmuted on default (MacBook Pro Speakers).
+  ```
+  </ExampleResponse>
+</CliCommand>
 
-```text title="Output"
-Music muted on WH-1000XM6.
-```
+## Set an app's volume [#arlowe-apps-volume]
 
-Spotify has no rule yet, so muting it makes one that follows the system default:
+<CliCommand command="apps volume">
+  Sets the app's volume, 0–100, and unmutes it. For an app on several devices, say which with `--device`, or use `--all` for every one.
 
-```bash
-arlowe apps mute Spotify
-```
+  <ExampleRequest variant="success" label="One device">
+  ```bash
+  arlowe apps volume Safari 30
+  ```
+  </ExampleRequest>
 
-```text title="Output"
-Spotify muted (now routed: follows the system default).
-```
+  <ExampleRequest variant="per-device" label="--device">
+  ```bash
+  arlowe apps volume Music 40 --device desk
+  ```
+  </ExampleRequest>
 
-## `arlowe apps unmute`
+  <ExampleRequest variant="all" label="--all">
+  ```bash
+  arlowe apps volume Music 40 --all
+  ```
+  </ExampleRequest>
 
-The same as `mute`, the other way.
+  <ExampleResponse variant="success" label="One device">
+  ```text
+  Safari set to 30% on default (MacBook Pro Speakers) (unmuted).
+  ```
+  </ExampleResponse>
 
-```bash
-arlowe apps unmute Safari
-```
+  <ExampleResponse variant="per-device" label="--device">
+  ```text
+  Music set to 40% on Desk EarPods.
+  ```
+  </ExampleResponse>
 
-```text title="Output"
-Safari unmuted on default (MacBook Pro Speakers).
-```
+  <ExampleResponse variant="all" label="--all">
+  ```text
+  Music set to 40% on Desk EarPods and WH-1000XM6.
+  ```
+  </ExampleResponse>
 
-## `arlowe apps volume`
+  <ExampleResponse variant="error" label="Several devices">
+  ```text
+  Error: Music plays on 2 devices (Desk EarPods 100% and WH-1000XM6 50% (device missing)). Pick one with --device, or use --all.
+  ```
 
-Sets the app's volume, 0–100, and unmutes it. Safari was muted:
+  An app on several devices without `--device` or `--all` exits with `2` and changes nothing: different levels per device are usually on purpose.
+  </ExampleResponse>
+</CliCommand>
 
-```bash
-arlowe apps volume Safari 30
-```
+## Route an app [#arlowe-apps-route]
 
-```text title="Output"
-Safari set to 30% on default (MacBook Pro Speakers) (unmuted).
-```
+<CliCommand command="apps route">
+  Plays the app on a device **instead of** where it plays now. The device is a name, a UID or `default` (the system default output). An app that isn't running is routed by its bundle ID; the rule waits for the app to start.
 
-**An app on several devices** needs `--device`, or `--all` for every one. Different levels per device are usually on purpose, so it doesn't guess. This exits with `2` and changes nothing:
+  <ExampleRequest variant="success" label="Replace">
+  ```bash
+  arlowe apps route Music mac
+  ```
+  </ExampleRequest>
 
-```bash
-arlowe apps volume Music 40
-```
+  <ExampleRequest variant="add" label="--add">
+  ```bash
+  arlowe apps route Safari desk --add
+  ```
+  </ExampleRequest>
 
-```text title="Output"
-Error: Music plays on 2 devices (Desk EarPods 100% and WH-1000XM6 50% (device missing)). Pick one with --device, or use --all.
-```
+  <ExampleRequest variant="default" label="default">
+  ```bash
+  arlowe apps route Music default
+  ```
+  </ExampleRequest>
 
-```bash
-arlowe apps volume Music 40 --device desk
-```
+  <ExampleResponse variant="success" label="Replace">
+  ```text
+  Music now plays only on MacBook Pro Speakers.
+  ```
 
-```text title="Output"
-Music set to 40% on Desk EarPods.
-```
+  By bundle ID, for an app that isn't running:
 
-```bash
-arlowe apps volume Music 40 --all
-```
+  ```text
+  com.apple.Podcasts now plays on Desk EarPods.
+  ```
+  </ExampleResponse>
 
-```text title="Output"
-Music set to 40% on Desk EarPods and WH-1000XM6.
-```
+  <ExampleResponse variant="add" label="--add">
+  ```text
+  Safari now also plays on Desk EarPods.
+  ```
+  </ExampleResponse>
 
-## `arlowe apps route`
+  <ExampleResponse variant="default" label="default">
+  ```text
+  Music now plays only on the system default (MacBook Pro Speakers).
+  ```
+  </ExampleResponse>
+</CliCommand>
 
-Plays the app on a device **instead of** where it plays now. The device is a name, a UID or `default`.
+## Stop routing an app [#arlowe-apps-unroute]
 
-```bash
-arlowe apps route Music mac
-```
+<CliCommand command="apps unroute">
+  Removes the app's rule: it plays on the system default again. With `--device`, stops it playing on that one device only.
 
-```text title="Output"
-Music now plays only on MacBook Pro Speakers.
-```
+  <ExampleRequest>
+  ```bash
+  arlowe apps unroute Safari
+  arlowe apps unroute Music --device wh
+  ```
+  </ExampleRequest>
 
-`--add` keeps the devices it plays on and adds one:
+  <ExampleResponse variant="success">
+  ```text
+  Safari plays on the system default again.
+  Music no longer plays on WH-1000XM6.
+  ```
+  </ExampleResponse>
 
-```bash
-arlowe apps route Safari desk --add
-```
+  <ExampleResponse variant="noop" label="No rule">
+  ```text
+  Spotify isn't routed.
+  ```
 
-```text title="Output"
-Safari now also plays on Desk EarPods.
-```
-
-`default` makes the app follow the system default output:
-
-```bash
-arlowe apps route Music default
-```
-
-```text title="Output"
-Music now plays only on the system default (MacBook Pro Speakers).
-```
-
-An app that isn't running is routed by its bundle ID. The rule waits for the app to start:
-
-```bash
-arlowe apps route com.apple.Podcasts desk
-```
-
-```text title="Output"
-com.apple.Podcasts now plays on Desk EarPods.
-```
-
-## `arlowe apps unroute`
-
-Removes the app's rule: it plays on the system default again.
-
-```bash
-arlowe apps unroute Safari
-```
-
-```text title="Output"
-Safari plays on the system default again.
-```
-
-`--device` stops it playing on one of its devices only:
-
-```bash
-arlowe apps unroute Music --device wh
-```
-
-```text title="Output"
-Music no longer plays on WH-1000XM6.
-```
-
-An app without a rule is left alone, and the command still exits with `0`:
-
-```bash
-arlowe apps unroute Spotify
-```
-
-```text title="Output"
-Spotify isn't routed.
-```
+  An app without a rule is left alone; still exits with `0`.
+  </ExampleResponse>
+</CliCommand>

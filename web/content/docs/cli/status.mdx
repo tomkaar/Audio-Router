@@ -3,61 +3,73 @@ title: Status
 description: Whether the app runs, and what it's doing.
 ---
 
-| Command | What it does |
-|---|---|
-| `arlowe status [--json]` | The app's version, permission, default output and input, the volume keys' device, and every routed app |
-| `arlowe --version` | The version of the `arlowe` command |
+One screen of what Arlowe Audio Router is doing. **`arlowe status` never starts the app**, so a script can use it to check whether the app runs. For a live view that updates with every change, use [`arlowe watch`](/docs/cli/watch).
 
-## `arlowe status`
+## Show the status [#arlowe-status]
 
-One screen of what Arlowe Audio Router is doing. **It never starts the app**, so a script can use it to check whether the app runs.
+<CliCommand command="status">
+  Prints the app's version, permission, the default output and input, the volume keys' device, and every routed app.
 
-```bash
-arlowe status
-```
+  `--json` prints the app's whole state, the answer of [`GET /v1/state`](/docs/api/state) — the same JSON the panel and the Raycast extension use.
 
-```text title="Output"
-Arlowe Audio Router 0.5.0 · permission granted
-Output   MacBook Pro Speakers 60%
-Input    MacBook Pro Microphone 75%
-Keys     Desk EarPods 50%
-Routed   Music → Desk EarPods 100%, WH-1000XM6 50% (device missing) · ▶ playing
-         Safari → default (MacBook Pro Speakers) muted · silent
-```
+  <ExampleRequest variant="success" label="Table">
+  ```bash
+  arlowe status
+  ```
+  </ExampleRequest>
 
-- **Routed** lists every app with a rule, running or not, and where each plays. After the route: `▶ playing`, `silent` (running, no sound) or `not running`.
-- **A device in brackets** has a problem: `device missing` (not connected), `no permission`, or `starting`.
-- **`default (…)`** follows the system default output, named in the brackets.
+  <ExampleRequest variant="json" label="--json">
+  ```bash
+  arlowe status --json
+  ```
+  </ExampleRequest>
 
-To see it change as it happens, use [`arlowe watch`](/docs/cli/watch).
+  <ExampleResponse variant="success" label="Table">
+  ```text
+  Arlowe Audio Router 0.5.0 · permission granted
+  Output   MacBook Pro Speakers 60%
+  Input    MacBook Pro Microphone 75%
+  Keys     Desk EarPods 50%
+  Routed   Music → Desk EarPods 100%, WH-1000XM6 50% (device missing) · ▶ playing
+           Safari → default (MacBook Pro Speakers) muted · silent
+  ```
+  </ExampleResponse>
 
-When the app isn't running, it prints this on stderr and exits with `3`:
+  <ExampleResponse variant="json" label="--json">
+  ```json
+  {
+    "apps": [ /* every app with audio */ ],
+    "devices": [ /* every connected output */ ],
+    "inputDevices": [ /* every connected input */ ],
+    "rules": [ /* every app rule */ ],
+    "systemVolume": { "deviceUID": "BuiltInSpeakerDevice", "volume": 0.6, "muted": false },
+    "settings": { "showVolumeHUD": true, "volumeHUDPosition": "topRight" },
+    "permission": "granted",
+    "version": "0.5.0"
+  }
+  ```
 
-```text title="Output"
-Arlowe Audio Router isn't running.
-```
+  The full shape is on [`GET /v1/state`](/docs/api/state).
+  </ExampleResponse>
 
-When the app has no permission to capture audio, the first line says where to allow it:
+  <ExampleResponse variant="error" label="App not running">
+  ```text
+  Arlowe Audio Router isn't running.
+  ```
 
-```text title="Output"
-Arlowe Audio Router 0.5.0 · permission denied: allow it in System Settings ▸ Privacy & Security ▸ Screen & System Audio Recording
-```
+  Printed on stderr, with exit code `3`.
+  </ExampleResponse>
 
-### As JSON
-
-`--json` prints the app's whole state, the answer of [`GET /v1/state`](/docs/api/state). Pick from it with `jq`:
-
-```bash
-arlowe status --json | jq -r '.systemVolume.deviceName'
-```
-
-```text title="Output"
-MacBook Pro Speakers
-```
+  <ExampleResponse variant="noop" label="No permission">
+  ```text
+  Arlowe Audio Router 0.5.0 · permission denied: allow it in System Settings ▸ Privacy & Security ▸ Screen & System Audio Recording
+  ```
+  </ExampleResponse>
+</CliCommand>
 
 ## `arlowe --version`
 
-The version of the `arlowe` command, which is the version of the app it came in. It doesn't ask the app.
+A top-level flag, not a subcommand: it's the version of the `arlowe` command, which is the version of the app it came in. It doesn't ask the app.
 
 ```bash
 arlowe --version

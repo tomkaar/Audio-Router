@@ -3,186 +3,244 @@ title: Devices
 description: List output devices, pick the default, set their own volume, and hide or rename them.
 ---
 
-| Command | What it does |
-|---|---|
-| `arlowe devices list [--all] [--json]` | Output devices, the default first. Hidden ones only when something uses them; `--all`: every one |
-| `arlowe devices default <device>` | Makes the device the default output, as System Settings ▸ Sound does |
-| `arlowe devices volume <device> <0–100>` | Sets the device's own volume, and unmutes it |
-| `arlowe devices mute <device>` | Mutes the device itself |
-| `arlowe devices unmute <device>` | Unmutes it |
-| `arlowe devices hide <device>` | Leaves the device out of the lists and pickers |
-| `arlowe devices show <device>` | Lists a hidden device again |
-| `arlowe devices rename <device> <name>` | Gives the device your own name; `--reset` for macOS's |
+These change the device itself, for every app on it. An app's own level on a device is [`arlowe apps volume`](/docs/cli/apps#arlowe-apps-volume). `default` as the device is whichever device is the default output now.
 
-These change the device itself, for every app on it. An app's own level on a device is [`arlowe apps volume`](/docs/cli/apps#arlowe-apps-volume).
+## List output devices [#arlowe-devices-list]
 
-## `arlowe devices list`
+<CliCommand command="devices list">
+  Prints the output devices, the default first, then by name. Hidden devices are left out unless something uses them (the default output, the volume keys, an app routed to it). `--all` lists every one.
 
-The output devices, the default first, then by name.
+  - **VOLUME** is the device's own level, `muted`, or `–` when it has no volume control.
+  - **ROLE** is `default` (the default output), `volume keys` (the device the volume keys control) and `hidden`.
+  - **UID** names the device exactly, also after a rename. Scripts should use it.
 
-```bash
-arlowe devices list
-```
+  `--json` prints the listed devices' entries from [`GET /v1/state`](/docs/api/state).
 
-```text title="Output"
-DEVICE                VOLUME  TYPE      ROLE         UID
-MacBook Pro Speakers  60%     built-in  default      BuiltInSpeakerDevice
-Desk EarPods          50%     usb       volume keys  AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1
-```
+  <ExampleRequest variant="success" label="Table">
+  ```bash
+  arlowe devices list
+  ```
+  </ExampleRequest>
 
-- **VOLUME** is the device's own level, `muted`, or `–` when it has no volume control.
-- **ROLE** is `default` (the default output), `volume keys` (the device the volume keys control) and `hidden`.
-- **UID** names the device exactly, also after a rename. Scripts should use it.
+  <ExampleRequest variant="all" label="--all">
+  ```bash
+  arlowe devices list --all
+  ```
+  </ExampleRequest>
 
-A hidden device is listed only while something uses it. The LG monitor is hidden and unused, so only `--all` shows it:
+  <ExampleRequest variant="json" label="--json">
+  ```bash
+  arlowe devices list --json
+  ```
+  </ExampleRequest>
 
-```bash
-arlowe devices list --all
-```
+  <ExampleResponse variant="success" label="Table">
+  ```text
+  DEVICE                VOLUME  TYPE      ROLE         UID
+  MacBook Pro Speakers  60%     built-in  default      BuiltInSpeakerDevice
+  Desk EarPods          50%     usb       volume keys  AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1
+  ```
+  </ExampleResponse>
 
-```text title="Output"
-DEVICE                VOLUME  TYPE         ROLE         UID
-MacBook Pro Speakers  60%     built-in     default      BuiltInSpeakerDevice
-Desk EarPods          50%     usb          volume keys  AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1
-LG ULTRAGEAR          –       displayport  hidden       1E6DD35B-0000-0000-0220-0104B5462778_0C80D020
-```
+  <ExampleResponse variant="all" label="--all">
+  ```text
+  DEVICE                VOLUME  TYPE         ROLE         UID
+  MacBook Pro Speakers  60%     built-in     default      BuiltInSpeakerDevice
+  Desk EarPods          50%     usb          volume keys  AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1
+  LG ULTRAGEAR          –       displayport  hidden       1E6DD35B-0000-0000-0220-0104B5462778_0C80D020
+  ```
+  </ExampleResponse>
 
-`--json` prints the listed devices' entries from [`GET /v1/state`](/docs/api/state):
+  <ExampleResponse variant="json" label="--json">
+  ```json
+  {
+    "devices": [
+      {
+        "isDefault": true,
+        "isHidden": false,
+        "muted": false,
+        "name": "MacBook Pro Speakers",
+        "systemName": "MacBook Pro Speakers",
+        "transport": "built-in",
+        "uid": "BuiltInSpeakerDevice",
+        "volume": 0.6
+      },
+      {
+        "isDefault": false,
+        "isHidden": false,
+        "muted": false,
+        "name": "Desk EarPods",
+        "systemName": "EarPods",
+        "transport": "usb",
+        "uid": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1",
+        "volume": 0.5
+      }
+    ]
+  }
+  ```
+  </ExampleResponse>
+</CliCommand>
 
-```bash
-arlowe devices list --json | jq -r '.devices[] | select(.isDefault) | .uid'
-```
+## Set the default output [#arlowe-devices-default]
 
-```text title="Output"
-BuiltInSpeakerDevice
-```
+<CliCommand command="devices default">
+  Makes a device the default output, as System Settings ▸ Sound ▸ Output does. Apps that follow the system default move with it.
 
-## `arlowe devices default`
+  <ExampleRequest>
+  ```bash
+  arlowe devices default desk
+  ```
+  </ExampleRequest>
 
-Makes a device the default output, as System Settings ▸ Sound ▸ Output does. Apps that follow the system default move with it.
+  <ExampleResponse variant="success">
+  ```text
+  Desk EarPods is now the default output.
+  ```
+  </ExampleResponse>
 
-```bash
-arlowe devices default desk
-```
+  <ExampleResponse variant="noop" label="No-op">
+  ```text
+  MacBook Pro Speakers already is the default output.
+  ```
+  </ExampleResponse>
+</CliCommand>
 
-```text title="Output"
-Desk EarPods is now the default output.
-```
+## Set a device's volume [#arlowe-devices-volume]
 
-When it already is the default, nothing changes:
+<CliCommand command="devices volume">
+  Sets the device's own volume, 0–100, and unmutes it. `default` is whichever device is the default output now.
 
-```bash
-arlowe devices default mac
-```
+  <ExampleRequest>
+  ```bash
+  arlowe devices volume default 30
+  ```
+  </ExampleRequest>
 
-```text title="Output"
-MacBook Pro Speakers already is the default output.
-```
+  <ExampleResponse variant="success">
+  ```text
+  MacBook Pro Speakers set to 30%.
+  ```
 
-## `arlowe devices volume`
+  Setting a volume unmutes a muted device too, and says so:
 
-Sets the device's own volume, 0–100, and unmutes it. `default` is whichever device is the default output now:
+  ```text
+  Desk EarPods set to 35% (unmuted).
+  ```
+  </ExampleResponse>
 
-```bash
-arlowe devices volume default 30
-```
+  <ExampleResponse variant="error" label="No volume control">
+  ```text
+  Error: LG ULTRAGEAR has no volume control Arlowe Audio Router can set
+  ```
 
-```text title="Output"
-MacBook Pro Speakers set to 30%.
-```
+  A device without a volume control, often HDMI or DisplayPort. Exit code `1`.
+  </ExampleResponse>
+</CliCommand>
 
-A device without a volume control, often HDMI or DisplayPort, refuses. This exits with `1`:
+## Mute a device [#arlowe-devices-mute]
 
-```bash
-arlowe devices volume lg 50
-```
+<CliCommand command="devices mute">
+  Mutes the device itself, for every app on it.
 
-```text title="Output"
-Error: LG ULTRAGEAR has no volume control Arlowe Audio Router can set
-```
+  <ExampleRequest>
+  ```bash
+  arlowe devices mute desk
+  ```
+  </ExampleRequest>
 
-## `arlowe devices mute` and `unmute`
+  <ExampleResponse variant="success">
+  ```text
+  Desk EarPods muted.
+  ```
+  </ExampleResponse>
+</CliCommand>
 
-Mute or unmute the device itself, for every app on it.
+## Unmute a device [#arlowe-devices-unmute]
 
-```bash
-arlowe devices mute desk
-```
+<CliCommand command="devices unmute">
+  <ExampleRequest>
+  ```bash
+  arlowe devices unmute desk
+  ```
+  </ExampleRequest>
 
-```text title="Output"
-Desk EarPods muted.
-```
+  <ExampleResponse variant="success">
+  ```text
+  Desk EarPods unmuted.
+  ```
+  </ExampleResponse>
+</CliCommand>
 
-```bash
-arlowe devices unmute desk
-```
+## Hide a device [#arlowe-devices-hide]
 
-```text title="Output"
-Desk EarPods unmuted.
-```
+<CliCommand command="devices hide">
+  Leaves a device out of the lists and pickers (the panel, Raycast and `arlowe devices list`). Hiding stops nothing: a hidden device still plays, and stays listed while something uses it.
 
-Setting a volume unmutes a muted device too, and says so:
+  <ExampleRequest>
+  ```bash
+  arlowe devices hide lg
+  ```
+  </ExampleRequest>
 
-```bash
-arlowe devices volume desk 35
-```
+  <ExampleResponse variant="success">
+  ```text
+  LG ULTRAGEAR is hidden.
+  ```
+  </ExampleResponse>
 
-```text title="Output"
-Desk EarPods set to 35% (unmuted).
-```
+  <ExampleResponse variant="noop" label="In use">
+  ```text
+  Desk EarPods is hidden. It stays listed while something uses it.
+  ```
 
-## `arlowe devices hide` and `show`
+  Hiding a device in use, like the volume keys' device.
+  </ExampleResponse>
+</CliCommand>
 
-Hiding leaves a device out of the lists and pickers: the panel, Raycast and `arlowe devices list`. It stops nothing: a hidden device still plays, and stays listed while something uses it.
+## Show a hidden device [#arlowe-devices-show]
 
-```bash
-arlowe devices show lg
-```
+<CliCommand command="devices show">
+  `show` finds a hidden device also while it's unplugged, by the name Arlowe Audio Router remembers. Tab offers only hidden devices after `show`.
 
-```text title="Output"
-LG ULTRAGEAR is shown again.
-```
+  <ExampleRequest>
+  ```bash
+  arlowe devices show lg
+  ```
+  </ExampleRequest>
 
-```bash
-arlowe devices hide lg
-```
+  <ExampleResponse variant="success">
+  ```text
+  LG ULTRAGEAR is shown again.
+  ```
+  </ExampleResponse>
+</CliCommand>
 
-```text title="Output"
-LG ULTRAGEAR is hidden.
-```
+## Rename a device [#arlowe-devices-rename]
 
-Hiding a device in use, like the volume keys' device, says so:
+<CliCommand command="devices rename">
+  The name shows everywhere: the panel, Raycast, the volume overlay and these lists. A device with a mic and a speaker has one name for both. Names can be up to 100 characters; the device is found by either name afterwards.
 
-```bash
-arlowe devices hide desk
-```
+  <ExampleRequest variant="success" label="Rename">
+  ```bash
+  arlowe devices rename desk "Desk Buds"
+  ```
+  </ExampleRequest>
 
-```text title="Output"
-Desk EarPods is hidden. It stays listed while something uses it.
-```
+  <ExampleRequest variant="reset" label="--reset">
+  ```bash
+  arlowe devices rename desk --reset
+  ```
+  </ExampleRequest>
 
-`show` finds a hidden device also while it's unplugged, by the name Arlowe Audio Router remembers. Tab offers only hidden devices after `show`.
+  <ExampleResponse variant="success" label="Rename">
+  ```text
+  Desk EarPods is now called Desk Buds.
+  ```
+  </ExampleResponse>
 
-## `arlowe devices rename`
-
-The name shows everywhere: the panel, Raycast, the volume overlay and these lists. A device with a mic and a speaker has one name for both.
-
-```bash
-arlowe devices rename desk "Desk Buds"
-```
-
-```text title="Output"
-Desk EarPods is now called Desk Buds.
-```
-
-`--reset` goes back to macOS's name, as does an empty name or macOS's own:
-
-```bash
-arlowe devices rename desk --reset
-```
-
-```text title="Output"
-Desk EarPods is called EarPods again (macOS's name).
-```
-
-Names can be up to 100 characters. The device is found by either name afterwards.
+  <ExampleResponse variant="reset" label="--reset">
+  ```text
+  Desk EarPods is called EarPods again (macOS's name).
+  ```
+  </ExampleResponse>
+</CliCommand>

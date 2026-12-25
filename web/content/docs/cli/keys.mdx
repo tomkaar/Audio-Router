@@ -3,73 +3,107 @@ title: Volume Keys
 description: Choose the device the volume keys control, or give them back to macOS.
 ---
 
-| Command | What it does |
-|---|---|
-| `arlowe keys [--json]` | Which device the volume keys control, and why not when they can't |
-| `arlowe keys set <device>` | The volume keys control this device instead of the default output |
-| `arlowe keys reset` | The volume keys control the default output again |
+This is the panel's ⌨ menu and Raycast's Active Audio Device. More on how it works is in [Choosing the Volume Keys' Device](/docs/volume-keys). `arlowe keys` with no subcommand runs `arlowe keys show`.
 
-This is the panel's ⌨ menu and Raycast's Active Audio Device. More on how it works is in [Choosing the Volume Keys' Device](/docs/volume-keys).
+## Show the volume keys' device [#arlowe-keys-show]
 
-## `arlowe keys`
+<CliCommand command="keys show">
+  Prints which device the volume keys control, and why not when they can't.
 
-```bash
-arlowe keys
-```
+  `--json` prints `activeAudioDevice` from [`GET /v1/state`](/docs/api/state), or `null` when none is set.
 
-```text title="Output"
-The volume keys control Desk EarPods (50%).
-```
+  <ExampleRequest variant="success" label="Default">
+  ```bash
+  arlowe keys show
+  ```
+  </ExampleRequest>
 
-With no device set:
+  <ExampleRequest variant="json" label="--json">
+  ```bash
+  arlowe keys show --json
+  ```
+  </ExampleRequest>
 
-```text title="Output"
-The volume keys control the default output (MacBook Pro Speakers), as macOS does.
-```
+  <ExampleResponse variant="success" label="A device">
+  ```text
+  The volume keys control Desk EarPods (50%).
+  ```
+  </ExampleResponse>
 
-When the keys are set but not taken, a second line says why: the device is unplugged, Arlowe Audio Router needs Accessibility, or macOS refused the key tap.
+  <ExampleResponse variant="unset" label="Unset">
+  ```text
+  The volume keys control the default output (MacBook Pro Speakers), as macOS does.
+  ```
 
-```text title="Output"
-The volume keys are set to Desk EarPods.
-Desk EarPods is unplugged: until it's back, the keys control the default output.
-```
+  With no device set.
+  </ExampleResponse>
 
-`--json` prints `activeAudioDevice` from [`GET /v1/state`](/docs/api/state), or `null` when none is set:
+  <ExampleResponse variant="unavailable" label="Keys not taken">
+  ```text
+  The volume keys are set to Desk EarPods.
+  Desk EarPods is unplugged: until it's back, the keys control the default output.
+  ```
 
-```bash
-arlowe keys --json | jq -r '.activeAudioDevice.volumeKeys'
-```
+  When the keys are set but not taken, a second line says why: the device is unplugged, Arlowe Audio Router needs Accessibility, or macOS refused the key tap.
+  </ExampleResponse>
 
-```text title="Output"
-active
-```
+  <ExampleResponse variant="json" label="--json">
+  ```json
+  {
+    "activeAudioDevice": {
+      "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1",
+      "deviceName": "Desk EarPods",
+      "isConnected": true,
+      "volume": 0.5,
+      "muted": false,
+      "volumeKeys": "active"
+    }
+  }
+  ```
+  </ExampleResponse>
+</CliCommand>
 
-## `arlowe keys set`
+## Set the volume keys' device [#arlowe-keys-set]
 
-```bash
-arlowe keys set mac
-```
+<CliCommand command="keys set">
+  The volume keys control this device instead of the default output. `default` as the device is the same as [`arlowe keys reset`](#arlowe-keys-reset).
 
-```text title="Output"
-The volume keys now control MacBook Pro Speakers.
-```
+  The first time, macOS asks to allow Accessibility. Until you do, the command adds a note on what to allow.
 
-The first time, macOS asks to allow Accessibility. Until you do, the command adds:
+  <ExampleRequest>
+  ```bash
+  arlowe keys set mac
+  ```
+  </ExampleRequest>
 
-```text title="Output"
-Arlowe Audio Router needs Accessibility to take the keys: System Settings ▸ Privacy & Security ▸ Accessibility.
-```
+  <ExampleResponse variant="success">
+  ```text
+  The volume keys now control MacBook Pro Speakers.
+  ```
+  </ExampleResponse>
 
-`arlowe keys set default` is the same as `arlowe keys reset`.
+  <ExampleResponse variant="error" label="No Accessibility">
+  ```text
+  The volume keys now control MacBook Pro Speakers.
+  Arlowe Audio Router needs Accessibility to take the keys: System Settings ▸ Privacy & Security ▸ Accessibility.
+  ```
+  </ExampleResponse>
+</CliCommand>
 
-## `arlowe keys reset`
+## Hand the keys back to macOS [#arlowe-keys-reset]
 
-No device's volume changes.
+<CliCommand command="keys reset">
+  The volume keys control the default output again. No device's volume changes.
 
-```bash
-arlowe keys reset
-```
+  <ExampleRequest>
+  ```bash
+  arlowe keys reset
+  ```
+  </ExampleRequest>
 
-```text title="Output"
-The volume keys control the default output again.
-```
+  <ExampleResponse variant="success">
+  ```text
+  The volume keys control the default output again.
+  ```
+  </ExampleResponse>
+</CliCommand>

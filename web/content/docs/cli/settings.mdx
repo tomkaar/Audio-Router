@@ -3,58 +3,88 @@ title: Settings
 description: Turn the volume overlay on or off, and choose where it shows.
 ---
 
-| Command | What it does |
-|---|---|
-| `arlowe settings [--json]` | The settings |
-| `arlowe settings overlay on\|off` | Turns the volume overlay on or off |
-| `arlowe settings overlay-position <position>` | Where it shows: `top-left`, `top-middle` or `top-right` |
+The overlay shows the level when the volume keys change a device Arlowe Audio Router controls; see [`arlowe keys`](/docs/cli/keys). `arlowe settings` with no subcommand runs `arlowe settings show`.
 
 <Callout type="warn" title="Raycast's preferences win">
   With the Raycast extension, Raycast sends its own preferences the next time one of its commands or widgets runs, replacing what you set here. Change them in Raycast Settings ▸ Extensions ▸ Arlowe Audio Router instead.
 </Callout>
 
-The overlay shows the level when the volume keys change a device Arlowe Audio Router controls; see [`arlowe keys`](/docs/cli/keys).
+## Show the settings [#arlowe-settings-show]
 
-## `arlowe settings`
+<CliCommand command="settings show">
+  Prints the settings as a table.
 
-```bash
-arlowe settings
-```
+  `--json` prints `settings` from [`GET /v1/state`](/docs/api/state), the same shape [`PUT /v1/settings`](/docs/api/settings) takes.
 
-```text title="Output"
-Overlay   on
-Position  top right
-```
+  <ExampleRequest variant="success" label="Table">
+  ```bash
+  arlowe settings show
+  ```
+  </ExampleRequest>
 
-`--json` prints `settings` from [`GET /v1/state`](/docs/api/state), the same as [`PUT /v1/settings`](/docs/api/settings) takes:
+  <ExampleRequest variant="json" label="--json">
+  ```bash
+  arlowe settings show --json
+  ```
+  </ExampleRequest>
 
-```json title="Output"
-{
-  "settings" : {
-    "showVolumeHUD" : true,
-    "volumeHUDPosition" : "topRight"
+  <ExampleResponse variant="success" label="Table">
+  ```text
+  Overlay   on
+  Position  top right
+  ```
+  </ExampleResponse>
+
+  <ExampleResponse variant="json" label="--json">
+  ```json
+  {
+    "settings": {
+      "showVolumeHUD": true,
+      "volumeHUDPosition": "topRight"
+    }
   }
-}
-```
+  ```
+  </ExampleResponse>
+</CliCommand>
 
-## `arlowe settings overlay`
+## Turn the volume overlay on or off [#arlowe-settings-overlay]
 
-```bash
-arlowe settings overlay off
-```
+<CliCommand command="settings overlay">
+  <ExampleRequest>
+  ```bash
+  arlowe settings overlay off
+  ```
+  </ExampleRequest>
 
-```text title="Output"
-The volume overlay is off. With the Raycast extension, its own preferences replace this the next time it runs.
-```
+  <ExampleResponse variant="success">
+  ```text
+  The volume overlay is off. With the Raycast extension, its own preferences replace this the next time it runs.
+  ```
+  </ExampleResponse>
+</CliCommand>
 
-## `arlowe settings overlay-position`
+## Choose where the overlay shows [#arlowe-settings-overlay-position]
 
-```bash
-arlowe settings overlay-position top-left
-```
+<CliCommand command="settings overlay-position">
+  Along the top of the screen with the mouse, under the menu bar.
 
-```text title="Output"
-The volume overlay shows at the top left. With the Raycast extension, its own preferences replace this the next time it runs.
-```
+  <ExampleRequest>
+  ```bash
+  arlowe settings overlay-position top-left
+  ```
+  </ExampleRequest>
 
-When the overlay is off, the message adds: ``It's off: `arlowe settings overlay on` shows it.``
+  <ExampleResponse variant="success">
+  ```text
+  The volume overlay shows at the top left. With the Raycast extension, its own preferences replace this the next time it runs.
+  ```
+  </ExampleResponse>
+
+  <ExampleResponse variant="noop" label="Overlay off">
+  ```text
+  The volume overlay shows at the top left. It's off: `arlowe settings overlay on` shows it.
+  ```
+
+  When the overlay is off, the message adds a reminder to turn it on.
+  </ExampleResponse>
+</CliCommand>

@@ -3,110 +3,243 @@ title: MCP
 description: Run, configure, and inspect Arlowe's MCP server from the command line.
 ---
 
-| Command | What it does |
-|---|---|
-| `arlowe mcp status [--json]` | Show the master switch, each tier, and the currently-advertised tool list |
-| `arlowe mcp tools [--json]` | Plain list of the tools the server would advertise right now |
-| `arlowe mcp config` | Print the JSON snippet to paste into your MCP client's config |
-| `arlowe mcp enable` | Flip the master switch on |
-| `arlowe mcp disable` | Flip the master switch off |
-| `arlowe mcp allow <tier>` | Allow one of `observe`, `adjust`, or `route` |
-| `arlowe mcp deny <tier>` | Deny one of `observe`, `adjust`, or `route` |
-| `arlowe mcp serve` | Serve the MCP protocol over stdio — your MCP client runs this, not you |
+Most of these are ordinary commands that read or change settings. `arlowe mcp serve` is the long-running server process, launched over stdio by an MCP client (Claude Desktop, Cursor, …) — see the [MCP overview](/docs/mcp) for what it exposes.
 
-The first six are ordinary commands that read or change settings. `arlowe mcp serve` is the long-running server process, launched over stdio by an MCP client (Claude Desktop, Cursor, …). See the [MCP overview](/docs/mcp) for what it exposes.
+## Show the MCP server state [#arlowe-mcp-status]
 
-## `arlowe mcp status`
+<CliCommand command="mcp status">
+  Shows the master switch, each tier, and the currently-advertised tool list. Reads `settings.json` directly, so works whether the app is running or not. For a live list of advertised tools against a running MCP session use [`arlowe mcp tools`](#arlowe-mcp-tools).
 
-```bash
-arlowe mcp status
-```
+  `--json` emits the structured `mcp` object the panel writes and [`PUT /v1/settings`](/docs/api/settings) accepts.
 
-```text title="Output"
-enabled: on
-observe: on
-adjust:  on
-route:   off
-tools:   9 advertised (get_permissions, get_audio_state, list_applications, list_audio_devices, get_application, set_application_volume, set_application_mute, set_system_volume, set_device_volume)
-```
+  <ExampleRequest variant="success" label="Table">
+  ```bash
+  arlowe mcp status
+  ```
+  </ExampleRequest>
 
-Reads `settings.json` directly, so works whether the App is running or not.
+  <ExampleRequest variant="json" label="--json">
+  ```bash
+  arlowe mcp status --json
+  ```
+  </ExampleRequest>
 
-`--json` emits the structured object, the same `mcp` sub-object the panel writes and [`PUT /v1/settings`](/docs/api/settings) accepts.
+  <ExampleResponse variant="success" label="Table">
+  ```text
+  enabled: on
+  observe: on
+  adjust:  on
+  route:   off
+  tools:   9 advertised (get_permissions, get_audio_state, list_applications, list_audio_devices, get_application, set_application_volume, set_application_mute, set_system_volume, set_device_volume)
+  ```
+  </ExampleResponse>
 
-## `arlowe mcp tools`
-
-Just the names, one per line — good for piping:
-
-```bash
-arlowe mcp tools | grep set_
-```
-
-When MCP is disabled, prints a note and the list of tools that *would* be advertised.
-
-## `arlowe mcp config`
-
-Prints the JSON Claude Desktop / Cursor / any stdio MCP client needs. The `command` path is the absolute path of *this* binary, so copying between machines isn't safe — re-run it on the target Mac.
-
-```bash
-arlowe mcp config | jq .
-```
-
-```json title="Output"
-{
-  "mcpServers": {
-    "arlowe": {
-      "args": ["mcp", "serve"],
-      "command": "/Applications/Arlowe.app/Contents/Helpers/arlowe-cli"
+  <ExampleResponse variant="json" label="--json">
+  ```json
+  {
+    "mcp": {
+      "enabled": true,
+      "observe": true,
+      "adjust": true,
+      "route": false
     }
   }
-}
-```
+  ```
+  </ExampleResponse>
+</CliCommand>
 
-## `arlowe mcp enable` / `disable`
+## List the advertised tools [#arlowe-mcp-tools]
 
-```bash
-arlowe mcp enable
-```
+<CliCommand command="mcp tools">
+  The tool names the server would advertise right now, based on the current tier flags in `settings.json`. One per line — good for piping. When MCP is disabled, prints a note and the list of tools that *would* be advertised.
 
-```text title="Output"
-MCP enabled. Configure your client with `arlowe mcp config`, then `arlowe mcp allow observe|adjust|route` to grant the tiers you want.
-```
+  `--json` prints the names as a JSON array, suitable for piping to `jq`.
 
-Flipping the master switch off while an `arlowe mcp serve` session is running: that session logs `master switch off; exiting cleanly` and exits within one file-write cycle (~1 s).
+  <ExampleRequest variant="success" label="Plain">
+  ```bash
+  arlowe mcp tools | grep set_
+  ```
+  </ExampleRequest>
 
-## `arlowe mcp allow` / `deny`
+  <ExampleRequest variant="json" label="--json">
+  ```bash
+  arlowe mcp tools --json
+  ```
+  </ExampleRequest>
 
-Each takes exactly one of the three tier names:
+  <ExampleResponse variant="success" label="Plain">
+  ```text
+  set_application_volume
+  set_application_mute
+  set_system_volume
+  set_device_volume
+  ```
+  </ExampleResponse>
 
-```bash
-arlowe mcp allow observe
-arlowe mcp allow adjust
-arlowe mcp allow route
-arlowe mcp deny adjust
-```
+  <ExampleResponse variant="json" label="--json">
+  ```json
+  [
+    "get_permissions",
+    "get_audio_state",
+    "list_applications",
+    "list_audio_devices",
+    "get_application",
+    "set_application_volume",
+    "set_application_mute",
+    "set_system_volume",
+    "set_device_volume"
+  ]
+  ```
+  </ExampleResponse>
+</CliCommand>
 
-```text title="Output"
-MCP tier 'adjust' denied.
-```
+## Print the MCP client config [#arlowe-mcp-config]
 
-Running MCP sessions re-advertise their tool list within ~1 s — the MCP SDK emits `notifications/tools/list_changed` automatically.
+<CliCommand command="mcp config">
+  Prints the JSON an MCP client (Claude Desktop, Cursor, …) needs. The `command` path is the absolute path of *this* binary, so copying between machines isn't safe — re-run it on the target Mac.
 
-When the master switch is off and you allow a tier anyway, the message adds `MCP master is off — flip it on with 'arlowe mcp enable' before launching a session.`
+  Paste the JSON into your MCP client's config and restart it. For Claude Desktop that's `~/Library/Application Support/Claude/claude_desktop_config.json`; add the `arlowe` server under its `mcpServers` object.
 
-## `arlowe mcp serve`
+  <ExampleRequest>
+  ```bash
+  arlowe mcp config
+  ```
+  </ExampleRequest>
 
-Serves the MCP protocol over stdio. Normally launched by an MCP client, not by hand — stdout is reserved for JSON-RPC frames.
+  <ExampleResponse variant="success">
+  ```json
+  {
+    "mcpServers": {
+      "arlowe": {
+        "args": ["mcp", "serve"],
+        "command": "/Applications/Arlowe.app/Contents/Helpers/arlowe-cli"
+      }
+    }
+  }
+  ```
+  </ExampleResponse>
+</CliCommand>
 
-```bash
-arlowe mcp serve [--verbose|--quiet]
-```
+## Turn MCP on [#arlowe-mcp-enable]
 
-Exit codes:
+<CliCommand command="mcp enable">
+  Flips the master switch on. Pair with [`arlowe mcp allow <tier>`](#arlowe-mcp-allow) to grant one of `observe`, `adjust`, or `route`.
 
-| Code | Meaning |
-|---|---|
-| 0 | Clean exit (stdin closed, or master switch flipped off mid-session) |
-| 2 | Refused to start — MCP is disabled. Stderr carries a one-line reason and the path to the settings file. |
+  <ExampleRequest>
+  ```bash
+  arlowe mcp enable
+  ```
+  </ExampleRequest>
 
-Useful logs come out on stderr — your MCP client typically captures them into its own log. `--verbose` adds `DEBUG` lines (watcher attach/events, every tier change). `--quiet` cuts to `ERROR` only.
+  <ExampleResponse variant="success">
+  ```text
+  MCP enabled. Configure your client with `arlowe mcp config`, then `arlowe mcp allow observe|adjust|route` to grant the tiers you want.
+  ```
+  </ExampleResponse>
+</CliCommand>
+
+## Turn MCP off [#arlowe-mcp-disable]
+
+<CliCommand command="mcp disable">
+  Flips the master switch off. A running `arlowe mcp serve` session logs `master switch off; exiting cleanly` and exits within one file-write cycle (~1 s).
+
+  <ExampleRequest>
+  ```bash
+  arlowe mcp disable
+  ```
+  </ExampleRequest>
+
+  <ExampleResponse variant="success">
+  ```text
+  MCP disabled.
+  ```
+  </ExampleResponse>
+</CliCommand>
+
+## Allow a tier [#arlowe-mcp-allow]
+
+<CliCommand command="mcp allow">
+  Grants one tier of access to MCP clients. The tiers:
+
+  - **observe** — read audio state (devices, apps, rules, volumes).
+  - **adjust** — change volumes and mutes on apps, the system, and devices.
+  - **route** — send an app's audio to a device, clear its route, or change the system default.
+
+  Running MCP sessions re-advertise their tool list within ~1 s — the MCP SDK emits `notifications/tools/list_changed` automatically.
+
+  <ExampleRequest>
+  ```bash
+  arlowe mcp allow observe
+  arlowe mcp allow adjust
+  arlowe mcp allow route
+  ```
+  </ExampleRequest>
+
+  <ExampleResponse variant="success">
+  ```text
+  MCP tier 'observe' allowed.
+  ```
+  </ExampleResponse>
+
+  <ExampleResponse variant="noop" label="Master off">
+  ```text
+  MCP tier 'observe' allowed. MCP master is off — flip it on with 'arlowe mcp enable' before launching a session.
+  ```
+
+  When the master switch is off and you allow a tier anyway.
+  </ExampleResponse>
+</CliCommand>
+
+## Deny a tier [#arlowe-mcp-deny]
+
+<CliCommand command="mcp deny">
+  Takes away one of `observe`, `adjust`, or `route`. Running MCP sessions re-advertise their tool list within ~1 s.
+
+  <ExampleRequest>
+  ```bash
+  arlowe mcp deny adjust
+  ```
+  </ExampleRequest>
+
+  <ExampleResponse variant="success">
+  ```text
+  MCP tier 'adjust' denied.
+  ```
+  </ExampleResponse>
+</CliCommand>
+
+## Serve the MCP protocol [#arlowe-mcp-serve]
+
+<CliCommand command="mcp serve">
+  Serves the MCP protocol over stdio for an AI client. **Normally launched by the MCP client, not by hand** — stdout is reserved for JSON-RPC frames.
+
+  Useful logs come out on stderr — your MCP client typically captures them into its own log. `--verbose` adds `DEBUG` lines (watcher attach/events, every tier change). `--quiet` cuts to `ERROR` only. Refuses to start when MCP is not enabled in Arlowe's settings.
+
+  Exit codes:
+
+  | Code | Meaning |
+  |---|---|
+  | `0` | Clean exit (stdin closed, or master switch flipped off mid-session) |
+  | `2` | Refused to start — MCP is disabled. Stderr carries a one-line reason and the path to the settings file. |
+
+  <ExampleRequest>
+  ```bash
+  arlowe mcp serve
+  ```
+  </ExampleRequest>
+
+  <ExampleResponse variant="success">
+  ```text
+  (JSON-RPC frames over stdio; your MCP client reads them)
+  ```
+  </ExampleResponse>
+
+  <ExampleResponse variant="error" label="MCP disabled">
+  ```text
+  Error: MCP is disabled. Enable it with `arlowe mcp enable` first.
+  Settings file: ~/Library/Application Support/Arlowe/settings.json
+  ```
+
+  Printed on stderr, with exit code `2`.
+  </ExampleResponse>
+</CliCommand>

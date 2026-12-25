@@ -6,6 +6,7 @@
     "dev": "vite dev --port 3000",
     "generate-routes": "tsr generate",
     "openapi:snapshot": "node scripts/snapshot-openapi.mjs",
+    "cli:snapshot": "node scripts/gen-cli-help.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint",
