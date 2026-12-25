@@ -1,0 +1,1474 @@
+# Arlowe Audio Router v0.5.0: its socket API, from https://github.com/tomkaar/Audio-Router (web/openapi.yaml).
+# The API is served over a Unix socket, not a TCP port: send requests with a client that
+# can open one, such as curl --unix-socket or Node's http.request({ socketPath }).
+openapi: 3.1.0
+info:
+  title: Arlowe Audio Router socket API
+  version: "1"
+  description: |
+    HTTP/1.1 over the Unix socket `~/Library/Application Support/Arlowe/ctl.sock`, one request per
+    connection. Only the user running Arlowe Audio Router can open it.
+servers:
+  - url: http://localhost
+    description: Your Mac, over the Unix socket ~/Library/Application Support/Arlowe/ctl.sock (not a TCP port)
+tags:
+  - name: state
+    x-displayName: State and Events
+    description: Everything a client shows, once or as a live stream.
+  - name: rules
+    x-displayName: Rules
+    description: Which apps play where, and at what level.
+  - name: output-devices
+    x-displayName: Output Devices
+    description: The default output, each device's own volume, names, the volume keys' device and hidden devices.
+  - name: input-devices
+    x-displayName: Input Devices
+    description: The default input, each microphone's gain and mute, and hidden inputs.
+  - name: settings
+    x-displayName: Settings
+    description: The app's preferences.
+  - name: browsers
+    x-displayName: Browser Extension
+    description: For the browser extension's native messaging host, not for other clients.
+paths:
+  /v1/state:
+    get:
+      tags:
+        - state
+      operationId: getState
+      summary: Get the state
+      description: |
+        Everything a client shows, in one response: devices, apps, rules, the system volume, the volume keys'
+        device, hidden devices, settings, inputs and browser tabs.
+      responses:
+        "200":
+          description: The whole state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/State"
+              example:
+                activeAudioDevice:
+                  deviceName: Desk EarPods
+                  deviceUID: AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1
+                  isConnected: true
+                  muted: false
+                  volume: 0.5
+                  volumeKeys: active
+                apps:
+                  - bundleId: com.apple.Music
+                    isPlaying: true
+                    name: Music
+                  - bundleId: com.apple.Safari
+                    isPlaying: false
+                    name: Safari
+                  - bundleId: com.spotify.client
+                    isPlaying: false
+                    name: Spotify
+                browserSessions:
+                  - album: ""
+                    artist: Temper City
+                    artwork:
+                      - sizes: 544x544
+                        src: https://lh3.googleusercontent.com/sample-artwork
+                    browserBundleId: com.google.Chrome
+                    browserId: 5c4b3e2a-0d1f-4c6b-9e8a-7f6d5c4b3a21
+                    browserName: Google Chrome
+                    canNext: true
+                    canPrevious: true
+                    canSeek: true
+                    duration: 181
+                    isLive: false
+                    muted: false
+                    position: 36.2
+                    readAt: 1797962331019
+                    state: playing
+                    tabId: 12
+                    title: Self Aware
+                    url: https://music.youtube.com/watch?v=dQw4w9WgXcQ
+                devices:
+                  - isDefault: false
+                    isHidden: false
+                    muted: false
+                    name: Desk EarPods
+                    systemName: EarPods
+                    transport: usb
+                    uid: AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1
+                    volume: 0.5
+                  - isDefault: false
+                    isHidden: true
+                    name: LG ULTRAGEAR
+                    systemName: LG ULTRAGEAR
+                    transport: displayport
+                    uid: 1E6DD35B-0000-0000-0220-0104B5462778_0C80D020
+                  - isDefault: true
+                    isHidden: false
+                    muted: false
+                    name: MacBook Pro Speakers
+                    systemName: MacBook Pro Speakers
+                    transport: built-in
+                    uid: BuiltInSpeakerDevice
+                    volume: 0.6
+                hiddenDevices:
+                  - deviceName: LG ULTRAGEAR
+                    deviceUID: 1E6DD35B-0000-0000-0220-0104B5462778_0C80D020
+                    isConnected: true
+                hiddenInputs: []
+                inputDevices:
+                  - isDefault: false
+                    isHidden: false
+                    muted: false
+                    name: Desk EarPods
+                    systemName: EarPods Microphone
+                    transport: usb
+                    uid: AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:2
+                    volume: 0.49
+                  - isDefault: true
+                    isHidden: false
+                    muted: false
+                    name: MacBook Pro Microphone
+                    systemName: MacBook Pro Microphone
+                    transport: built-in
+                    uid: BuiltInMicrophoneDevice
+                    volume: 0.75
+                permission: granted
+                rules:
+                  - appName: Music
+                    bundleId: com.apple.Music
+                    destinations:
+                      - deviceName: Desk EarPods
+                        deviceUID: AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1
+                        followsSystemDefault: false
+                        muted: false
+                        status: active
+                        volume: 1
+                      - deviceName: WH-1000XM6
+                        deviceUID: 58-18-62-38-AE-26:output
+                        followsSystemDefault: false
+                        muted: false
+                        status: device-missing
+                        volume: 0.5
+                    deviceName: Desk EarPods
+                    deviceUID: AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1
+                    followsSystemDefault: false
+                    muted: false
+                    status: active
+                    volume: 1
+                  - appName: Safari
+                    bundleId: com.apple.Safari
+                    destinations:
+                      - deviceName: MacBook Pro Speakers
+                        followsSystemDefault: true
+                        muted: true
+                        status: active
+                        volume: 0.4
+                    deviceName: MacBook Pro Speakers
+                    followsSystemDefault: true
+                    muted: true
+                    status: active
+                    volume: 0.4
+                settings:
+                  mcp:
+                    adjust: false
+                    enabled: false
+                    observe: false
+                    route: false
+                  showVolumeHUD: true
+                  volumeHUDPosition: topRight
+                systemVolume:
+                  deviceName: MacBook Pro Speakers
+                  deviceUID: BuiltInSpeakerDevice
+                  muted: false
+                  volume: 0.6
+                version: 0.5.0
+  /v1/events:
+    get:
+      tags:
+        - state
+      operationId: getEvents
+      summary: Stream the state
+      description: |
+        A Server-Sent Events stream. `event: state` carries the same JSON as `GET /v1/state`: sent at once on
+        connect, then after every change, always the whole state, never a delta. `: keep-alive` comment lines
+        come every 15 seconds. The stream runs until the client hangs up or the app quits; reconnect after a
+        short delay to resume.
+
+        The playground's mock sends one event and closes.
+      responses:
+        "200":
+          description: The stream.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+              example: |+
+                event: state
+                data: {"activeAudioDevice":{"deviceName":"Desk EarPods","deviceUID":"AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1","isConnected":true,"muted":false,"volume":0.5,"volumeKeys":"active"},"apps":[{"bundleId":"com.apple.Music","isPlaying":true,"name":"Music"},{"bundleId":"com.apple.Safari","isPlaying":false,"name":"Safari"},{"bundleId":"com.spotify.client","isPlaying":false,"name":"Spotify"}],"browserSessions":[{"album":"","artist":"Temper City","artwork":[{"sizes":"544x544","src":"https://lh3.googleusercontent.com/sample-artwork"}],"browserBundleId":"com.google.Chrome","browserId":"5c4b3e2a-0d1f-4c6b-9e8a-7f6d5c4b3a21","browserName":"Google Chrome","canNext":true,"canPrevious":true,"canSeek":true,"duration":181,"isLive":false,"muted":false,"position":36.2,"readAt":1797962331019,"state":"playing","tabId":12,"title":"Self Aware","url":"https://music.youtube.com/watch?v=dQw4w9WgXcQ"}],"devices":[{"isDefault":false,"isHidden":false,"muted":false,"name":"Desk EarPods","systemName":"EarPods","transport":"usb","uid":"AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1","volume":0.5},{"isDefault":false,"isHidden":true,"name":"LG ULTRAGEAR","systemName":"LG ULTRAGEAR","transport":"displayport","uid":"1E6DD35B-0000-0000-0220-0104B5462778_0C80D020"},{"isDefault":true,"isHidden":false,"muted":false,"name":"MacBook Pro Speakers","systemName":"MacBook Pro Speakers","transport":"built-in","uid":"BuiltInSpeakerDevice","volume":0.6}],"hiddenDevices":[{"deviceName":"LG ULTRAGEAR","deviceUID":"1E6DD35B-0000-0000-0220-0104B5462778_0C80D020","isConnected":true}],"hiddenInputs":[],"inputDevices":[{"isDefault":false,"isHidden":false,"muted":false,"name":"Desk EarPods","systemName":"EarPods Microphone","transport":"usb","uid":"AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:2","volume":0.49},{"isDefault":true,"isHidden":false,"muted":false,"name":"MacBook Pro Microphone","systemName":"MacBook Pro Microphone","transport":"built-in","uid":"BuiltInMicrophoneDevice","volume":0.75}],"permission":"granted","rules":[{"appName":"Music","bundleId":"com.apple.Music","destinations":[{"deviceName":"Desk EarPods","deviceUID":"AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1","followsSystemDefault":false,"muted":false,"status":"active","volume":1},{"deviceName":"WH-1000XM6","deviceUID":"58-18-62-38-AE-26:output","followsSystemDefault":false,"muted":false,"status":"device-missing","volume":0.5}],"deviceName":"Desk EarPods","deviceUID":"AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1","followsSystemDefault":false,"muted":false,"status":"active","volume":1},{"appName":"Safari","bundleId":"com.apple.Safari","destinations":[{"deviceName":"MacBook Pro Speakers","followsSystemDefault":true,"muted":true,"status":"active","volume":0.4}],"deviceName":"MacBook Pro Speakers","followsSystemDefault":true,"muted":true,"status":"active","volume":0.4}],"settings":{"mcp":{"adjust":false,"enabled":false,"observe":false,"route":false},"showVolumeHUD":true,"volumeHUDPosition":"topRight"},"systemVolume":{"deviceName":"MacBook Pro Speakers","deviceUID":"BuiltInSpeakerDevice","muted":false,"volume":0.6},"version":"0.5.0"}
+
+  /v1/rules/{bundleId}:
+    parameters:
+      - $ref: "#/components/parameters/BundleId"
+    put:
+      tags:
+        - rules
+      operationId: putRule
+      summary: Create or change a rule
+      description: |
+        Every field is optional: a field left out keeps its current value, so `PUT` works as a partial update.
+        A new rule needs `deviceUID` or `followsSystemDefault: true`.
+
+        A change of device rebuilds the route (a gap of a few milliseconds). A volume or mute change only fades
+        to the new level, and works while the rule's device is unplugged. Learned helper processes are always
+        kept.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PutRule"
+            example:
+              deviceUID: AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1
+              appName: Music
+              volume: 0.4
+      responses:
+        "200":
+          description: The rule, with its status after the change was applied.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rule"
+              example:
+                appName: Music
+                bundleId: com.apple.Music
+                destinations:
+                  - deviceName: Desk EarPods
+                    deviceUID: AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1
+                    followsSystemDefault: false
+                    muted: false
+                    status: active
+                    volume: 0.4
+                  - deviceName: WH-1000XM6
+                    deviceUID: 58-18-62-38-AE-26:output
+                    followsSystemDefault: false
+                    muted: false
+                    status: device-missing
+                    volume: 0.5
+                deviceName: Desk EarPods
+                deviceUID: AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1
+                followsSystemDefault: false
+                muted: false
+                status: active
+                volume: 0.4
+        "400":
+          $ref: "#/components/responses/Error"
+        "500":
+          $ref: "#/components/responses/Error"
+    delete:
+      tags:
+        - rules
+      operationId: deleteRule
+      summary: Stop routing an app
+      description: The app plays on the system default output again. `204` also when no rule existed.
+      responses:
+        "204":
+          description: Removed
+          or there was nothing to remove.: null
+        "400":
+          $ref: "#/components/responses/Error"
+        "500":
+          $ref: "#/components/responses/Error"
+  /v1/rules/{bundleId}/destinations/{device}:
+    parameters:
+      - $ref: "#/components/parameters/BundleId"
+      - name: device
+        in: path
+        required: true
+        description: A device's `uid`, percent-encoded, or `default` for the system default output.
+        schema:
+          type: string
+        example: BuiltInSpeakerDevice
+    put:
+      tags:
+        - rules
+      operationId: putDestination
+      summary: Add a device, or change its level
+      description: |
+        Also play the app on another device, or change its level on one it already plays on (the main one
+        included). The rule must exist.
+
+        A **new** destination goes at the end, at the given level (default: volume `1`, unmuted), and its device
+        must be connected. An **existing** one changes only the fields given, with no device check and no
+        rebuild.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PutVolume"
+            example:
+              volume: 0.5
+      responses:
+        "200":
+          description: The whole rule, after the change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rule"
+              example:
+                appName: Music
+                bundleId: com.apple.Music
+                destinations:
+                  - deviceName: Desk EarPods
+                    deviceUID: AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1
+                    followsSystemDefault: false
+                    muted: false
+                    status: active
+                    volume: 1
+                  - deviceName: WH-1000XM6
+                    deviceUID: 58-18-62-38-AE-26:output
+                    followsSystemDefault: false
+                    muted: false
+                    status: device-missing
+                    volume: 0.5
+                  - deviceName: MacBook Pro Speakers
+                    deviceUID: BuiltInSpeakerDevice
+                    followsSystemDefault: false
+                    muted: false
+                    status: active
+                    volume: 0.5
+                deviceName: Desk EarPods
+                deviceUID: AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1
+                followsSystemDefault: false
+                muted: false
+                status: active
+                volume: 1
+        "400":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "500":
+          $ref: "#/components/responses/Error"
+    delete:
+      tags:
+        - rules
+      operationId: deleteDestination
+      summary: Remove a device
+      description: |
+        Stop playing the app on that device; the others play on without a gap. Removing the main destination
+        makes the next one main. Removing the last one removes the whole rule. `204` also when there was no
+        such rule or destination.
+      responses:
+        "204":
+          description: Removed
+          or there was nothing to remove.: null
+        "400":
+          $ref: "#/components/responses/Error"
+        "500":
+          $ref: "#/components/responses/Error"
+  /v1/system-volume:
+    put:
+      tags:
+        - output-devices
+      operationId: putSystemVolume
+      summary: Set the system volume
+      description: |
+        The default output device's own volume and mute, as the macOS volume slider sets them. Both fields are
+        optional and independent: setting the volume doesn't unmute.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PutVolume"
+            example:
+              volume: 0.5
+              muted: false
+      responses:
+        "200":
+          description: The new system volume.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SystemVolume"
+              example:
+                deviceName: MacBook Pro Speakers
+                deviceUID: BuiltInSpeakerDevice
+                muted: false
+                volume: 0.5
+        "400":
+          $ref: "#/components/responses/Error"
+        "500":
+          $ref: "#/components/responses/Error"
+  /v1/devices/{deviceUID}/volume:
+    parameters:
+      - $ref: "#/components/parameters/OutputDeviceUID"
+    put:
+      tags:
+        - output-devices
+      operationId: putDeviceVolume
+      summary: Set a device's volume
+      description: |
+        Any connected output's own volume and mute, default or not, as Control Center sets them. Both fields are
+        optional and independent.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PutVolume"
+            example:
+              volume: 0.5
+              muted: false
+      responses:
+        "200":
+          description: The device, with its new level.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Device"
+              example:
+                isDefault: true
+                isHidden: false
+                muted: false
+                name: MacBook Pro Speakers
+                systemName: MacBook Pro Speakers
+                transport: built-in
+                uid: BuiltInSpeakerDevice
+                volume: 0.5
+        "400":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "500":
+          $ref: "#/components/responses/Error"
+  /v1/devices/{deviceUID}/name:
+    parameters:
+      - $ref: "#/components/parameters/OutputDeviceUID"
+    put:
+      tags:
+        - output-devices
+      operationId: putDeviceName
+      summary: Rename a device
+      description: |
+        Gives a connected device (an output, an input, or both) a name of its own, shown everywhere instead of
+        macOS's. Trimmed; blank, or macOS's own name, goes back to macOS's. At most 100 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PutDeviceName"
+            example:
+              name: Desk Speakers
+      responses:
+        "200":
+          description: The device, with its new name.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Device"
+              example:
+                isDefault: true
+                isHidden: false
+                muted: false
+                name: Desk Speakers
+                systemName: MacBook Pro Speakers
+                transport: built-in
+                uid: BuiltInSpeakerDevice
+                volume: 0.6
+        "400":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "500":
+          $ref: "#/components/responses/Error"
+    delete:
+      tags:
+        - output-devices
+      operationId: deleteDeviceName
+      summary: Go back to macOS's name
+      description: Any UID, connected or not. `204` whether or not the device was renamed.
+      responses:
+        "204":
+          description: The device has macOS's name.
+  /v1/default-output:
+    put:
+      tags:
+        - output-devices
+      operationId: putDefaultOutput
+      summary: Set the default output
+      description: |
+        As System Settings ▸ Sound ▸ Output does: where every app without a rule plays. Rules that follow the
+        system default move with it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceUIDBody"
+            example:
+              deviceUID: AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1
+      responses:
+        "200":
+          description: The device, now the default.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Device"
+              example:
+                isDefault: true
+                isHidden: false
+                muted: false
+                name: Desk EarPods
+                systemName: EarPods
+                transport: usb
+                uid: AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1
+                volume: 0.5
+        "400":
+          $ref: "#/components/responses/Error"
+        "500":
+          $ref: "#/components/responses/Error"
+  /v1/active-device:
+    put:
+      tags:
+        - output-devices
+      operationId: putActiveDevice
+      summary: Set the volume keys' device
+      description: |
+        The volume keys control this device instead of the default output. Setting it again replaces the
+        previous one. If Accessibility isn't granted, the app shows macOS's Accessibility dialog.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceUIDBody"
+            example:
+              deviceUID: AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1
+      responses:
+        "200":
+          description: The volume keys' device.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActiveAudioDevice"
+              example:
+                deviceName: Desk EarPods
+                deviceUID: AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1
+                isConnected: true
+                muted: false
+                volume: 0.5
+                volumeKeys: active
+        "400":
+          $ref: "#/components/responses/Error"
+        "500":
+          $ref: "#/components/responses/Error"
+    delete:
+      tags:
+        - output-devices
+      operationId: deleteActiveDevice
+      summary: Give the volume keys back to macOS
+      description: No device's volume changes. `204` also when none was set.
+      responses:
+        "204":
+          description: The keys control the default output.
+        "500":
+          $ref: "#/components/responses/Error"
+  /v1/hidden-devices/{deviceUID}:
+    parameters:
+      - name: deviceUID
+        in: path
+        required: true
+        description: Any device UID, connected or not, percent-encoded.
+        schema:
+          type: string
+        example: 1E6DD35B-0000-0000-0220-0104B5462778_0C80D020
+    put:
+      tags:
+        - output-devices
+      operationId: hideDevice
+      summary: Hide a device
+      description: |
+        Leaves the device out of the lists for picking devices. Anything already using it keeps working.
+        Hiding it again changes nothing.
+      responses:
+        "200":
+          description: The hidden device.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HiddenDevice"
+              example:
+                deviceName: LG ULTRAGEAR
+                deviceUID: 1E6DD35B-0000-0000-0220-0104B5462778_0C80D020
+                isConnected: true
+        "400":
+          $ref: "#/components/responses/Error"
+        "500":
+          $ref: "#/components/responses/Error"
+    delete:
+      tags:
+        - output-devices
+      operationId: showDevice
+      summary: Show a hidden device
+      description: "`204` also when it wasn't hidden."
+      responses:
+        "204":
+          description: Shown in the lists again.
+        "400":
+          $ref: "#/components/responses/Error"
+        "500":
+          $ref: "#/components/responses/Error"
+  /v1/default-input:
+    put:
+      tags:
+        - input-devices
+      operationId: putDefaultInput
+      summary: Set the default input
+      description: As System Settings ▸ Sound ▸ Input does.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceUIDBody"
+            example:
+              deviceUID: AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:2
+      responses:
+        "200":
+          description: The input, now the default.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Device"
+              example:
+                isDefault: true
+                isHidden: false
+                muted: false
+                name: Desk EarPods
+                systemName: EarPods Microphone
+                transport: usb
+                uid: AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:2
+                volume: 0.49
+        "400":
+          $ref: "#/components/responses/Error"
+        "500":
+          $ref: "#/components/responses/Error"
+  /v1/input-devices/{deviceUID}/volume:
+    parameters:
+      - name: deviceUID
+        in: path
+        required: true
+        description: A connected input's `uid` (`inputDevices[].uid`), percent-encoded.
+        schema:
+          type: string
+        example: BuiltInMicrophoneDevice
+    put:
+      tags:
+        - input-devices
+      operationId: putInputVolume
+      summary: Set an input's gain
+      description: |
+        An input's own gain and mute. **Setting the gain never unmutes**: a muted mic stays muted until
+        `muted: false` is sent. A headset's input and output levels are separate.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PutVolume"
+            example:
+              volume: 0.5
+      responses:
+        "200":
+          description: The input, with its new level.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Device"
+              example:
+                isDefault: true
+                isHidden: false
+                muted: false
+                name: MacBook Pro Microphone
+                systemName: MacBook Pro Microphone
+                transport: built-in
+                uid: BuiltInMicrophoneDevice
+                volume: 0.5
+        "400":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "500":
+          $ref: "#/components/responses/Error"
+  /v1/hidden-inputs/{deviceUID}:
+    parameters:
+      - name: deviceUID
+        in: path
+        required: true
+        description: Any device UID, connected or not, percent-encoded.
+        schema:
+          type: string
+        example: AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:2
+    put:
+      tags:
+        - input-devices
+      operationId: hideInput
+      summary: Hide an input
+      description: Leaves it out of the input lists. The device's output side, if it has one, stays as it is.
+      responses:
+        "200":
+          description: The hidden input.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HiddenDevice"
+              example:
+                deviceName: Desk EarPods
+                deviceUID: AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:2
+                isConnected: true
+        "400":
+          $ref: "#/components/responses/Error"
+        "500":
+          $ref: "#/components/responses/Error"
+    delete:
+      tags:
+        - input-devices
+      operationId: showInput
+      summary: Show a hidden input
+      description: "`204` also when it wasn't hidden."
+      responses:
+        "204":
+          description: Shown in the input lists again.
+        "400":
+          $ref: "#/components/responses/Error"
+        "500":
+          $ref: "#/components/responses/Error"
+  /v1/settings:
+    put:
+      tags:
+        - settings
+      operationId: putSettings
+      summary: Change the settings
+      description: Every field is optional; what's left out keeps its value.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PutSettings"
+            example:
+              showVolumeHUD: true
+              volumeHUDPosition: topMiddle
+              mcp:
+                enabled: true
+                observe: true
+      responses:
+        "200":
+          description: All the settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
+              example:
+                mcp:
+                  adjust: false
+                  enabled: true
+                  observe: true
+                  route: false
+                showVolumeHUD: true
+                volumeHUDPosition: topMiddle
+        "400":
+          $ref: "#/components/responses/Error"
+        "500":
+          $ref: "#/components/responses/Error"
+  /v1/browsers/{id}/commands:
+    parameters:
+      - $ref: "#/components/parameters/BrowserId"
+    get:
+      tags:
+        - browsers
+      operationId: getBrowserCommands
+      summary: Connect a browser
+      description: |
+        A Server-Sent Events stream: **while it's open, the browser is connected**; when it closes, the browser
+        and its sessions are dropped. `event: connected` comes first, then an `event: command` for each command
+        sent to it. Opening it again with the same ID replaces the old stream and keeps the sessions.
+
+        The playground's mock sends the first event and closes.
+      parameters:
+        - name: bundleID
+          in: query
+          description: The browser app's bundle ID.
+          schema:
+            type: string
+          example: com.google.Chrome
+        - name: name
+          in: query
+          description: The browser app's name.
+          schema:
+            type: string
+          example: Google Chrome
+      responses:
+        "200":
+          description: The stream.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+              example: |+
+                event: connected
+                data: {"id":"5c4b3e2a-0d1f-4c6b-9e8a-7f6d5c4b3a21","name":"Google Chrome"}
+
+        "400":
+          $ref: "#/components/responses/Error"
+    post:
+      tags:
+        - browsers
+      operationId: postBrowserCommand
+      summary: Send a command to a tab
+      description: |
+        Arlowe Audio Router passes it to the browser over its commands stream. `focus` brings the tab and its
+        window to the front. `202`: accepted, not done; the tab's next session shows the result.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BrowserCommand"
+            example:
+              tabId: 12
+              command: seek
+              position: 60
+      responses:
+        "202":
+          description: Passed on to the browser.
+        "400":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+  /v1/browsers/{id}/sessions:
+    parameters:
+      - $ref: "#/components/parameters/BrowserId"
+    put:
+      tags:
+        - browsers
+      operationId: putBrowserSessions
+      summary: Report the tabs
+      description: |
+        **The whole list** every time: a tab left out is gone. Needs the browser's commands stream open. At most
+        100 sessions, each `tabId` once.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PutBrowserSessions"
+            example:
+              sessions:
+                - tabId: 12
+                  title: Self Aware
+                  artist: Temper City
+                  state: playing
+                  position: 36.2
+                  duration: 181
+                  readAt: 1797962331019
+                  canPrevious: true
+                  canNext: true
+                  canSeek: true
+                  url: https://music.youtube.com/watch?v=dQw4w9WgXcQ
+      responses:
+        "204":
+          description: Saved.
+        "400":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+components:
+  parameters:
+    BundleId:
+      name: bundleId
+      in: path
+      required: true
+      description: The app's bundle ID. Letters, digits, `.`, `-` and `_`; matched case-insensitively.
+      schema:
+        type: string
+        pattern: ^[A-Za-z0-9._-]+$
+      example: com.apple.Music
+    OutputDeviceUID:
+      name: deviceUID
+      in: path
+      required: true
+      description: A connected device's `uid`, percent-encoded (UIDs often have `:`, `,` and spaces).
+      schema:
+        type: string
+      example: BuiltInSpeakerDevice
+    BrowserId:
+      name: id
+      in: path
+      required: true
+      description: The host's own ID for the connection, 1–64 letters, digits and `-`.
+      schema:
+        type: string
+        pattern: ^[A-Za-z0-9-]{1,64}$
+      example: 5c4b3e2a-0d1f-4c6b-9e8a-7f6d5c4b3a21
+  responses:
+    Error:
+      description: The request was refused; nothing changed.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+  schemas:
+    Volume:
+      type: number
+      minimum: 0
+      maximum: 1
+      description: 0…1. For an app, perceptual (gain = volume²) and only ever quieter than the app plays.
+    State:
+      type: object
+      required:
+        - version
+        - permission
+        - devices
+        - apps
+        - rules
+        - hiddenDevices
+        - settings
+        - inputDevices
+        - hiddenInputs
+        - browserSessions
+      properties:
+        version:
+          type: string
+          description: The app's version.
+        permission:
+          $ref: "#/components/schemas/Permission"
+        devices:
+          type: array
+          description: Connected output devices, sorted by name. Hidden ones are included, marked `isHidden`.
+          items:
+            $ref: "#/components/schemas/Device"
+        apps:
+          type: array
+          description: Apps with audio processes right now, playing or not, sorted by name. Helpers are folded into their app.
+          items:
+            $ref: "#/components/schemas/App"
+        rules:
+          type: array
+          description: Every saved rule, sorted by app name.
+          items:
+            $ref: "#/components/schemas/Rule"
+        systemVolume:
+          $ref: "#/components/schemas/SystemVolume"
+        activeAudioDevice:
+          $ref: "#/components/schemas/ActiveAudioDevice"
+        hiddenDevices:
+          type: array
+          description: Every hidden output, connected or not, in the order they were hidden.
+          items:
+            $ref: "#/components/schemas/HiddenDevice"
+        settings:
+          $ref: "#/components/schemas/Settings"
+        inputDevices:
+          type: array
+          description: Connected inputs (microphones), sorted by name.
+          items:
+            $ref: "#/components/schemas/Device"
+        hiddenInputs:
+          type: array
+          description: Every hidden input, connected or not.
+          items:
+            $ref: "#/components/schemas/HiddenDevice"
+        browserSessions:
+          type: array
+          description: What browser tabs play, from the browser extension. Empty without it.
+          items:
+            $ref: "#/components/schemas/BrowserSession"
+    Permission:
+      type: string
+      enum:
+        - granted
+        - denied
+        - notDetermined
+        - unknown
+      description: System Audio Recording. Anything but `granted` means nothing is routed.
+    Transport:
+      type: string
+      enum:
+        - built-in
+        - usb
+        - bluetooth
+        - bluetooth-le
+        - hdmi
+        - displayport
+        - airplay
+        - thunderbolt
+        - virtual
+        - aggregate
+        - other
+    Device:
+      type: object
+      required:
+        - uid
+        - name
+        - systemName
+        - transport
+        - isDefault
+        - isHidden
+      properties:
+        uid:
+          type: string
+          description: Stable across reconnects and reboots. Use it in requests.
+        name:
+          type: string
+          description: The name to show; the user's own if they renamed the device.
+        systemName:
+          type: string
+          description: macOS's name for the device.
+        transport:
+          $ref: "#/components/schemas/Transport"
+        isDefault:
+          type: boolean
+          description: The default output (or input). At most one device.
+        volume:
+          allOf:
+            - $ref: "#/components/schemas/Volume"
+          description: The device's own volume (gain, for an input). Absent if it has none, often HDMI and DisplayPort.
+        muted:
+          type: boolean
+          description: Absent if the device can't mute.
+        isHidden:
+          type: boolean
+          description: Hidden from the lists for picking devices.
+    App:
+      type: object
+      required:
+        - bundleId
+        - name
+        - isPlaying
+      properties:
+        bundleId:
+          type: string
+        name:
+          type: string
+        isPlaying:
+          type: boolean
+          description: The app
+          or one of its helpers: null
+          is sending audio to an output.: null
+    RuleStatus:
+      type: string
+      enum:
+        - active
+        - waiting-for-app
+        - device-missing
+        - no-permission
+        - error
+        - pending
+    Rule:
+      type: object
+      description: The flat device, volume and mute fields describe the main destination, the first of `destinations`.
+      required:
+        - bundleId
+        - followsSystemDefault
+        - volume
+        - muted
+        - status
+        - destinations
+      properties:
+        bundleId:
+          type: string
+        appName:
+          type: string
+          description: The saved name
+          else the running app's.: null
+        deviceUID:
+          type: string
+          description: The fixed device. Absent when `followsSystemDefault` is true.
+        followsSystemDefault:
+          type: boolean
+          description: Plays on whatever the default output is
+          following changes.: null
+        deviceName:
+          type: string
+          description: The device's name; the remembered one while it's unplugged.
+        volume:
+          $ref: "#/components/schemas/Volume"
+        muted:
+          type: boolean
+          description: Silenced. Kept apart from `volume`
+          so unmuting brings the level back.: null
+        status:
+          $ref: "#/components/schemas/RuleStatus"
+        error:
+          type: string
+          description: The reason
+          only with status `error`.: null
+        destinations:
+          type: array
+          minItems: 1
+          description: Every device the app plays on, main first.
+          items:
+            $ref: "#/components/schemas/Destination"
+    Destination:
+      type: object
+      required:
+        - followsSystemDefault
+        - volume
+        - muted
+        - status
+      properties:
+        deviceUID:
+          type: string
+        followsSystemDefault:
+          type: boolean
+        deviceName:
+          type: string
+        volume:
+          $ref: "#/components/schemas/Volume"
+        muted:
+          type: boolean
+        status:
+          type: string
+          enum:
+            - active
+            - waiting-for-app
+            - device-missing
+            - no-permission
+            - error
+            - pending
+            - same-device
+        error:
+          type: string
+    SystemVolume:
+      type: object
+      description: The default output's own volume and mute. Absent from the state when there's no default output.
+      required:
+        - deviceUID
+        - deviceName
+      properties:
+        deviceUID:
+          type: string
+        deviceName:
+          type: string
+        volume:
+          $ref: "#/components/schemas/Volume"
+        muted:
+          type: boolean
+    ActiveAudioDevice:
+      type: object
+      description: The device the volume keys control instead of the default output. Absent from the state when none is set.
+      required:
+        - deviceUID
+        - isConnected
+        - volumeKeys
+      properties:
+        deviceUID:
+          type: string
+        deviceName:
+          type: string
+        isConnected:
+          type: boolean
+          description: "`false` while unplugged: the keys then work as usual."
+        volume:
+          $ref: "#/components/schemas/Volume"
+        muted:
+          type: boolean
+        volumeKeys:
+          type: string
+          enum:
+            - active
+            - needs-accessibility
+            - tap-failed
+          description: "`tap-failed`: Accessibility is granted but macOS refused the tap, usually a stale grant."
+    HiddenDevice:
+      type: object
+      required:
+        - deviceUID
+        - isConnected
+      properties:
+        deviceUID:
+          type: string
+        deviceName:
+          type: string
+        isConnected:
+          type: boolean
+    VolumeHUDPosition:
+      type: string
+      enum:
+        - topLeft
+        - topMiddle
+        - topRight
+    Settings:
+      type: object
+      required:
+        - showVolumeHUD
+        - volumeHUDPosition
+        - mcp
+      properties:
+        showVolumeHUD:
+          type: boolean
+          description: Show the app's own volume overlay for the keys it takes.
+        volumeHUDPosition:
+          $ref: "#/components/schemas/VolumeHUDPosition"
+        mcp:
+          $ref: "#/components/schemas/MCPSettings"
+    MCPSettings:
+      type: object
+      required:
+        - enabled
+        - observe
+        - adjust
+        - route
+      description: |
+        MCP server opt-in flags. All default off. The CLI's `arlowe mcp serve` exits non-zero when `enabled` is
+        false, and advertises only the tools whose tier is on (`observe`, `adjust`, `route`). See /docs/mcp.
+      properties:
+        enabled:
+          type: boolean
+          description: Master switch for the MCP server.
+        observe:
+          type: boolean
+          description: Read-only tools (get_audio_state
+          list_applications: null
+          list_audio_devices: null
+          get_application).: null
+        adjust:
+          type: boolean
+          description: Level tools (set_application_volume
+          set_application_mute: null
+          set_system_volume: null
+          set_device_volume).: null
+        route:
+          type: boolean
+          description: Routing tools (set_application_output
+          clear_application_output: null
+          set_default_output).: null
+    Artwork:
+      type: object
+      required:
+        - src
+      properties:
+        src:
+          type: string
+        sizes:
+          type: string
+          example: 300x300
+    BrowserSession:
+      type: object
+      required:
+        - browserId
+        - tabId
+        - title
+        - artist
+        - album
+        - artwork
+        - state
+        - isLive
+        - muted
+        - canPrevious
+        - canNext
+        - canSeek
+      properties:
+        browserId:
+          type: string
+          description: The connection it came over
+          one per browser host process.: null
+        browserBundleId:
+          type: string
+        browserName:
+          type: string
+        tabId:
+          type: integer
+        title:
+          type: string
+        artist:
+          type: string
+        album:
+          type: string
+        artwork:
+          type: array
+          items:
+            $ref: "#/components/schemas/Artwork"
+        state:
+          type: string
+          enum:
+            - playing
+            - paused
+        position:
+          type: number
+          description: Seconds
+          at `readAt`.: null
+        duration:
+          type: number
+          description: Seconds. Absent while unknown and for live streams.
+        readAt:
+          type: number
+          description: When `position` was read, in milliseconds since 1970.
+        isLive:
+          type: boolean
+        muted:
+          type: boolean
+        canPrevious:
+          type: boolean
+        canNext:
+          type: boolean
+        canSeek:
+          type: boolean
+        url:
+          type: string
+    PutRule:
+      type: object
+      properties:
+        deviceUID:
+          type: string
+          description: A connected output's `uid`. Not with `followsSystemDefault`.
+        followsSystemDefault:
+          type: boolean
+        appName:
+          type: string
+          description: Remembered for when the app isn't running.
+        volume:
+          $ref: "#/components/schemas/Volume"
+        muted:
+          type: boolean
+    PutVolume:
+      type: object
+      properties:
+        volume:
+          $ref: "#/components/schemas/Volume"
+        muted:
+          type: boolean
+    PutDeviceName:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          maxLength: 100
+    DeviceUIDBody:
+      type: object
+      required:
+        - deviceUID
+      properties:
+        deviceUID:
+          type: string
+    PutSettings:
+      type: object
+      properties:
+        showVolumeHUD:
+          type: boolean
+        volumeHUDPosition:
+          $ref: "#/components/schemas/VolumeHUDPosition"
+        mcp:
+          $ref: "#/components/schemas/PutMCPSettings"
+    PutMCPSettings:
+      type: object
+      description: Partial update of `settings.mcp`. Each field left out keeps its value.
+      properties:
+        enabled:
+          type: boolean
+        observe:
+          type: boolean
+        adjust:
+          type: boolean
+        route:
+          type: boolean
+    PutBrowserSession:
+      type: object
+      required:
+        - tabId
+        - title
+        - state
+      properties:
+        tabId:
+          type: integer
+        title:
+          type: string
+        artist:
+          type: string
+        album:
+          type: string
+        artwork:
+          type: array
+          items:
+            $ref: "#/components/schemas/Artwork"
+        state:
+          type: string
+          enum:
+            - playing
+            - paused
+        position:
+          type: number
+          minimum: 0
+        duration:
+          type: number
+          minimum: 0
+        readAt:
+          type: number
+          minimum: 0
+        isLive:
+          type: boolean
+        muted:
+          type: boolean
+        canPrevious:
+          type: boolean
+        canNext:
+          type: boolean
+        canSeek:
+          type: boolean
+        url:
+          type: string
+    PutBrowserSessions:
+      type: object
+      required:
+        - sessions
+      properties:
+        sessions:
+          type: array
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/PutBrowserSession"
+    BrowserCommand:
+      type: object
+      required:
+        - tabId
+        - command
+      properties:
+        tabId:
+          type: integer
+        command:
+          type: string
+          enum:
+            - playPause
+            - previous
+            - next
+            - seek
+            - focus
+        position:
+          type: number
+          minimum: 0
+          description: Seconds. Needed for `seek`.
+    Error:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: object
+          required:
+            - code
+            - message
+          properties:
+            code:
+              type: string
+              description: Stable
+              for programs.: null
+            message:
+              type: string
+              description: For people.
+      example:
+        error:
+          code: device_not_found
+          message: No connected output device with UID nope
