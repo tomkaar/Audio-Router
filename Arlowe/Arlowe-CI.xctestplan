@@ -13,11 +13,6 @@
   },
   "testTargets" : [
     {
-      "skippedTests" : [
-        "CoreAudioPropertyTests",
-        "DeviceVolumeTests",
-        "VolumeKeyTests"
-      ],
       "target" : {
         "containerPath" : "container:Arlowe.xcodeproj",
         "identifier" : "AA000000000000000000000C",

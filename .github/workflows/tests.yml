@@ -2,9 +2,11 @@
 # every pull request, and shows the results as a report on the run page (summary table, plus failed tests
 # marked on the lines that failed).
 #
-# The Arlowe job runs the `Arlowe-CI` test plan, which skips the Swift tests that touch audio hardware
-# (CoreAudioPropertyTests, DeviceVolumeTests, VolumeKeyTests). Everything else — all of ArloweCLITests and
-# the rest of ArloweTests — runs on a macOS runner.
+# The Arlowe job runs the `Arlowe-CI` test plan on a macOS runner. The default audio device the runner
+# exposes is enough for every ArloweTests suite — including the ones that read the real HAL — so nothing
+# is skipped on hardware grounds. If a real headless failure shows up later, add that suite to the plan's
+# `skippedTests` (XCTest suites) or guard the @Test with `.disabled(if: ProcessInfo...["CI"] != nil)`
+# (Swift Testing suites, which the plan's skippedTests list does not filter in this Xcode).
 
 name: Tests
 

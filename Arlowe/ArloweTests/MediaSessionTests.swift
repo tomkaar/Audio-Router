@@ -385,7 +385,7 @@ extension MediaSession {
 
 /// `waitUntil` for a condition that has to await (an actor's state).
 @MainActor
-private func waitUntilAsync(timeout: Duration = .seconds(2), _ condition: () async -> Bool) async -> Bool {
+private func waitUntilAsync(timeout: Duration = .defaultWaitUntil, _ condition: () async -> Bool) async -> Bool {
     let deadline = ContinuousClock.now + timeout
     while await !condition() {
         guard ContinuousClock.now < deadline else { return false }
