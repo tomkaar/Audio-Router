@@ -96,9 +96,10 @@ jobs:
 
   arlowe:
     name: Arlowe app
-    # Xcode + macOS: Core Audio and AppKit don't build on Linux. macos-15 ships with Xcode 16, which
-    # the project targets (LastUpgradeVersion = "2600").
-    runs-on: macos-15
+    # Xcode + macOS: Core Audio and AppKit don't build on Linux. macos-26 ships with Xcode 26, which
+    # has the Swift 6.2 toolchain swift-sdk 1.0.0 needs; macos-15's default Xcode 16 (Swift 6.1) fails
+    # package resolution.
+    runs-on: macos-26
     defaults:
       run:
         working-directory: Arlowe
