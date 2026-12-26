@@ -25,26 +25,6 @@
                ReferencedContainer = "container:Arlowe.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
-         <!--
-           ArloweCLI builds the `arlowe_cli` module that ArloweCLITests `@testable import`s. The
-           ArloweCLITests target has no explicit dependency on it (they share a synchronized folder
-           instead), so under a test plan it must be listed here or the test build can't resolve
-           the module.
-         -->
-         <BuildActionEntry
-            buildForTesting = "YES"
-            buildForRunning = "NO"
-            buildForProfiling = "NO"
-            buildForArchiving = "NO"
-            buildForAnalyzing = "YES">
-            <BuildableReference
-               BuildableIdentifier = "primary"
-               BlueprintIdentifier = "AA0000000000000000000035"
-               BuildableName = "arlowe-cli"
-               BlueprintName = "ArloweCLI"
-               ReferencedContainer = "container:Arlowe.xcodeproj">
-            </BuildableReference>
-         </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
    <TestAction

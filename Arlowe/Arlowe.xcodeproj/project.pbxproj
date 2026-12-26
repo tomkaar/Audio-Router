@@ -29,6 +29,13 @@
 			remoteGlobalIDString = AA0000000000000000000035;
 			remoteInfo = ArloweCLI;
 		};
+		AA0000000000000000000056 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AA0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AA0000000000000000000035;
+			remoteInfo = ArloweCLI;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -265,6 +272,7 @@
 			buildRules = (
 			);
 			dependencies = (
+				AA0000000000000000000057 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				AA0000000000000000000021 /* Shared */,
@@ -422,6 +430,11 @@
 			isa = PBXTargetDependency;
 			target = AA0000000000000000000035 /* ArloweCLI */;
 			targetProxy = AA0000000000000000000047 /* PBXContainerItemProxy */;
+		};
+		AA0000000000000000000057 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AA0000000000000000000035 /* ArloweCLI */;
+			targetProxy = AA0000000000000000000056 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
