@@ -1,7 +1,10 @@
-# Runs the Raycast extension's and the Chrome extension's tests on every push to main and every pull request, and
-# shows the results as a report on the run page (summary table, plus failed tests marked on the lines that failed).
+# Runs the Raycast extension's, the Chrome extension's, and the Arlowe app's tests on every push to main and
+# every pull request, and shows the results as a report on the run page (summary table, plus failed tests
+# marked on the lines that failed).
 #
-# The Swift tests are not run here yet: they touch audio hardware and permissions a CI runner does not have.
+# The Arlowe job runs the `Arlowe-CI` test plan, which skips the Swift tests that touch audio hardware
+# (CoreAudioPropertyTests, DeviceVolumeTests, VolumeKeyTests). Everything else — all of ArloweCLITests and
+# the rest of ArloweTests — runs on a macOS runner.
 
 name: Tests
 
@@ -90,3 +93,53 @@ jobs:
           detailed_summary: true
           include_passed: true
           check_name: Chrome extension tests
+
+  arlowe:
+    name: Arlowe app
+    # Xcode + macOS: Core Audio and AppKit don't build on Linux. macos-15 ships with Xcode 16, which
+    # the project targets (LastUpgradeVersion = "2600").
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: Arlowe
+    steps:
+      - uses: actions/checkout@v5
+
+      # Pick the newest Xcode the runner has, so a future runner-image bump doesn't quietly fall back.
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode.app
+
+      # Builds Arlowe.app and runs the Arlowe-CI test plan: all of ArloweCLITests, and ArloweTests minus
+      # the hardware-touching suites listed in Arlowe-CI.xctestplan. xcbeautify (preinstalled on
+      # macos-15) turns xcodebuild's firehose into a readable log and a JUnit report for the step below.
+      # CODE_SIGNING_ALLOWED=NO: the tests run unsigned; there is no developer identity on the runner.
+      - name: Run tests
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project Arlowe.xcodeproj \
+            -scheme Arlowe-CI \
+            -destination 'platform=macOS' \
+            -resultBundlePath build/Arlowe.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            | xcbeautify --renderer github-actions --report junit --report-path build/reports
+
+      # Runs even when tests failed (that is when the report matters), but not when the run was cancelled.
+      - name: Test report
+        if: ${{ !cancelled() }}
+        uses: mikepenz/action-junit-report@v5
+        with:
+          report_paths: Arlowe/build/reports/junit.xml
+          annotate_only: true
+          detailed_summary: true
+          include_passed: true
+          check_name: Arlowe app tests
+
+      # The .xcresult bundle is useful when a test fails in CI but passes locally (it has the full log
+      # and any screenshots). Kept only on failure to save storage.
+      - name: Upload xcresult
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: Arlowe.xcresult
+          path: Arlowe/build/Arlowe.xcresult

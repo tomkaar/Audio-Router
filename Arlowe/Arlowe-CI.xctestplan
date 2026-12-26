@@ -1,0 +1,36 @@
+{
+  "configurations" : [
+    {
+      "id" : "91B4C4E3-1A4F-4A55-9A12-CA0A0B7F8B01",
+      "name" : "CI",
+      "options" : {
+
+      }
+    }
+  ],
+  "defaultOptions" : {
+    "codeCoverage" : false
+  },
+  "testTargets" : [
+    {
+      "skippedTests" : [
+        "CoreAudioPropertyTests",
+        "DeviceVolumeTests",
+        "VolumeKeyTests"
+      ],
+      "target" : {
+        "containerPath" : "container:Arlowe.xcodeproj",
+        "identifier" : "AA000000000000000000000C",
+        "name" : "ArloweTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Arlowe.xcodeproj",
+        "identifier" : "AA000000000000000000003D",
+        "name" : "ArloweCLITests"
+      }
+    }
+  ],
+  "version" : 1
+}
