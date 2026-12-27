@@ -23,10 +23,14 @@ enum GetPermissionsTool {
         annotations: [.readOnly, .idempotent]
     )
 
-    static func register(on server: Server, context: MCPToolContext) async -> Server.ToolRegistration {
-        let output = payload(for: context.settings)
-        let summary = humanSummary(for: context.settings)
+    static func register(on server: Server, live: MCPLiveContext) async -> Server.ToolRegistration {
         return await server.addTool(tool) { _, _ in
+            // Read settings on every call (CWE-367 defence): if the user flipped a tier between
+            // `tools/list` and now, the payload still reflects the current truth, so the model is told
+            // what's really allowed rather than what was allowed at registration time.
+            let settings = live.current.settings
+            let output = payload(for: settings)
+            let summary = humanSummary(for: settings)
             let encoded = try JSONEncoder.pretty.encode(output)
             let json = String(decoding: encoded, as: UTF8.self)
             let value = try JSONDecoder().decode(Value.self, from: encoded)

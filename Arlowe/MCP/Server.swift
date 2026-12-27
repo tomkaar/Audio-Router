@@ -21,17 +21,38 @@ enum MCPServer {
             capabilities: .init(tools: .init(listChanged: true))
         )
 
+        // Start the settings watcher BEFORE registering tools (CWE-367 defence). Any write that lands
+        // between the initial snapshot and the watcher being attached would otherwise be lost; now the
+        // watcher's buffer catches those events too and the reconcile loop below applies them.
+        let watcher = MCPSettingsWatcher(url: initial.settingsURL)
+        var events = watcher.stream().makeAsyncIterator()
+
         let live = MCPLiveContext(initial)
-        var registrations = await MCPToolRegistry.register(on: server, context: initial)
+        var registrations = await MCPToolRegistry.register(on: server, live: live)
         MCPLog.info("tools advertised: \(registrations.keys.sorted().joined(separator: ", "))")
 
         try await server.start(transport: StdioTransport())
         MCPLog.info("ready: handshake available")
 
-        // Watch settings.json for live tier changes. The App writes the file atomically on every panel toggle.
-        let watcher = MCPSettingsWatcher(url: initial.settingsURL)
+        // Belt-and-braces: re-read the file once now, after the server is up. Closes the race where a
+        // settings write happens between the initial snapshot and the watcher subscribing (a fresh event
+        // may not yet have fired by this point, but the current file is the truth either way).
+        let fresh = MCPToolContext.fromDisk(settingsURL: initial.settingsURL)
+        if fresh.settings != live.current.settings {
+            let oldSettings = live.current.settings
+            live.update(fresh)
+            MCPLog.info("settings changed during startup: \(describe(oldSettings)) → \(describe(fresh.settings))")
+            if !fresh.settings.enabled {
+                MCPLog.info("master switch off; exiting cleanly")
+                await server.stop()
+                return
+            }
+            registrations = await reconcile(server: server, registrations: registrations, live: live)
+            MCPLog.info("tools advertised: \(registrations.keys.sorted().joined(separator: ", "))")
+        }
+
         let watchTask = Task { [server] in
-            for await _ in watcher.stream() {
+            while let _ = await events.next() {
                 let fresh = MCPToolContext.fromDisk(settingsURL: initial.settingsURL)
                 if fresh.settings == live.current.settings { continue }
                 let oldSettings = live.current.settings
@@ -44,7 +65,7 @@ enum MCPServer {
                     return
                 }
 
-                let newRegistrations = await reconcile(server: server, registrations: registrations, context: fresh)
+                let newRegistrations = await reconcile(server: server, registrations: registrations, live: live)
                 registrations = newRegistrations
                 MCPLog.info("tools advertised: \(registrations.keys.sorted().joined(separator: ", "))")
             }
@@ -60,31 +81,23 @@ enum MCPServer {
         MCPLog.info("stdio closed; exiting")
     }
 
-    /// Diff the current registration set against the advertised set for `context`, remove what's gone, add
-    /// what's new. Tools that stay registered keep their captured context — their per-call reads from `State`
-    /// are fresh anyway; the stale-capture window for things like `get_permissions`'s cached payload only shows
-    /// in the `tools/list` entry, which the model refreshes on each tier change via `tools/list_changed`.
+    /// Diff the current registration set against the advertised set for `live.current`, remove what's gone,
+    /// add what's new. Tools that stay registered already capture `live` (not a snapshot), so their handlers
+    /// see the fresh settings on every call without any re-registration dance; the model still gets
+    /// `tools/list_changed` for additions and removals.
     private static func reconcile(
         server: Server,
         registrations: [String: Server.ToolRegistration],
-        context: MCPToolContext
+        live: MCPLiveContext
     ) async -> [String: Server.ToolRegistration] {
-        let desired = Set(MCPToolRegistry.advertisedNames(for: context.settings))
+        let desired = Set(MCPToolRegistry.advertisedNames(for: live.current.settings))
         let current = Set(registrations.keys)
         var updated = registrations
         for name in current.subtracting(desired) {
             await updated.removeValue(forKey: name)?.remove()
         }
         for name in desired.subtracting(current) {
-            if let reg = await MCPToolRegistry.register(by: name, on: server, context: context) {
-                updated[name] = reg
-            }
-        }
-        // Re-register the tools that stayed on both sides so their captured context reflects the current
-        // settings (chiefly for `get_permissions`'s baked-in payload).
-        for name in desired.intersection(current) {
-            await updated.removeValue(forKey: name)?.remove()
-            if let reg = await MCPToolRegistry.register(by: name, on: server, context: context) {
+            if let reg = await MCPToolRegistry.register(by: name, on: server, live: live) {
                 updated[name] = reg
             }
         }

@@ -81,4 +81,38 @@ struct MCPToolRegistryTests {
         #expect(summary.contains("route"))
         #expect(!summary.contains("adjust"))
     }
+
+    @Test func tierGuardRefusesToolsWhoseTierIsOff() {
+        // get_permissions is always-on; even with every tier off it should be callable.
+        let noTiers = MCPLiveContext(MCPToolContext(settings: MCPSettings(enabled: true)))
+        #expect(noTiers.tierGuard(for: GetPermissionsTool.name) == nil)
+
+        // Observe off: list_applications must refuse at call time, so a race between the user flipping
+        // the tier off and the reconcile removing the registration can't let a model slip a call through.
+        #expect(noTiers.tierGuard(for: ListApplicationsTool.name) != nil)
+        #expect(noTiers.tierGuard(for: SetSystemVolumeTool.name) != nil)
+        #expect(noTiers.tierGuard(for: SetDefaultOutputTool.name) != nil)
+
+        // Observe on: observe tools pass, adjust/route still refused.
+        let observe = MCPLiveContext(MCPToolContext(settings: MCPSettings(enabled: true, observe: true)))
+        #expect(observe.tierGuard(for: ListApplicationsTool.name) == nil)
+        #expect(observe.tierGuard(for: SetSystemVolumeTool.name) != nil)
+        #expect(observe.tierGuard(for: SetDefaultOutputTool.name) != nil)
+    }
+
+    @Test func tierGuardRefusesEverythingWhenMasterIsOff() {
+        let off = MCPLiveContext(MCPToolContext(settings: MCPSettings(enabled: false, observe: true, adjust: true, route: true)))
+        // Even get_permissions is refused — the master switch is the first check.
+        #expect(off.tierGuard(for: GetPermissionsTool.name) != nil)
+        #expect(off.tierGuard(for: ListApplicationsTool.name) != nil)
+        #expect(off.tierGuard(for: SetSystemVolumeTool.name) != nil)
+    }
+
+    @Test func tierGuardSeesLiveUpdatesImmediately() {
+        let live = MCPLiveContext(MCPToolContext(settings: MCPSettings(enabled: true, adjust: true)))
+        #expect(live.tierGuard(for: SetSystemVolumeTool.name) == nil)
+        // Revoke the tier: next call to the same guard refuses — no reconcile pass needed.
+        live.update(MCPToolContext(settings: MCPSettings(enabled: true, adjust: false)))
+        #expect(live.tierGuard(for: SetSystemVolumeTool.name) != nil)
+    }
 }

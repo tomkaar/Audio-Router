@@ -59,9 +59,10 @@ enum SetApplicationVolumeTool {
         annotations: [.idempotent, .nonDestructive]
     )
 
-    static func register(on server: Server, context: MCPToolContext) async -> Server.ToolRegistration {
+    static func register(on server: Server, live: MCPLiveContext) async -> Server.ToolRegistration {
         return await server.addTool(tool, arguments: Arguments.self) { args, _ in
-            await run(context: context, arguments: args)
+            if let revoked = live.tierGuard(for: name) { return revoked }
+            return await run(context: live.current, arguments: args)
         }
     }
 }

@@ -10,14 +10,16 @@ import MCP
 /// 16.10 reuses `register(by:on:context:)` to add individual tools during live reconciliation; the one-shot
 /// `register(on:context:)` below is the convenience for startup.
 enum MCPToolRegistry {
-    /// Advertises tools on `server` based on the tiers in `context`. Tools that need to talk to the running App
-    /// (16.7+) will receive `context` so they can look up the socket path and the current MCP settings when called.
-    /// Returns the installed tool registrations keyed by name so the caller can diff + reconcile later (16.10).
+    /// Advertises tools on `server` based on the tiers in `live.current`. Each tool captures `live` (not a
+    /// snapshot), so handlers see the current settings on every call (CWE-367 defence); the per-call tier
+    /// guard in `MCPLiveContext.tierGuard` refuses calls to tools whose tier is revoked between
+    /// `tools/list` and the actual call. Returns the installed tool registrations keyed by name so the
+    /// caller can diff + reconcile later (16.10).
     @discardableResult
-    static func register(on server: Server, context: MCPToolContext) async -> [String: Server.ToolRegistration] {
+    static func register(on server: Server, live: MCPLiveContext) async -> [String: Server.ToolRegistration] {
         var out: [String: Server.ToolRegistration] = [:]
-        for name in advertisedNames(for: context.settings) {
-            if let reg = await register(by: name, on: server, context: context) {
+        for name in advertisedNames(for: live.current.settings) {
+            if let reg = await register(by: name, on: server, live: live) {
                 out[name] = reg
             }
         }
@@ -26,20 +28,20 @@ enum MCPToolRegistry {
 
     /// Register one tool by name against a running `Server`. Returns nil when the name has no registered factory
     /// (unknown — would indicate an advertisedNames vs. factory drift).
-    static func register(by name: String, on server: Server, context: MCPToolContext) async -> Server.ToolRegistration? {
+    static func register(by name: String, on server: Server, live: MCPLiveContext) async -> Server.ToolRegistration? {
         switch name {
-        case GetPermissionsTool.name: return await GetPermissionsTool.register(on: server, context: context)
-        case GetAudioStateTool.name: return await GetAudioStateTool.register(on: server, context: context)
-        case ListApplicationsTool.name: return await ListApplicationsTool.register(on: server, context: context)
-        case ListAudioDevicesTool.name: return await ListAudioDevicesTool.register(on: server, context: context)
-        case GetApplicationTool.name: return await GetApplicationTool.register(on: server, context: context)
-        case SetApplicationVolumeTool.name: return await SetApplicationVolumeTool.register(on: server, context: context)
-        case SetApplicationMuteTool.name: return await SetApplicationMuteTool.register(on: server, context: context)
-        case SetSystemVolumeTool.name: return await SetSystemVolumeTool.register(on: server, context: context)
-        case SetDeviceVolumeTool.name: return await SetDeviceVolumeTool.register(on: server, context: context)
-        case SetApplicationOutputTool.name: return await SetApplicationOutputTool.register(on: server, context: context)
-        case ClearApplicationOutputTool.name: return await ClearApplicationOutputTool.register(on: server, context: context)
-        case SetDefaultOutputTool.name: return await SetDefaultOutputTool.register(on: server, context: context)
+        case GetPermissionsTool.name: return await GetPermissionsTool.register(on: server, live: live)
+        case GetAudioStateTool.name: return await GetAudioStateTool.register(on: server, live: live)
+        case ListApplicationsTool.name: return await ListApplicationsTool.register(on: server, live: live)
+        case ListAudioDevicesTool.name: return await ListAudioDevicesTool.register(on: server, live: live)
+        case GetApplicationTool.name: return await GetApplicationTool.register(on: server, live: live)
+        case SetApplicationVolumeTool.name: return await SetApplicationVolumeTool.register(on: server, live: live)
+        case SetApplicationMuteTool.name: return await SetApplicationMuteTool.register(on: server, live: live)
+        case SetSystemVolumeTool.name: return await SetSystemVolumeTool.register(on: server, live: live)
+        case SetDeviceVolumeTool.name: return await SetDeviceVolumeTool.register(on: server, live: live)
+        case SetApplicationOutputTool.name: return await SetApplicationOutputTool.register(on: server, live: live)
+        case ClearApplicationOutputTool.name: return await ClearApplicationOutputTool.register(on: server, live: live)
+        case SetDefaultOutputTool.name: return await SetDefaultOutputTool.register(on: server, live: live)
         default: return nil
         }
     }

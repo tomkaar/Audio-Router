@@ -52,7 +52,10 @@ enum ListApplicationsTool {
         annotations: [.readOnly, .idempotent]
     )
 
-    static func register(on server: Server, context: MCPToolContext) async -> Server.ToolRegistration {
-        return await server.addTool(tool) { _, _ in await run(context: context) }
+    static func register(on server: Server, live: MCPLiveContext) async -> Server.ToolRegistration {
+        return await server.addTool(tool) { _, _ in
+            if let revoked = live.tierGuard(for: name) { return revoked }
+            return await run(context: live.current)
+        }
     }
 }
