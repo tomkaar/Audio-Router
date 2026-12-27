@@ -52,7 +52,7 @@ jobs:
       # Runs even when tests failed (that is when the report matters), but not when the run was cancelled.
       - name: Test report
         if: ${{ !cancelled() }}
-        uses: mikepenz/action-junit-report@3585e9575db828022551b4231f165eb59a0e74e3 # v5
+        uses: mikepenz/action-junit-report@a16be3a69023e9bd7e748ede768b3282ea7b30ce # v6.7.1
         with:
           report_paths: raycast-extension/test-results.xml
           annotate_only: true
@@ -88,7 +88,7 @@ jobs:
       # Runs even when tests failed (that is when the report matters), but not when the run was cancelled.
       - name: Test report
         if: ${{ !cancelled() }}
-        uses: mikepenz/action-junit-report@3585e9575db828022551b4231f165eb59a0e74e3 # v5
+        uses: mikepenz/action-junit-report@a16be3a69023e9bd7e748ede768b3282ea7b30ce # v6.7.1
         with:
           report_paths: chrome-extension/test-results.xml
           annotate_only: true
@@ -130,7 +130,7 @@ jobs:
       # Runs even when tests failed (that is when the report matters), but not when the run was cancelled.
       - name: Test report
         if: ${{ !cancelled() }}
-        uses: mikepenz/action-junit-report@3585e9575db828022551b4231f165eb59a0e74e3 # v5
+        uses: mikepenz/action-junit-report@a16be3a69023e9bd7e748ede768b3282ea7b30ce # v6.7.1
         with:
           report_paths: Arlowe/build/reports/junit.xml
           annotate_only: true
