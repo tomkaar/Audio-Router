@@ -1,0 +1,29 @@
+# Keeps GitHub Actions and npm dependencies up to date. Opens a PR on the week it finds an update;
+# nothing is merged automatically. (Swift packages live inside Arlowe.xcodeproj, which Dependabot
+# can't read, so they're updated by hand.)
+
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: "npm"
+    directory: "/raycast-extension"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: "npm"
+    directory: "/chrome-extension"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: "npm"
+    directory: "/web"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5

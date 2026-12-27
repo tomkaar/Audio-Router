@@ -28,9 +28,9 @@ on:
         type: boolean
         default: false
 
-# contents: write lets the built-in GITHUB_TOKEN push the tag and create the release. Nothing else is granted.
-permissions:
-  contents: write
+# Deny GITHUB_TOKEN by default; only the `release` job re-grants `contents: write` to push the tag and create
+# the release. Every other job can only read.
+permissions: {}
 
 # Two releases started at once would race for the same tag; queue them instead.
 concurrency:
@@ -42,6 +42,8 @@ jobs:
   # snapshot committed.
   prepare:
     runs-on: macos-latest
+    permissions:
+      contents: read
     outputs:
       tag: ${{ steps.version.outputs.tag }}
       number: ${{ steps.version.outputs.number }}
@@ -84,6 +86,8 @@ jobs:
   app:
     needs: prepare
     runs-on: macos-latest
+    permissions:
+      contents: read
     outputs:
       notarized: ${{ steps.notarize.outputs.notarized }} # "true", or empty when not signed with Developer ID
     env:
@@ -294,6 +298,8 @@ jobs:
   extension:
     needs: prepare
     runs-on: macos-latest
+    permissions:
+      contents: read
     env:
       VERSION: ${{ needs.prepare.outputs.number }}
     defaults:
@@ -338,6 +344,8 @@ jobs:
   chrome-extension:
     needs: prepare
     runs-on: macos-latest
+    permissions:
+      contents: read
     env:
       VERSION: ${{ needs.prepare.outputs.number }}
     defaults:
@@ -392,6 +400,9 @@ jobs:
     if: ${{ !inputs.dry_run }}
     environment: Production
     runs-on: macos-latest
+    # The only job that writes to the repo: pushes the tag and creates the release.
+    permissions:
+      contents: write
     env:
       TAG: ${{ needs.prepare.outputs.tag }}
       NOTARIZED: ${{ needs.app.outputs.notarized }}

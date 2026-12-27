@@ -19,6 +19,9 @@ on:
   schedule:
     - cron: '19 15 * * 3'
 
+# Deny GITHUB_TOKEN by default; the analyze job re-grants only what CodeQL needs.
+permissions: {}
+
 jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
