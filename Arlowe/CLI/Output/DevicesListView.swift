@@ -11,11 +11,11 @@ enum DevicesListView {
         guard !devices.isEmpty else { return ["No output devices."] }
         let table = Table(header: ["DEVICE", "VOLUME", "TYPE", "ROLE", "UID"], rows: devices.map { device in
             [
-                Table.Cell(device.name, .bold),
+                Table.Cell(Terminal.escaped(device.name), .bold),
                 Table.Cell(LevelText.device(volume: device.volume, muted: device.muted, style: style)),
-                Table.Cell(device.transport),
+                Table.Cell(Terminal.escaped(device.transport)),
                 role(device, state: state, style: style),
-                Table.Cell(device.uid, .dim),
+                Table.Cell(Terminal.escaped(device.uid), .dim),
             ]
         })
         return table.render(style)

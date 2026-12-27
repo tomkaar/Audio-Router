@@ -13,15 +13,17 @@ enum StatusView {
         var lines = [header(state, style: style)]
 
         if let system = state.systemVolume {
-            lines.append(row("Output", "\(system.deviceName) \(LevelText.device(volume: system.volume, muted: system.muted, style: style))", style))
+            let name = Terminal.escaped(system.deviceName)
+            lines.append(row("Output", "\(name) \(LevelText.device(volume: system.volume, muted: system.muted, style: style))", style))
         } else {
             lines.append(row("Output", "no output device", style))
         }
         if let input = state.inputDevices.first(where: \.isDefault) {
-            lines.append(row("Input", "\(input.name) \(LevelText.device(volume: input.volume, muted: input.muted, style: style))", style))
+            let name = Terminal.escaped(input.name)
+            lines.append(row("Input", "\(name) \(LevelText.device(volume: input.volume, muted: input.muted, style: style))", style))
         }
         if let active = state.activeAudioDevice {
-            let name = active.deviceName ?? active.deviceUID
+            let name = Terminal.escaped(active.deviceName ?? active.deviceUID)
             let detail = active.isConnected
                 ? LevelText.device(volume: active.volume, muted: active.muted, style: style)
                 : "unplugged"
@@ -39,7 +41,7 @@ enum StatusView {
 
         if let note = versionNote(app: state.version, cli: cliVersion) {
             lines.append("")
-            lines.append(style.paint(note, .yellow))
+            lines.append(style.paint(Terminal.escaped(note), .yellow))
         }
         return lines
     }
@@ -51,20 +53,22 @@ enum StatusView {
     }
 
     private static func header(_ state: API.State, style: Style) -> String {
-        let title = style.paint("Arlowe Audio Router \(state.version)", .bold)
+        let title = style.paint("Arlowe Audio Router \(Terminal.escaped(state.version))", .bold)
         let permission = switch state.permission {
         case "granted": style.paint("permission granted", .green)
         case "denied": style.paint("permission denied: allow it in System Settings ▸ Privacy & Security ▸ Screen & System Audio Recording", .red)
-        default: style.paint("permission \(state.permission)", .yellow)
+        default: style.paint("permission \(Terminal.escaped(state.permission))", .yellow)
         }
         return title + style.separator + permission
     }
 
     private static func routed(_ app: AppRow, style: Style) -> String {
-        guard let rule = app.rule else { return app.name }
+        let name = Terminal.escaped(app.name)
+        guard let rule = app.rule else { return name }
         let state = app.isPlaying ? style.paint(style.playing, .green)
             : app.isRunning ? "silent" : style.paint("not running", .dim)
-        return "\(app.name) \(style.arrow) \(LevelText.route(rule))\(style.separator)\(state)"
+        let route = Terminal.escaped(LevelText.route(rule))
+        return "\(name) \(style.arrow) \(route)\(style.separator)\(state)"
     }
 
     /// A label in a fixed 9-character column, then the value.

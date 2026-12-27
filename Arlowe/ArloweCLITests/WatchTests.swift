@@ -52,6 +52,16 @@ struct WatchViewTests {
         #expect(!frame.contains("\u{1B}"))
     }
 
+    @Test func redrawKeepsOnlyTheCliControlCodes() {
+        let state = API.State.fixture(version: CLIVersion.current, systemVolume: API.SystemVolume(
+            deviceUID: "desk", deviceName: "Desk\u{1B}", volume: 0.4, muted: false))
+        let frame = WatchView.frame(state, at: time, redraw: true, style: .plain)
+        #expect(frame.hasPrefix(WatchView.clearScreen))
+        let content = frame.dropFirst(WatchView.clearScreen.count)
+        #expect(content.contains(#"Desk\u{1B} 40%"#))
+        #expect(!content.contains("\u{1B}"))
+    }
+
     @Test func parsingAndTheExitCodeWhenTheAppQuits() throws {
         #expect((try ArloweCommand.parseAsRoot(["watch", "--json"]) as? Watch)?.json == true)
         #expect(CLIError.stopped.exitCode == 3)

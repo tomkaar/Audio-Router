@@ -35,6 +35,13 @@ struct StyleTests {
     }
 }
 
+struct TerminalTextTests {
+    @Test func controlScalarsBecomeVisibleText() {
+        let text = "Café 🎧\u{1B}\n\u{7F}\u{9B}\u{2028}"
+        #expect(Terminal.escaped(text) == #"Café 🎧\u{1B}\u{A}\u{7F}\u{9B}\u{2028}"#)
+    }
+}
+
 struct LevelTextTests {
     @Test func levels() {
         #expect(LevelText.percent(0.455) == "46%")
@@ -101,6 +108,23 @@ struct StatusViewTests {
         let header = StatusView.lines(.fixture(permission: "denied"), cliVersion: "0.5.0", style: .plain)[0]
         #expect(header.hasSuffix("permission denied: allow it in System Settings ▸ Privacy & Security ▸ Screen & System Audio Recording"))
     }
+
+    @Test func escapesDeviceNamesInEveryStatusRow() {
+        let name = "Desk\u{1B} 🎧"
+        let visibleName = #"Desk\u{1B} 🎧"#
+        let state = API.State.fixture(
+            rules: [.fixture("com.apple.Music", appName: "Music", destinations: [.fixture(name)])],
+            systemVolume: API.SystemVolume(deviceUID: "output", deviceName: name, volume: 0.4, muted: false),
+            activeAudioDevice: API.ActiveAudioDevice(
+                deviceUID: name, deviceName: nil, isConnected: false, volume: nil, muted: nil, volumeKeys: "active"),
+            inputDevices: [.fixture(name, isDefault: true)]
+        )
+        let lines = StatusView.lines(state, cliVersion: state.version, style: .plain)
+        #expect(lines.contains("Output   \(visibleName) 40%"))
+        #expect(lines.contains("Input    \(visibleName) 50%"))
+        #expect(lines.contains("Keys     \(visibleName) unplugged"))
+        #expect(lines.contains("Routed   Music -> \(visibleName) 100%; not running"))
+    }
 }
 
 struct ListViewTests {
@@ -145,6 +169,27 @@ struct ListViewTests {
             "MacBook Pro Speakers  45%     built-in     default              BuiltInSpeakerDevice",
             "LG ULTRAGEAR          -       displayport  volume keys; hidden  1E6D",
         ])
+    }
+
+    @Test func deviceTablesEscapeNamesBeforeStylingAndKeepJSONValues() throws {
+        let name = "Desk\u{1B}\n"
+        let uid = "desk\u{9B}"
+        let device = API.Device.fixture(name, uid: uid)
+        let state = API.State.fixture(devices: [device])
+        let visibleName = #"Desk\u{1B}\u{A}"#
+        let visibleUID = #"desk\u{9B}"#
+        let colored = Style(colors: true, symbols: true)
+        let output = DevicesListView.lines([device], state: state, style: colored)
+        #expect(output[1].hasPrefix("\u{1B}[1m\(visibleName)\u{1B}[0m  "))
+        #expect(output[1].hasSuffix("\u{1B}[2m\(visibleUID)\u{1B}[0m"))
+        let input = InputsListView.lines([device], style: .plain)
+        #expect(input[1].hasPrefix(visibleName + "  "))
+        #expect(input[1].hasSuffix(visibleUID))
+
+        let json = try JSONOutput.pretty(DevicesListView.JSON(devices: [device]))
+        let decoded = try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: [[String: Any]]]
+        #expect(decoded?["devices"]?.first?["name"] as? String == name)
+        #expect(decoded?["devices"]?.first?["uid"] as? String == uid)
     }
 
     @Test func jsonKeepsFieldsThisToolDoesntKnow() throws {

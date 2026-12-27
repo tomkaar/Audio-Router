@@ -12,10 +12,10 @@ enum AppsListView {
         }
         let table = Table(header: ["APP", "BUNDLE ID", "STATE", "ROUTE"], rows: rows.map { row in
             [
-                Table.Cell(row.name, .bold),
-                Table.Cell(row.bundleId, .dim),
+                Table.Cell(Terminal.escaped(row.name), .bold),
+                Table.Cell(Terminal.escaped(row.bundleId), .dim),
                 state(row, style: style),
-                Table.Cell(row.rule.map(LevelText.route) ?? style.none),
+                Table.Cell(Terminal.escaped(row.rule.map(LevelText.route) ?? style.none)),
             ]
         })
         return table.render(style)

@@ -10,11 +10,11 @@ enum InputsListView {
         guard !inputs.isEmpty else { return ["No input devices."] }
         let table = Table(header: ["INPUT", "VOLUME", "TYPE", "ROLE", "UID"], rows: inputs.map { input in
             [
-                Table.Cell(input.name, .bold),
+                Table.Cell(Terminal.escaped(input.name), .bold),
                 Table.Cell(LevelText.device(volume: input.volume, muted: input.muted, style: style)),
-                Table.Cell(input.transport),
+                Table.Cell(Terminal.escaped(input.transport)),
                 role(input, style: style),
-                Table.Cell(input.uid, .dim),
+                Table.Cell(Terminal.escaped(input.uid), .dim),
             ]
         })
         return table.render(style)

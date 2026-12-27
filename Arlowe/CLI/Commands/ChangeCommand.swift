@@ -12,8 +12,8 @@ enum ChangeCommand {
             } catch let failure as APIClient.Failure {
                 throw VersionGate.explain(failure, appVersion: state.version)
             }
-            print(plan.message)
-            if !plan.requests.isEmpty, let note = afterwards?(APIClient()) { print(note) }
+            print(Terminal.escaped(plan.message))
+            if !plan.requests.isEmpty, let note = afterwards?(APIClient()) { print(Terminal.escaped(note)) }
         }
     }
 }

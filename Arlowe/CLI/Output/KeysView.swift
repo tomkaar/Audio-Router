@@ -7,15 +7,15 @@
 enum KeysView {
     static func lines(_ state: API.State, style: Style) -> [String] {
         guard let active = state.activeAudioDevice else {
-            let current = state.devices.first(where: \.isDefault).map { " (\($0.name))" } ?? ""
+            let current = state.devices.first(where: \.isDefault).map { " (\(Terminal.escaped($0.name)))" } ?? ""
             return ["The volume keys control the default output\(current), as macOS does."]
         }
-        let name = style.paint(active.deviceName ?? active.deviceUID, .bold)
+        let name = style.paint(Terminal.escaped(active.deviceName ?? active.deviceUID), .bold)
         guard let problem = KeysPlan.problem(active) else {
             let level = LevelText.device(volume: active.volume, muted: active.muted, style: style)
             return ["The volume keys control \(name) (\(level))."]
         }
-        return ["The volume keys are set to \(name).", style.paint(problem, .yellow)]
+        return ["The volume keys are set to \(name).", style.paint(Terminal.escaped(problem), .yellow)]
     }
 
     /// `--json`: the API's `activeAudioDevice`, `null` when none is set (so a script can test for it).
