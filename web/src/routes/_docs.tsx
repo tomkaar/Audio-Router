@@ -7,7 +7,7 @@ export const Route = createFileRoute('/_docs')({
 
 function Layout() {
   return (
-    <RootProvider>
+    <RootProvider theme={{ enabled: false }}>
       {/* .docs-root: the docs' own colors and heading font (styles.css). */}
       <div className="docs-root flex flex-col min-h-screen">
         <Outlet />

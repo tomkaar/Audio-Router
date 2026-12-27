@@ -3,6 +3,7 @@ import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools"
 import { TanStackDevtools } from "@tanstack/react-devtools"
 import { Analytics } from "@vercel/analytics/react"
 import { SpeedInsights } from "@vercel/speed-insights/react"
+import { RootProvider } from "fumadocs-ui/provider/base"
 
 import { OG_IMAGE, SITE_DESCRIPTION, SITE_NAME } from "@/lib/site"
 import appCss from "../styles.css?url"
@@ -56,7 +57,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <HeadContent />
       </head>
       <body>
-        {children}
+        <RootProvider search={{ enabled: false }}>{children}</RootProvider>
         <Analytics />
         <SpeedInsights />
         <TanStackDevtools

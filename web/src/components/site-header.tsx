@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
-import { Link, useLocation } from "@tanstack/react-router"
-import { ArrowDown } from "lucide-react"
+import { Link, useHydrated, useLocation } from "@tanstack/react-router"
+import { useTheme } from "fumadocs-ui/provider/base"
+import { ArrowDown, Monitor, Moon, Sun } from "lucide-react"
 
 import { ArloweIcon } from "@/components/arlowe-icon"
 import { DOWNLOAD_CARD_IDS } from "@/components/downloads"
@@ -22,14 +23,10 @@ const sectionLinks = [
 const HEADER_TEXT_LINE = 32
 
 /**
- * True while the page behind the header's text is dark.
+ * True while the header should use white text over the Barberry gradient.
  *
- * Light (white) areas of a page are marked with [data-header-light]: the
- * hero's text part and the white strip behind its screenshot, the Audio
- * routing card, the two Security cards, and the FAQ band. The header is
- * "on light" when one of them covers the header's text line, and "on dark"
- * otherwise, so the default for unmarked pages is dark. A dark area on top
- * of a light one is marked with [data-header-dark], and wins.
+ * Surfaces marked with [data-header-light] use the theme's foreground color.
+ * [data-header-dark] takes priority for the panel tour over the hero strip.
  *
  * Checked on scroll and resize, at most once per animation frame
  * (requestAnimationFrame), which is a few getBoundingClientRect calls.
@@ -73,6 +70,35 @@ function useHeaderOnDark() {
   return onDark
 }
 
+const appearances = {
+  light: { label: "Light", icon: Sun, next: "dark" },
+  dark: { label: "Dark", icon: Moon, next: "system" },
+  system: { label: "System", icon: Monitor, next: "light" },
+} as const
+
+function AppearanceButton() {
+  const { theme, setTheme } = useTheme()
+  const hydrated = useHydrated()
+  const appearance =
+    hydrated && (theme === "light" || theme === "dark") ? theme : "system"
+  const { label, icon: Icon, next } = appearances[appearance]
+  const buttonLabel = `${label} appearance. Switch to ${appearances[next].label}.`
+
+  return (
+    <Button
+      type="button"
+      variant="secondary"
+      size="icon"
+      disabled={!hydrated}
+      aria-label={buttonLabel}
+      title={buttonLabel}
+      onClick={() => setTheme(next)}
+    >
+      <Icon aria-hidden="true" />
+    </Button>
+  )
+}
+
 export function SiteHeader() {
   const onDark = useHeaderOnDark()
 
@@ -83,7 +109,7 @@ export function SiteHeader() {
         onDark ? "text-white" : "text-foreground"
       )}
     >
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
         {/* A still icon that winks on hover: the hero's large Arlowe is the
             one that paints itself in (arlowe-intro.tsx). The name is one
             line from sm up; on phones, where there's no room beside the
@@ -104,7 +130,7 @@ export function SiteHeader() {
             the header's current text color (dark or white), dimmed until
             hovered. Docs comes last: a page of its own, not a section. */}
         <nav aria-label="Sections" className="hidden md:block">
-          <ul className="flex items-center gap-6 text-sm font-medium">
+          <ul className="flex items-center gap-3 text-sm font-medium lg:gap-6">
             {sectionLinks.map((link) => (
               <li key={link.hash}>
                 <Link
@@ -148,9 +174,13 @@ export function SiteHeader() {
               <GithubIcon />
             </a>
           </Button>
+          <AppearanceButton />
           {/* On the home page this scrolls to the Mac app card and pulses it.
               From other site pages the link goes straight to the card. */}
-          <Button asChild>
+          <Button
+            asChild
+            className="max-[400px]:size-9 max-[400px]:has-data-[icon=inline-end]:p-0"
+          >
             <Link
               to="/"
               hash={DOWNLOAD_CARD_IDS.app}
@@ -160,7 +190,7 @@ export function SiteHeader() {
                 void scrollToAndPulse(DOWNLOAD_CARD_IDS.app)
               }}
             >
-              Download
+              <span className="max-[400px]:sr-only">Download</span>
               <ArrowDown data-icon="inline-end" />
             </Link>
           </Button>

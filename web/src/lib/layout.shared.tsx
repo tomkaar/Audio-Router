@@ -8,6 +8,7 @@ import { appName, docsRoute } from './shared';
 // website, the downloads section on the home page, and the repository.
 export function baseOptions(): BaseLayoutProps {
   return {
+    themeSwitch: { mode: 'light-dark-system' },
     nav: {
       title: (
         <>

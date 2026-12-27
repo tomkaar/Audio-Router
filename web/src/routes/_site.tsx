@@ -12,7 +12,7 @@ export const Route = createFileRoute("/_site")({
 
 function SiteLayout() {
   return (
-    // .site-page gives the page its dark Barberry background (styles.css, body:has(.site-page)).
+    // .site-page enables the landing page palette in styles.css.
     // `contents`: the div adds no box of its own, so the layout is as if it weren't there.
     <div className="site-page contents">
       <SiteHeader />

@@ -129,16 +129,24 @@
     /* min-h-svh: makes the body, and so its background, fill the window even when the page is shorter. */
     @apply min-h-svh bg-background text-foreground;
     }
-  /* The website's pages (routes/_site.tsx marks them with .site-page): a dark page
-     background with white text. Light areas (the header, the hero) set
-     bg-background / text-foreground themselves; cards bring their own colors.
-     The docs keep the plain theme background above. */
+  /* The landing page uses a Barberry gradient behind its theme-colored surfaces. */
   body:has(.site-page) {
+    --site-glow-bottom: #55233e;
+    --site-glow-top: #71365b;
     background-color: #180f20;
     background-image:
-      radial-gradient(ellipse at bottom left, #55233e, transparent 65%),
-      radial-gradient(ellipse at top right, #71365b, transparent 65%);
+      radial-gradient(ellipse at bottom left, var(--site-glow-bottom), transparent 65%),
+      radial-gradient(ellipse at top right, var(--site-glow-top), transparent 65%);
     color: #ffffff;
+    }
+  .dark body:has(.site-page) {
+    --site-glow-bottom: #32172b;
+    --site-glow-top: #3e2036;
+    background-color: #110b16;
+    }
+  .dark .site-page {
+    --card: oklch(0.18 0.006 56.043);
+    --primary: var(--color-rose-300);
     }
   button:not(:disabled), [role="button"]:not(:disabled) {
     cursor: pointer;

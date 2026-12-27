@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react"
 import { cn } from "@/lib/utils"
 
 /**
- * A very faint brush-stroke texture behind a white area: the hero's text,
+ * A very faint brush-stroke texture behind a themed surface: the hero's text,
  * the Audio routing card and the FAQ. Put it first inside an element with
  * `relative`, and give the content after it `relative` too, so it sits on top.
  *
@@ -22,6 +22,8 @@ import { cn } from "@/lib/utils"
  *
  * The first frame is all black, so before the video plays (or if it never
  * loads) the layer is plain white and invisible.
+ * In dark mode the uninverted video is screened over the surface, so its
+ * black background vanishes and the strokes give a faint highlight.
  */
 export function BrushBackdrop({ className }: { className?: string }) {
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -63,7 +65,7 @@ export function BrushBackdrop({ className }: { className?: string }) {
     <div
       aria-hidden="true"
       className={cn(
-        "pointer-events-none absolute inset-0 isolate overflow-hidden bg-[#9B354C] opacity-[0.04]",
+        "pointer-events-none absolute inset-0 isolate overflow-hidden bg-[#9B354C] opacity-[0.04] dark:bg-black dark:opacity-[0.02] dark:mix-blend-screen",
         className
       )}
     >
@@ -73,7 +75,7 @@ export function BrushBackdrop({ className }: { className?: string }) {
         muted
         playsInline
         preload="auto"
-        className="size-full object-cover mix-blend-screen invert"
+        className="size-full object-cover mix-blend-screen invert dark:invert-0"
       />
     </div>
   )
