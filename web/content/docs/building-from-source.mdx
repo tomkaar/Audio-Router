@@ -1,13 +1,13 @@
 ---
 title: Building from Source
 icon: Hammer
-description: Build, test and release the app and the extensions.
+description: Build, test and release Arlowe Audio Router.
 ---
 
 ## Requirements
 
 - **macOS 26** and **Xcode 26**, with an Apple Development signing identity. A stable signature keeps the app's permissions across rebuilds.
-- **Node 23.6 or later** for the Raycast and browser extensions.
+- **Node 23.6 or later** for the Raycast extension.
 
 ## Building the App
 
@@ -21,10 +21,7 @@ scripts/install.sh
 
 Running from Xcode (⌘R) while the installed copy runs? Quit the installed one first: the second copy can't open the API socket.
 
-## Building the Extensions
-
-<Tabs items={['Raycast', 'Browser']}>
-  <Tab value="Raycast">
+## Building the Raycast Extension
 
 ```bash
 cd raycast-extension
@@ -34,22 +31,6 @@ npm run dev
 
 This adds the extension to Raycast in development mode, rebuilt on every save. After changing the `preferences` in `package.json`, run `ray build` or `ray develop` to regenerate their types.
 
-  </Tab>
-  <Tab value="Browser">
-
-```bash
-cd chrome-extension
-npm install
-npm run build    # or: npm run watch
-```
-
-Load `chrome-extension/dist` with **Load unpacked**. After a rebuild, press ↻ on the extension and reload the tabs you test.
-
-The extension's ID, `oonpihdjfcceobdjooiehggbdkfblknl`, comes from the public `key` in `public/manifest.json`, and the app only lets that ID start its host. Keep the key, or the browser refuses the host.
-
-  </Tab>
-</Tabs>
-
 ## Testing
 
 ```bash
@@ -58,9 +39,6 @@ cd Arlowe && xcodebuild test -scheme Arlowe -destination 'platform=macOS' -deriv
 
 # The Raycast extension
 cd raycast-extension && npm test && npm run lint && npm run build
-
-# The browser extension
-cd chrome-extension && npm test && npm run typecheck && npm run build
 ```
 
 The app's tests read the Mac's real output devices, but never change a real volume or tap a real app: the router runs against a fake. Two of them start the real MediaRemote bridge and check that it answers; they never send a player a command.
@@ -69,13 +47,12 @@ The app's tests read the Mac's real output devices, but never change a real volu
 
 | Folder | What |
 |---|---|
-| `Arlowe/App/` | The menu bar app: `Model/` (`AppModel`, the hub), `Panel/`, `Server/` (the socket API), `Rules/`, `Media/`, `Browser/`, `VolumeKeys/`, `HUD/`, `Permission/`, `Support/` |
+| `Arlowe/App/` | The menu bar app: `Model/` (`AppModel`, the hub), `Panel/`, `Server/` (the socket API), `Rules/`, `Media/`, `VolumeKeys/`, `HUD/`, `Permission/`, `Support/` |
 | `Arlowe/AudioEngine/` | CoreAudio: devices, audio processes and their helpers, and routing (the router, taps, aggregate devices) |
 | `Arlowe/Shared/` | Compiled into the app **and** the command: the API's types, the socket client and HTTP parsing |
 | `Arlowe/MediaRemoteBridge/` | The library that reads [system players](/docs/how-it-works#system-players), loaded by `perl` and not by the app. Built as `MediaRemoteBridge.dylib` into the app's `Contents/Frameworks` |
 | `Arlowe/CLI/` | The `arlowe` command: one file per command, and the pure logic for names, plans and completion |
 | `raycast-extension/` | The Raycast extension |
-| `chrome-extension/` | The browser extension |
 | `web/` | This site, and [`openapi.yaml`](https://github.com/tomkaar/Audio-Router/blob/main/web/openapi.yaml), the API's contract |
 | `scripts/` | `install.sh`, and `make-icons.swift`, which makes every icon from `assets/icon-app.svg` |
 
@@ -85,7 +62,7 @@ The `arlowe` command is only a client: anything new it needs goes into the app's
 
 ## Releases
 
-The **Release** workflow builds the app and both extensions, tags the commit and publishes a GitHub release.
+The **Release** workflow builds the release artifacts, tags the commit and publishes a GitHub release.
 
 First freeze the API's OpenAPI file for the release, and commit it. The Socket API page offers it for download from then on:
 

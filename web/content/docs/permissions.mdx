@@ -56,18 +56,14 @@ Not a macOS permission, so macOS doesn't ask: Arlowe Audio Router does, when you
 
 Switch it off under **System Players** in the panel, and the helper is never started.
 
-## The Browser Extension
-
-Not a macOS permission: the browser shows what the extension may do when you load it. What it sees and sends is in [Browser Tabs](/docs/extensions/browser#what-the-extension-sees).
-
 ## The MCP Server
 
 Not a macOS permission: an opt-in local server that lets an AI client (Claude Desktop, Cursor, …) read audio state and change it the way the panel does. Off by default; what it exposes is split into three tiers you turn on one at a time. Nothing goes online; no raw audio is ever sent. The MCP client is a separate question — what it does with the tool results and your prompt is governed by *its* vendor's policy. See [MCP Server ▸ Privacy](/docs/mcp/privacy) for the rest.
 
 ## Not Needed
 
-- **No microphone, camera, contacts or access to your files.** Arlowe Audio Router writes only its own `settings.json` and, for the browser extension, one file in each browser's folder.
-- **A socket only your user can open.** The Raycast extension, the `arlowe` command and the browser extension talk to the app over it.
-- **Two things go online:** cover art for Spotify and browser tabs, and the update check. Once a day it asks GitHub's public API for the latest release, with no account and nothing about you. It never downloads or installs anything itself.
+- **No microphone, camera, contacts or access to your files.** Arlowe Audio Router stores its settings in `settings.json`.
+- **A socket only your user can open.** The Raycast extension and the `arlowe` command talk to the app over it.
+- **Two things go online:** cover art and the update check. Once a day it asks GitHub's public API for the latest release, with no account and nothing about you. It never downloads or installs anything itself.
 - **Install Command Line Tool** asks for your administrator password once, to put two links in `/usr/local`: the `arlowe` command and its zsh completion. Nothing else is installed.
 - **Launch at Login** isn't a permission, but macOS may ask you to approve Arlowe Audio Router in System Settings ▸ General ▸ Login Items.

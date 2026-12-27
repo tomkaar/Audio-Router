@@ -23,5 +23,5 @@ export const OG_IMAGE = {
   url: `${SITE_URL ?? ""}/og-image.png`,
   width: 1200,
   height: 630,
-  alt: "Arlowe Audio Router: Meet your little audio companion. The app's menu bar panel with per-app volume and output devices.",
+  alt: "Arlowe Audio Router. Meet your little audio companion. The menu bar panel shows Spotify and Podcasts in Currently Playing.",
 }

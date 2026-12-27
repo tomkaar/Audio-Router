@@ -1,21 +1,20 @@
 ---
 title: Architecture
 icon: Boxes
-description: The four client surfaces, the one API, and the app that owns the audio.
+description: The local API, its clients, and the app that owns the audio.
 ---
 
-Arlowe Audio Router has one place that decides anything — the menu bar app — and four places user intent can enter from. Every client speaks the same JSON over the same Unix domain socket; the app validates, routes and, after any change, pushes the whole state back on an SSE stream. The panel, Raycast and the terminal never disagree because they all read the same stream.
+The menu bar app handles audio routing for the terminal, AI clients and Raycast. Every client speaks the same JSON over the same Unix domain socket; the app validates, routes and, after any change, pushes the whole state back on an SSE stream. The panel, Raycast and the terminal never disagree because they all read the same stream.
 
 <ArchitectureDiagram />
 
-## The Four Clients
+## Clients
 
 - **Terminal** — the `arlowe` command, shipped inside the app as `Contents/Helpers/arlowe-cli`. One file per subcommand; never touches CoreAudio and never writes `settings.json`.
 - **AI clients** — Claude, Cursor and the like start `arlowe mcp` over stdio; the same binary serves MCP tools through the Swift MCP SDK. It reads which tool categories are on straight from `settings.json`, and watches the file for changes; everything else goes through the API.
 - **Raycast** — a TypeScript extension that opens the socket directly, without going through `arlowe-cli`.
-- **Browser** — a Chromium extension. Chrome starts the app itself as the extension's [native messaging](https://developer.chrome.com/docs/apps/nativeMessaging) host; that host forwards to the same socket.
 
-The CLI binary and the native host are *clients* too, drawn as a layer of their own because they translate a different wire format (shell args, stdio frames) into the socket's HTTP/JSON. Raycast skips that layer because it already speaks JSON.
+The CLI binary translates shell arguments and MCP messages into the socket's HTTP/JSON. Raycast speaks to the socket directly.
 
 ## The API
 
@@ -23,7 +22,7 @@ A Unix domain socket at `ctl.sock` under the app's container. Plain HTTP/1.1 wit
 
 ## The App
 
-The menu bar app owns everything downstream of the API: the rules store (`settings.json`), the permission probe, the router, the taps, the aggregate devices, the volume keys, the browser-session index. No other process reads or writes audio, and no other process persists state.
+The menu bar app owns the rules store (`settings.json`), the permission probe, the router, the taps, the aggregate devices, and the volume keys. No other process reads or writes audio, and no other process persists state.
 
 ## The Players
 
@@ -32,8 +31,6 @@ What the panel's **Currently Playing** shows doesn't come through the API: the a
 - **Spotify and Music** — asked once a second over AppleScript.
 - **System players** — a small Swift library, `Contents/Frameworks/MediaRemoteBridge.dylib`, that reads macOS's own Now Playing. The app starts it as a separate process, inside `/usr/bin/perl`, and the two talk in lines of JSON. Off until the user [turns it on](/docs/system-players). See [why it's built this way](/docs/how-it-works#system-players).
 
-Browser tabs are the exception: the browser is a client, and its extension sends them over the API.
+Each source stands alone. If one stops working, the others and all routing carry on.
 
-Each source stands alone. If one stops working, the others and all routing carry on. None of what they read is in `GET /v1/state`, except the browser tabs.
-
-For the mechanism behind each piece — how process taps are set up, how the router decides what to start and stop, how browser tabs and system players reach the panel, how the `arlowe` command plans a change — see [How It Works](/docs/how-it-works).
+For the mechanism behind each piece — how process taps are set up, how the router decides what to start and stop, how system players reach the panel, how the `arlowe` command plans a change — see [How It Works](/docs/how-it-works).

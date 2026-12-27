@@ -3,10 +3,9 @@ import { createFileRoute } from "@tanstack/react-router"
 import { AudioRouting } from "@/components/audio-routing"
 import { CompatibleApps } from "@/components/compatible-apps"
 import { Downloads } from "@/components/downloads"
-import { Extensions } from "@/components/extensions"
 import { Faq } from "@/components/faq"
 import { Hero } from "@/components/hero"
-// import { RaycastIntegration } from "@/components/raycast-integration"
+import { RaycastIntegration } from "@/components/raycast-integration"
 import { Security } from "@/components/security"
 import { LATEST_RELEASE_URL, LICENSE_URL, REPO_URL } from "@/lib/links"
 import {
@@ -60,8 +59,7 @@ function App() {
       <AudioRouting />
       {/* <Features /> */}
       <Security />
-      {/* <RaycastIntegration /> */}
-      <Extensions />
+      <RaycastIntegration />
       <Faq />
       <Downloads />
     </main>

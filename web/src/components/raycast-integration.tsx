@@ -1,4 +1,10 @@
+import { ArrowDown } from "lucide-react"
+
+import { DOWNLOAD_CARD_IDS } from "@/components/downloads"
 import { RaycastIcon } from "@/components/raycast-icon"
+import { RaycastStoreBadge } from "@/components/raycast-store-badge"
+import { Button } from "@/components/ui/button"
+import { scrollToAndPulse } from "@/lib/scroll-to-and-pulse"
 import raycastWidgets from "../../assets/images/audio-router-raycast-widgets.png"
 
 export function RaycastIntegration() {
@@ -28,24 +34,32 @@ export function RaycastIntegration() {
         Raycast, better sound is always within reach.
       </p>
 
-      {/* Coming soon notice: a small pill with a pulsing dot. The ping ring
-          is hidden for people who ask their system for reduced motion. */}
-      <p className="mt-6 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-sm font-medium text-white/80 ring-1 ring-white/10">
-        <span className="relative flex size-2" aria-hidden="true">
-          <span className="absolute inline-flex size-full animate-ping rounded-full bg-rose-300 opacity-75 motion-reduce:hidden" />
-          <span className="relative inline-flex size-2 rounded-full bg-rose-300" />
-        </span>
-        Coming soon to the Raycast Store
-      </p>
+      <RaycastStoreBadge className="mt-6" />
 
-      <img
-        src={raycastWidgets}
-        alt="Raycast's root search showing the Arlowe Audio Router widgets: device volume rings, routed apps with their status, and the system volume, above the Active Audio Device, Route App Audio and Reset Audio Device commands"
-        width={1520}
-        height={586}
-        loading="lazy"
-        className="mt-12 h-auto w-full max-w-4xl rounded-t-4xl shadow-2xl"
-      />
+      <Button asChild variant="secondary" size="sm" className="mt-4">
+        <a
+          href={`#${DOWNLOAD_CARD_IDS.raycast}`}
+          onClick={(event) => {
+            event.preventDefault()
+            void scrollToAndPulse(DOWNLOAD_CARD_IDS.raycast)
+          }}
+        >
+          Install it locally
+          <ArrowDown data-icon="inline-end" />
+        </a>
+      </Button>
+
+      {/* Trim 14px from the top, 9px from the left, and 15px from the right. */}
+      <div className="relative mt-12 aspect-[1496/572] w-full max-w-4xl overflow-hidden rounded-t-[calc(var(--radius-4xl)+4px)] shadow-2xl">
+        <img
+          src={raycastWidgets}
+          alt="Raycast's root search showing the Arlowe Audio Router widgets: device volume rings, routed apps with their status, and the system volume, above the Active Audio Device, Route App Audio and Reset Audio Device commands"
+          width={1520}
+          height={586}
+          loading="lazy"
+          className="absolute bottom-0 -left-[0.6%] h-auto w-[101.6%] max-w-none"
+        />
+      </div>
     </section>
   )
 }

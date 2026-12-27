@@ -3,7 +3,7 @@ title: Socket API
 description: Connecting, conventions, errors and the values every endpoint uses.
 ---
 
-The app's JSON API, the one the Raycast extension and the `arlowe` command use. A walkthrough is in [Scripting with the API](/docs/scripting); every endpoint, with a playground, is on the pages below.
+The app's JSON API, the one the Raycast extension and the `arlowe` command use. A walkthrough is in [Scripting with the API](/docs/scripting); the pages below have a playground for each documented endpoint.
 
 Each release's API is also one OpenAPI 3.1 file, with an example for every request and answer. Use it to generate a client or browse the API. Sending requests needs a tool that opens the socket, like curl or Node.
 
@@ -19,7 +19,6 @@ Each release's API is also one OpenAPI 3.1 file, with an example for every reque
   <Card title="Output Devices" href="/docs/api/output-devices" description="The default output, volumes, names, the volume keys and hidden devices." />
   <Card title="Input Devices" href="/docs/api/input-devices" description="The default input, gain and mute, and hidden inputs." />
   <Card title="Settings" href="/docs/api/settings" description="The app's preferences." />
-  <Card title="Browser Extension" href="/docs/api/browsers" description="For the browser extension's host." />
 </Cards>
 
 ## Connecting
@@ -147,12 +146,6 @@ Where unplugged devices are named (`activeAudioDevice`, `hiddenDevices`, `hidden
 `inputDevices` lists the microphones with their gain and mute, as System Settings ▸ Sound ▸ Input does. The app never reads audio from a microphone, and can't choose which input a particular app records from: apps follow the default input.
 
 A device with both a microphone and a speaker, like EarPods or a headset, is in `devices` and in `inputDevices` under the same UID. Its name and icon are one per device; its levels and hiding are per side.
-
-### Browser Sessions
-
-`browserSessions` is what browser tabs play, from the browser extension: one session per playing or paused tab, from every connected browser. A browser that disconnects takes its sessions with it.
-
-While playing, the position now is `position + (Date.now() - readAt) / 1000`.
 
 ## Versioning
 

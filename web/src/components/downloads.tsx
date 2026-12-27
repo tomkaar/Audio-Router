@@ -1,25 +1,24 @@
-import { ArrowUpRight, Check, Download, Globe } from "lucide-react"
+import { ArrowUpRight, Check, Download } from "lucide-react"
 import type { ReactNode } from "react"
 
 import { ArloweIcon } from "@/components/arlowe-icon"
 import { RaycastIcon } from "@/components/raycast-icon"
+import { RaycastStoreBadge } from "@/components/raycast-store-badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { LATEST_RELEASE_URL, SETUP_URL, externalLinkProps } from "@/lib/links"
 
 // Ids of the download cards: the header's and the hero's Download buttons
-// (the app) and the Extensions section's buttons scroll to these and pulse them
+// (the app) and the Raycast section's button scroll to these and pulse them
 // (lib/scroll-to-and-pulse.ts).
 export const DOWNLOAD_CARD_IDS = {
   app: "download-app",
   raycast: "download-raycast",
-  chrome: "download-chrome",
 } as const
 
 // The install steps match what the release workflow publishes
-// (.github/workflows/release.yml): Arlowe-<version>.zip for the app, the
-// Raycast extension as a source zip run in Raycast's developer mode, and the
-// Chrome extension as a zip loaded unpacked (the docs' Browser Tabs page).
+// (.github/workflows/release.yml): Arlowe-<version>.zip for the app and a
+// source zip for the extension, which runs in Raycast's developer mode.
 export function Downloads() {
   return (
     // On the dark page background, so the text is white (from <body>).
@@ -34,46 +33,12 @@ export function Downloads() {
       </h2>
 
       <p className="mx-auto mt-6 max-w-2xl text-lg text-pretty text-white/70">
-        Start with the Mac app. Add the extensions whenever you like.
+        Start with the Mac app. Add the Raycast extension whenever you like.
       </p>
 
-      {/* The Mac app is the standout (left, both rows tall from md up); the
-          two optional extensions share the right column. */}
       <div className="mx-auto mt-12 grid max-w-5xl gap-4 text-left md:grid-cols-5">
         <AppCard />
-        <ExtensionCard
-          id={DOWNLOAD_CARD_IDS.raycast}
-          icon={
-            <span className="flex size-10 items-center justify-center rounded-xl bg-white/10 text-[#ff6363] ring-1 ring-white/10">
-              <RaycastIcon className="size-5" />
-            </span>
-          }
-          title="Raycast extension"
-          description={
-            <>
-              Commands and widgets in Raycast. Unzip the source, then run{" "}
-              <Code>npm ci && npm run dev</Code> once. Needs Node 23.6 or later.
-            </>
-          }
-        />
-        <ExtensionCard
-          id={DOWNLOAD_CARD_IDS.chrome}
-          icon={
-            // The same globe tile as the panel tour and the Extensions
-            // section.
-            <span className="flex size-10 items-center justify-center rounded-xl bg-linear-to-br from-red-500 to-orange-500 text-white shadow-sm">
-              <Globe className="size-5" />
-            </span>
-          }
-          title="Chrome extension"
-          description={
-            <>
-              Browser tabs in the panel. Unzip it somewhere to keep, then in{" "}
-              <Code>chrome://extensions</Code> turn on Developer mode and choose
-              Load unpacked.
-            </>
-          }
-        />
+        <RaycastCard />
       </div>
 
       <p className="mt-8 text-sm text-white/70">
@@ -90,21 +55,17 @@ export function Downloads() {
   )
 }
 
-const appHighlights = [
-  "Free & open source",
-  "macOS 26 or later",
-  "Powers both extensions",
-]
+const appHighlights = ["Free & open source", "macOS 26 or later"]
 
 // The Mac app: the one download everyone needs, so it stands out. Larger,
 // tinted with the app icon's Barberry colors, with a brighter ring.
-// tabIndex -1, like the extension cards: scrollToAndPulse moves focus here.
+// tabIndex -1 lets scrollToAndPulse move focus here.
 function AppCard() {
   return (
     <Card
       id={DOWNLOAD_CARD_IDS.app}
       tabIndex={-1}
-      className="bg-white/5 bg-linear-to-br from-[#B74454]/35 to-[#71365B]/45 px-6 text-white shadow-2xl ring-rose-300/30 backdrop-blur-sm outline-none sm:px-8 md:col-span-3 md:row-span-2"
+      className="bg-white/5 bg-linear-to-br from-[#B74454]/35 to-[#71365B]/45 px-6 text-white shadow-2xl ring-rose-300/30 backdrop-blur-sm outline-none sm:px-8 md:col-span-3"
     >
       <div className="flex items-start justify-between gap-4">
         <ArloweIcon winkOnHover className="size-16 drop-shadow-lg" />
@@ -117,7 +78,6 @@ function AppCard() {
           Arlowe Audio Router for Mac
         </h3>
         <p className="mt-2 text-base text-pretty text-white/75">
-          The menu bar app, and the heart of it all: both extensions talk to it.
           Download the zip, open it, and drag Arlowe to Applications.
         </p>
         <ul className="mt-6 grid gap-2 text-sm text-white/80">
@@ -145,46 +105,50 @@ function AppCard() {
   )
 }
 
-// An optional extension: a smaller, quieter glass card. Both download from
-// the latest release, so both buttons go there. tabIndex -1: not in the tab
-// order, but scrollToAndPulse can move focus here.
-function ExtensionCard({
-  id,
-  icon,
-  title,
-  description,
-}: {
-  id: string
-  icon: ReactNode
-  title: string
-  description: ReactNode
-}) {
+function RaycastCard() {
   return (
     <Card
-      id={id}
+      id={DOWNLOAD_CARD_IDS.raycast}
       tabIndex={-1}
       size="sm"
       className="bg-white/5 px-6 text-white shadow-none ring-white/10 backdrop-blur-sm outline-none md:col-span-2"
     >
       <div className="flex items-center gap-3">
-        {icon}
+        <span className="flex size-10 items-center justify-center rounded-xl bg-white/10 text-[#ff6363] ring-1 ring-white/10">
+          <RaycastIcon className="size-5" />
+        </span>
         <div>
-          <h3 className="font-heading text-lg font-semibold">{title}</h3>
-          <p className="text-xs text-white/60">Optional · Needs the Mac app</p>
+          <h3 className="font-heading text-lg font-semibold">
+            Raycast extension
+          </h3>
+          <p className="text-xs text-white/60">Install locally in Raycast</p>
         </div>
       </div>
-      <p className="text-sm text-pretty text-white/70">{description}</p>
-      <div className="mt-auto pt-1">
+      <RaycastStoreBadge className="self-start" />
+      <div className="space-y-3 text-sm text-pretty text-white/70">
+        <p>Requires the Arlowe Mac app and Node.js 23.6 or later.</p>
+        <p>
+          From the latest GitHub release, download the Raycast archive ending in{" "}
+          <Code>-source.zip</Code>. Unzip it and run{" "}
+          <Code>npm ci && npm run dev</Code> in the extracted folder.
+        </p>
+      </div>
+      <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 pt-1">
         <Button asChild variant="secondary">
           <a
             href={LATEST_RELEASE_URL}
-            target="_blank"
-            rel="noopener noreferrer"
+            {...externalLinkProps(LATEST_RELEASE_URL)}
           >
-            Get the extension
+            View release assets
             <ArrowUpRight data-icon="inline-end" />
           </a>
         </Button>
+        <a
+          href="/docs/extensions/raycast#installing-the-extension"
+          className="text-sm font-medium text-white underline-offset-4 hover:underline"
+        >
+          Install guide
+        </a>
       </div>
     </Card>
   )

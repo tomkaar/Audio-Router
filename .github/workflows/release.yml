@@ -436,11 +436,6 @@ jobs:
           Developer ID and notarized by Apple, so it opens like any downloaded app. Updating: quit Arlowe Audio Router first.
 
           **Raycast extension:** unzip the source zip, then run `npm ci && npm run dev` inside it once.
-          **Chrome extension (optional, for browser tabs in the panel):** unzip
-          `arlowe-audio-router-chrome-extension-@VERSION@.zip` and keep the folder somewhere permanent (Chrome loads it from
-          there). In Chrome open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose
-          the folder. Works the same in Edge, Brave, Arc and Vivaldi. Updating: replace the folder's contents, press ↻
-          on the extension, and reload your tabs.
           EOF
           else
             cat > "$RUNNER_TEMP/notes.md" <<'EOF'
@@ -456,11 +451,6 @@ jobs:
           Downloaded in a browser instead? Run `xattr -dr com.apple.quarantine /Applications/Arlowe.app` once.
 
           **Raycast extension:** unzip the source zip, then run `npm ci && npm run dev` inside it once.
-          **Chrome extension (optional, for browser tabs in the panel):** unzip
-          `arlowe-audio-router-chrome-extension-@VERSION@.zip` and keep the folder somewhere permanent (Chrome loads it from
-          there). In Chrome open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose
-          the folder. Works the same in Edge, Brave, Arc and Vivaldi. Updating: replace the folder's contents, press ↻
-          on the extension, and reload your tabs.
           EOF
           fi
           sed -i '' -e "s|@APP_URL@|https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/Arlowe-${TAG#v}.zip|" \

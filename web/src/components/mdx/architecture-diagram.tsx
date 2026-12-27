@@ -3,12 +3,10 @@ import {
   Bot,
   Command,
   DiscAlbum,
-  Globe,
   Headphones,
   Music,
   Network,
   Package,
-  Plug,
   Terminal,
 } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
@@ -53,7 +51,7 @@ function DownArrow({ label }: { label?: ReactNode }) {
 }
 
 /**
- * The four client surfaces at the top, converging on the socket API and the app,
+ * The clients at the top converge on the socket API and the app,
  * and below it the players the app reads for Currently Playing.
  * Used on the Architecture page in content/docs/architecture.mdx.
  */
@@ -62,28 +60,24 @@ export function ArchitectureDiagram() {
     <figure className="my-8 rounded-xl border border-fd-border bg-fd-muted/30 p-4 sm:p-6">
       <div className="mx-auto max-w-3xl">
         {/* Clients */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Tile icon={Terminal} title="Terminal" subtitle="CLI commands" />
           <Tile icon={Bot} title="AI clients" subtitle="MCP · stdio" />
           <Tile icon={Command} title="Raycast" subtitle="Extension" />
-          <Tile icon={Globe} title="Browser" subtitle="Extension" />
         </div>
 
         {/* Transport labels: shown per-column on wide screens, collapsed on narrow. */}
-        <div className="hidden grid-cols-4 gap-3 sm:grid">
+        <div className="hidden grid-cols-3 gap-3 sm:grid">
           <DownArrow />
           <DownArrow />
           <DownArrow label="direct" />
-          <DownArrow label="native messaging" />
         </div>
         <div className="sm:hidden">
           <DownArrow />
         </div>
 
-        {/* Middle layer: arlowe-cli fuses Terminal + AI clients; Browser feeds the
-            native messaging host, a separate process from the app's binary; Raycast's lane is just a line passing
-            through to the API. */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+        {/* Terminal and AI clients share the CLI binary. Raycast connects directly. */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Tile
             icon={Package}
             title="arlowe-cli binary"
@@ -96,19 +90,12 @@ export function ArchitectureDiagram() {
           >
             <div className="h-full w-px bg-fd-border" />
           </div>
-          <Tile
-            icon={Plug}
-            title="Native messaging host"
-            subtitle="Arlowe's binary, started by the browser"
-          />
         </div>
 
-        {/* Each of the three talks to the API on its own: one arrow per column. */}
-        <div className="hidden grid-cols-4 gap-3 sm:grid">
+        <div className="hidden grid-cols-3 gap-3 sm:grid">
           <div className="col-span-2">
             <DownArrow />
           </div>
-          <DownArrow />
           <DownArrow />
         </div>
         <div className="sm:hidden">

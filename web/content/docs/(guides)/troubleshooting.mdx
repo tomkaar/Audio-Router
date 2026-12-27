@@ -17,11 +17,6 @@ description: Read the logs, and fix the problems that come up most.
 | The volume keys still change the default output | Arlowe Audio Router needs Accessibility; the panel shows a notice with a button. If it's allowed but the notice says macOS refused, remove Arlowe Audio Router from the Accessibility list and add it again |
 | The panel's ⋯ menu says *Another Arlowe Audio Router is already serving* | Two copies are running, such as Xcode's and the installed one. Quit one |
 | The panel says *Running from a build folder* | Launch at Login would point at that build. Use the copy in /Applications |
-| No section for Chrome in the panel | Check the extension is on in `chrome://extensions` and Arlowe Audio Router is running, then reload the tab |
-| Chrome has a section, but another browser doesn't | Restart Arlowe Audio Router, then press ↻ on the extension in that browser. It only connects to browsers that were installed when it started |
-| The extension's console says *Specified native messaging host not found* | Start Arlowe Audio Router, then press ↻ on the extension |
-| The extension's console says *Receiving end does not exist* | The extension was reloaded while the tab stayed open: reload the tab |
-| A tab shows the wrong position or length | The page plays in a way the extension can't reach, such as Web Audio only |
 | Podcasts, Safari or another app isn't in Currently Playing | Turn on [System Players](/docs/system-players) in the panel, and play something: an app shows up once it tells macOS what it plays. Some apps never do |
 | **System Players** says it doesn't work on this Mac | Click **Try Again**. If it stays, a macOS update may have blocked it: see [Limitations](/docs/how-it-works#limitations) |
 | A new Raycast widget doesn't show in Manage Widgets | Reset the extension's settings in Raycast |
@@ -49,15 +44,3 @@ log show --last 1h --info --predicate 'subsystem == "com.tommyk.Arlowe" AND cate
 | `routing` | Routes started and stopped, learned helpers, errors |
 | `keys` | The volume keys Arlowe Audio Router takes, and what they changed |
 | `media` | Currently Playing: Spotify and Music scripts that failed, and the System Players helper stopping or refusing a command |
-| `browser` | The browser extension's connection |
-
-### The Browser Extension's Console
-
-Open `chrome://extensions` ▸ Arlowe Audio Router ▸ **service worker**. In its console:
-
-| Command | Shows |
-|---|---|
-| `status()` | Whether it reaches Arlowe Audio Router, and what it sent last |
-| `debug(true)` | Logs every session and message; `debug(false)` stops |
-| `playing()` | A table of the tabs that play, per frame |
-| `reconnect()` | Drops the connection to Arlowe Audio Router and connects again |

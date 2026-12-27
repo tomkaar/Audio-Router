@@ -13,13 +13,12 @@
   <img src="https://img.shields.io/badge/Swift-6.2-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift">
   <br>
   <img src="https://img.shields.io/badge/Raycast-extension-FF6363?style=flat-square&logo=raycast&logoColor=white" alt="Raycast">
-  <img src="https://img.shields.io/badge/Chrome-extension-4285F4?style=flat-square&logo=googlechrome&logoColor=white" alt="Chrome extension">
   <p>&nbsp;</p>
 </div>
 
 Per-app audio output for macOS: Music in the EarPods while Safari plays on the speakers, each app at its own volume.
 macOS has no setting for this. Arlowe Audio Router adds one, with a small menu bar app that does the routing and
-optional extensions for Raycast and Chrome. Requires macOS 26 or later.
+an optional Raycast extension. Requires macOS 26 or later.
 
 [Website](https://arlowe.app) · [Docs](https://arlowe.app/docs) · [Quick Start](https://arlowe.app/docs/quick-start) · [Permissions and Privacy](https://arlowe.app/docs/permissions) · [Download](https://arlowe.app/#download)
 
@@ -31,18 +30,11 @@ optional extensions for Raycast and Chrome. Requires macOS 26 or later.
 - **Stay in control.** Spotify and Apple Music in the menu bar, with play, pause, skip and a progress bar. Podcasts,
   Safari and other apps too, [if you turn that on](https://arlowe.app/docs/system-players).
 - **Less clutter. More control.** Hide audio devices you never use.
-- **Browser tabs too.** See what YouTube, Spotify Web, Twitch and other tabs play, with the [Chrome extension](https://arlowe.app/docs/extensions/browser).
 - **A command for the terminal.** `arlowe apps route Spotify EarPods`, with Tab completion and `--json`. [The `arlowe` command](https://arlowe.app/docs/cli).
 
-<img src="web/public/screenshots/panel.png" alt="Arlowe Audio Router's menu bar panel: Spotify and a Chrome tab playing, output and input devices with level sliders, and the routed apps Music and Spotify with their device, level and status" width="341">
+<img src="web/public/screenshots/panel.png" alt="Arlowe Audio Router's menu bar panel showing Spotify and Podcasts in Currently Playing, with the System Players setting enabled" width="355">
 
-## Extensions
-
-Both are optional: the app does the routing on its own.
-
-<table>
-<tr>
-<td width="50%" valign="top">
+## Raycast
 
 <h3><img src="assets/raycast.svg" alt="" width="24" align="absmiddle">&nbsp; All your audio. A keystroke away.</h3>
 
@@ -51,21 +43,6 @@ Switch audio devices, adjust volume and manage your app routing without leaving 
 <a href="https://arlowe.app/docs/extensions/raycast"><b>Using Raycast →</b></a>
 
 <img src="web/public/screenshots/raycast-widgets.png" alt="The three Arlowe Audio Router widgets in Raycast's root search: device volume rings, routed apps with their status, and the system volume above the Active Audio Device, Route App Audio and Reset Audio Device commands">
-
-</td>
-<td width="50%" valign="top">
-
-<h3><img src="assets/browser.svg" alt="" width="24" align="absmiddle">&nbsp; Every tab. Right in your menu bar.</h3>
-
-See what YouTube, Spotify Web, Twitch and other tabs are playing, and play, pause or skip them from the panel. Click a cover to jump to its tab.
-
-<a href="https://arlowe.app/docs/extensions/browser"><b>Browser Tabs →</b></a>
-
-<img src="web/public/screenshots/browser-tabs.png" alt="The panel's Google Chrome section: a YouTube video playing in a Chrome tab, with its cover, title, playback buttons and progress">
-
-</td>
-</tr>
-</table>
 
 ## Permissions
 
@@ -81,7 +58,7 @@ panel shows a notice with a button.
 [System players](https://arlowe.app/docs/permissions#system-players), like Podcasts and Safari, need no macOS permission.
 They're off by default, and Arlowe Audio Router asks before turning them on.
 
-**Nothing leaves your Mac**, except cover art downloaded over `https` (for Spotify and browser tabs) and a once-a-day
+**Nothing leaves your Mac**, except cover art downloaded over `https` and a once-a-day
 check against GitHub's public API for a newer release. No microphone, camera, contacts or access to your files.
 Routed audio is copied straight to the output device; nothing is recorded, saved or analysed.
 

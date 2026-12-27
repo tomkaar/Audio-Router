@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils"
 // Each hash is the id of a section on the home page.
 const sectionLinks = [
   { label: "Features", hash: "features" }, // the hero's panel tour
-  { label: "Extensions", hash: "extensions" },
+  { label: "Raycast", hash: "raycast" },
   { label: "FAQ", hash: "faq" },
   { label: "Download", hash: "download" },
 ]
@@ -148,10 +148,8 @@ export function SiteHeader() {
               <GithubIcon />
             </a>
           </Button>
-          {/* Scrolls to the Mac app's card in Downloads and pulses it, like
-              the Extensions section's buttons do for theirs. On the home
-              page that happens here; from any other page, the Link goes home
-              to the card instead. */}
+          {/* On the home page this scrolls to the Mac app card and pulses it.
+              From other site pages the link goes straight to the card. */}
           <Button asChild>
             <Link
               to="/"

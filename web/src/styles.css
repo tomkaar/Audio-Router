@@ -217,7 +217,7 @@
 }
 
 /* One pulse on a card, added by scrollToAndPulse (lib/scroll-to-and-pulse.ts)
-   after the Extensions section's buttons scroll to it: a rose outline
+   after a download link scrolls to it: a rose outline
    ripples out from the card's edge and fades while the card swells a little.
    With reduced motion the outline only fades, nothing moves or grows.
    Unlayered, so it beats the card's outline-none utility. */

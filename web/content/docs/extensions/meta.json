@@ -3,8 +3,6 @@
   "icon": "Puzzle",
   "pages": [
     "index",
-    "raycast",
-    "browser",
-    "browser-development"
+    "raycast"
   ]
 }
