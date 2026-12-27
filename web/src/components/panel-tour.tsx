@@ -281,7 +281,11 @@ export function PanelTour() {
               is the page's h1. */}
           <div className="px-4 pt-8">
             <h2 className="font-heading text-2xl font-semibold tracking-tight sm:text-3xl">
-              Everything in one panel.
+              Everything in{" "}
+              <span className="inline-block bg-(image:--panel-border-gradient) bg-clip-text text-transparent forced-colors:text-current">
+                one panel
+              </span>
+              .
             </h2>
             <p className="mt-3 text-base text-pretty text-muted-foreground">
               Click Arlowe in your menu bar and it's all there. Open a section

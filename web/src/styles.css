@@ -173,7 +173,14 @@
   }
 }
 
+@property --panel-border-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
 .panel-tour {
+  --panel-border-gradient: var(--button-gradient);
   border: 2px solid transparent;
   background:
     linear-gradient(
@@ -181,7 +188,25 @@
       color-mix(in oklab, var(--button-gradient-start) 1%, var(--card)),
       color-mix(in oklab, var(--button-gradient-end) 1%, var(--card))
     ) padding-box,
-    var(--button-gradient) border-box;
+    var(--panel-border-gradient) border-box;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .panel-tour {
+    --panel-border-gradient: conic-gradient(
+      from var(--panel-border-angle, 0deg) in oklab,
+      var(--button-gradient-start),
+      var(--button-gradient-end),
+      var(--button-gradient-start)
+    );
+    animation: panel-border-spin 12s linear infinite;
+  }
+}
+
+@keyframes panel-border-spin {
+  to {
+    --panel-border-angle: 1turn;
+  }
 }
 
 /* Button shine (components/ui/button.tsx, the default and secondary
