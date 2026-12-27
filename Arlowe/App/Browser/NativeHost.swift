@@ -85,7 +85,7 @@ enum NativeHost {
 
     enum Incoming: Equatable {
         case hello
-        /// The PUT body for Arlowe Audio Router: `{"sessions":[…]}`, exactly as the extension sent the list.
+        /// The PUT body for Arlowe Audio Router with unsupported playback timings omitted.
         case sessions(Data)
         case unreadable(String)
     }
@@ -99,14 +99,28 @@ enum NativeHost {
         case "hello":
             return .hello
         case "sessions":
-            // Passed on as it is: Arlowe Audio Router checks each session (and says why it refuses one, in its log).
-            guard let sessions = object["sessions"] as? [Any],
-                  let body = try? JSONSerialization.data(withJSONObject: ["sessions": sessions], options: [.sortedKeys])
-            else { return .unreadable("sessions message without a sessions list") }
+            guard let sessions = object["sessions"] as? [Any] else {
+                return .unreadable("sessions message without a sessions list")
+            }
+            let sanitized = sessions.map(withoutInvalidTiming)
+            guard let body = try? JSONSerialization.data(withJSONObject: ["sessions": sanitized], options: [.sortedKeys])
+            else { return .unreadable("could not encode the sessions list") }
             return .sessions(body)
         default:
             return .unreadable("unknown message type \(type)")
         }
+    }
+
+    /// Older extensions can still send unsupported timings. Omit those fields before forwarding the batch.
+    private static func withoutInvalidTiming(_ value: Any) -> Any {
+        guard var session = value as? [String: Any] else { return value }
+        for key in ["position", "duration"] {
+            if let seconds = (session[key] as? NSNumber)?.doubleValue,
+               !seconds.isFinite || seconds < 0 || seconds > AppModel.maxBrowserSeconds {
+                session.removeValue(forKey: key)
+            }
+        }
+        return session
     }
 
     struct Hello: Encodable, Equatable {

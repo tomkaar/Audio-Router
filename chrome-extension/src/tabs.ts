@@ -26,6 +26,8 @@ export const MAX_TEXT_CHARS = 1024;
 export const MAX_URL_CHARS = 2048;
 export const MAX_ARTWORK_ENTRIES = 4;
 export const MAX_SIZES_CHARS = 128;
+// Match maxBrowserSeconds in the macOS app's BrowserRoutes.swift.
+const MAX_PLAYBACK_SECONDS = 7 * 24 * 60 * 60;
 
 /** One tab's session as Arlowe Audio Router takes it (API.PutBrowserSession). Optional fields are left out when unknown. */
 export interface WireSession {
@@ -83,10 +85,15 @@ export function toWire(tabId: number, session: TabSession, url?: string): WireSe
     canNext: session.canNext,
     canSeek: session.canSeek,
   };
-  if (session.position !== null) wire.position = session.position;
-  if (session.duration !== null) wire.duration = session.duration;
+  // Leave unsupported timings unknown so the rest of the session list can still update.
+  if (isValidPlaybackTime(session.position)) wire.position = session.position;
+  if (isValidPlaybackTime(session.duration)) wire.duration = session.duration;
   if (url && url.length <= MAX_URL_CHARS) wire.url = url;
   return wire;
+}
+
+function isValidPlaybackTime(seconds: number | null): seconds is number {
+  return seconds !== null && Number.isFinite(seconds) && seconds >= 0 && seconds <= MAX_PLAYBACK_SECONDS;
 }
 
 function clip(s: string, max: number): string {

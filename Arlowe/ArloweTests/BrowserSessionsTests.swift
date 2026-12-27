@@ -134,8 +134,7 @@ extension APIRoutesTests {
                                    body: #"{"sessions":[{"tabId":1,"title":"x","state":"stopped"}]}"#)) == "invalid_session")
         #expect(errorCode(try call("PUT", "/v1/browsers/test/sessions",
                                    body: #"{"sessions":[{"tabId":1,"title":"x","state":"paused","position":-1}]}"#)) == "invalid_session")
-        // CWE-681 / CWE-20 defence: a webpage can publish a positionState with `duration: 1e20` through the
-        // Media Session API; the extension forwards it, and `formatTime` would otherwise trap on `Int(_)`.
+        // The direct API still rejects timings outside the supported range.
         #expect(errorCode(try call("PUT", "/v1/browsers/test/sessions",
                                    body: #"{"sessions":[{"tabId":1,"title":"x","state":"paused","duration":1e20}]}"#)) == "invalid_session")
         #expect(errorCode(try call("PUT", "/v1/browsers/test/sessions",
@@ -144,6 +143,29 @@ extension APIRoutesTests {
                                    body: #"{"sessions":[{"tabId":1,"title":"a","state":"paused"},{"tabId":1,"title":"b","state":"paused"}]}"#)) == "invalid_session")
         #expect(errorCode(try call("GET", "/v1/browsers/bad%20id/commands")) == "invalid_browser_id")
         #expect(try call("DELETE", "/v1/browsers/test/sessions").status == .methodNotAllowed)
+    }
+
+    @Test func legacyBrowserTimingsDoNotPreventOtherTabsFromUpdating() throws {
+        let tooLong = Int(AppModel.maxBrowserSeconds) + 1
+        let message = Data("""
+            {"type":"sessions","sessions":[
+                {"tabId":1,"title":"Radio","state":"playing","duration":\(tooLong),"position":30},
+                {"tabId":2,"title":"Song","state":"paused","duration":200,"position":\(tooLong)},
+                {"tabId":3,"title":"Podcast","state":"playing","duration":300,"position":45}
+            ]}
+            """.utf8)
+        guard case .sessions(let body) = NativeHost.parse(message) else {
+            Issue.record("expected a sessions body")
+            return
+        }
+
+        _ = try call("GET", "/v1/browsers/test/commands")
+        #expect(try call("PUT", "/v1/browsers/test/sessions", body: String(decoding: body, as: UTF8.self)).status == .noContent)
+        let state = try JSONDecoder().decode(API.State.self, from: try call("GET", "/v1/state").body)
+        let sessions = state.browserSessions.sorted { $0.tabId < $1.tabId }
+        #expect(sessions.map(\.tabId) == [1, 2, 3])
+        #expect(sessions.map(\.duration) == [nil, 200, 300])
+        #expect(sessions.map(\.position) == [30, nil, 45])
     }
 
     @Test func postedCommandsReachTheCommandsStream() async throws {

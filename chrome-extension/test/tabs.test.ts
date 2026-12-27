@@ -119,6 +119,31 @@ test("wireSessions: one per tab with a session, by tab ID", () => {
   );
 });
 
+test("wireSessions: omits unsupported timings and keeps every tab in the batch", () => {
+  const maxSeconds = 7 * 24 * 60 * 60;
+  const tabs = new Map<number, TabEntry>([
+    [1, { frames: frames([0, session({ currentTime: 30, duration: maxSeconds + 1 }), T0]) }],
+    [2, { frames: frames([0, session({ currentTime: maxSeconds + 1, duration: maxSeconds }), T0]) }],
+    [3, { frames: frames([0, session({ currentTime: 0 }, "Other tab"), T0]) }],
+  ]);
+  assert.deepEqual(
+    wireSessions(tabs).map(({ tabId, duration, position }) => ({ tabId, duration, position })),
+    [
+      { tabId: 1, duration: undefined, position: 30 },
+      { tabId: 2, duration: maxSeconds, position: undefined },
+      { tabId: 3, duration: 200, position: 0 },
+    ],
+  );
+});
+
+test("toWire: omits negative and non-finite timings", () => {
+  for (const seconds of [-1, Number.NaN, Infinity]) {
+    const wire = toWire(1, { ...session(), position: seconds, duration: seconds });
+    assert.equal("position" in wire, false);
+    assert.equal("duration" in wire, false);
+  }
+});
+
 test("reconnectDelay: 1 s, doubling, at most a minute", () => {
   assert.deepEqual([0, 1, 2, 3, 5, 6, 10].map(reconnectDelay), [1000, 2000, 4000, 8000, 32_000, 60_000, 60_000]);
 });
