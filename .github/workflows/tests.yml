@@ -36,9 +36,9 @@ jobs:
       run:
         working-directory: raycast-extension
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: "26" # same as release.yml: the tests rely on Node's built-in TypeScript
           cache: npm
@@ -52,7 +52,7 @@ jobs:
       # Runs even when tests failed (that is when the report matters), but not when the run was cancelled.
       - name: Test report
         if: ${{ !cancelled() }}
-        uses: mikepenz/action-junit-report@v5
+        uses: mikepenz/action-junit-report@3585e9575db828022551b4231f165eb59a0e74e3 # v5
         with:
           report_paths: raycast-extension/test-results.xml
           annotate_only: true
@@ -67,9 +67,9 @@ jobs:
       run:
         working-directory: chrome-extension
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: "26" # same as release.yml: the tests and build.ts run as TypeScript through Node
           cache: npm
@@ -88,7 +88,7 @@ jobs:
       # Runs even when tests failed (that is when the report matters), but not when the run was cancelled.
       - name: Test report
         if: ${{ !cancelled() }}
-        uses: mikepenz/action-junit-report@v5
+        uses: mikepenz/action-junit-report@3585e9575db828022551b4231f165eb59a0e74e3 # v5
         with:
           report_paths: chrome-extension/test-results.xml
           annotate_only: true
@@ -106,7 +106,7 @@ jobs:
       run:
         working-directory: Arlowe
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       # Pick the newest Xcode the runner has, so a future runner-image bump doesn't quietly fall back.
       - name: Select Xcode
@@ -130,7 +130,7 @@ jobs:
       # Runs even when tests failed (that is when the report matters), but not when the run was cancelled.
       - name: Test report
         if: ${{ !cancelled() }}
-        uses: mikepenz/action-junit-report@v5
+        uses: mikepenz/action-junit-report@3585e9575db828022551b4231f165eb59a0e74e3 # v5
         with:
           report_paths: Arlowe/build/reports/junit.xml
           annotate_only: true
@@ -142,7 +142,7 @@ jobs:
       # and any screenshots). Kept only on failure to save storage.
       - name: Upload xcresult
         if: ${{ failure() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: Arlowe.xcresult
           path: Arlowe/build/Arlowe.xcresult
