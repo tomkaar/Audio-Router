@@ -134,6 +134,12 @@ extension APIRoutesTests {
                                    body: #"{"sessions":[{"tabId":1,"title":"x","state":"stopped"}]}"#)) == "invalid_session")
         #expect(errorCode(try call("PUT", "/v1/browsers/test/sessions",
                                    body: #"{"sessions":[{"tabId":1,"title":"x","state":"paused","position":-1}]}"#)) == "invalid_session")
+        // CWE-681 / CWE-20 defence: a webpage can publish a positionState with `duration: 1e20` through the
+        // Media Session API; the extension forwards it, and `formatTime` would otherwise trap on `Int(_)`.
+        #expect(errorCode(try call("PUT", "/v1/browsers/test/sessions",
+                                   body: #"{"sessions":[{"tabId":1,"title":"x","state":"paused","duration":1e20}]}"#)) == "invalid_session")
+        #expect(errorCode(try call("PUT", "/v1/browsers/test/sessions",
+                                   body: #"{"sessions":[{"tabId":1,"title":"x","state":"paused","position":1e20}]}"#)) == "invalid_session")
         #expect(errorCode(try call("PUT", "/v1/browsers/test/sessions",
                                    body: #"{"sessions":[{"tabId":1,"title":"a","state":"paused"},{"tabId":1,"title":"b","state":"paused"}]}"#)) == "invalid_session")
         #expect(errorCode(try call("GET", "/v1/browsers/bad%20id/commands")) == "invalid_browser_id")

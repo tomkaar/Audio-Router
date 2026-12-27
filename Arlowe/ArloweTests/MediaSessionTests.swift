@@ -140,6 +140,18 @@ struct MediaProgressTests {
         #expect(NowPlayingSection.formatTime(3729) == "1:02:09")
         #expect(NowPlayingSection.formatTime(-3) == "0:00")
     }
+
+    @Test func timeFormatDoesNotTrapOnHugeOrNonFiniteValues() {
+        // The scanner's CWE-681 case: a webpage publishes a finite but huge duration via MediaSession, which
+        // the extension forwards. Without clamping, Int(1e20) traps and terminates the app.
+        #expect(NowPlayingSection.formatTime(1e20) == "99:59:59")
+        #expect(NowPlayingSection.formatTime(.greatestFiniteMagnitude) == "99:59:59")
+        #expect(NowPlayingSection.formatTime(.infinity) == "0:00")
+        #expect(NowPlayingSection.formatTime(-.infinity) == "0:00")
+        #expect(NowPlayingSection.formatTime(.nan) == "0:00")
+        #expect(NowPlayingSection.formatTime(359_999) == "99:59:59")           // exact cap
+        #expect(NowPlayingSection.formatTime(360_000) == "99:59:59")           // one over, clamped
+    }
 }
 
 /// A player that answers from what the test sets. An actor: the manager calls it off the main actor.

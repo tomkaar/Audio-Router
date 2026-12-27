@@ -357,9 +357,12 @@ extension NowPlayingSection {
     }
 
     /// "0:07", "3:45", "1:02:09": minutes and seconds, hours only when needed. Whole seconds, rounded down, so
-    /// the elapsed time ticks over when a second has really passed.
+    /// the elapsed time ticks over when a second has really passed. Clamps to 99:59:59 and treats non-finite
+    /// values as 0 — a page that publishes `1e20` or `.infinity` as a duration must not trap `Int(_:)` here
+    /// and terminate the app (CWE-681).
     nonisolated static func formatTime(_ seconds: TimeInterval) -> String {
-        let total = Int(max(seconds, 0).rounded(.down))
+        let safe = seconds.isFinite ? min(max(seconds, 0), 359_999) : 0  // 99:59:59 fits any human-length media
+        let total = Int(safe.rounded(.down))
         let (hours, minutes, secs) = (total / 3600, total / 60 % 60, total % 60)
         return hours > 0
             ? String(format: "%d:%02d:%02d", hours, minutes, secs)

@@ -114,6 +114,11 @@ extension AppModel {
         return HTTPResponse(status: .accepted)
     }
 
+    /// A sane ceiling for a media duration or playback position, in seconds. A webpage can publish a
+    /// `positionState` with `duration: 1e20`, and nothing downstream would catch it before an `Int`
+    /// conversion traps the app. 7 days covers any real-world audio/video.
+    static let maxBrowserSeconds: TimeInterval = 7 * 24 * 60 * 60
+
     /// A session from the extension, checked. A value that can't be right is an error, not a guess: the extension is
     /// ours, so it's a bug to report.
     static func tabSession(from put: API.PutBrowserSession) -> Swift.Result<BrowserTabSession, BrowserSessionMessage> {
@@ -123,6 +128,11 @@ extension AppModel {
         for (name, value) in [("position", put.position), ("duration", put.duration), ("readAt", put.readAt)] {
             if let value, !value.isFinite || value < 0 {
                 return .failure(BrowserSessionMessage("tab \(put.tabId): \(name) must be a number, 0 or more"))
+            }
+        }
+        for (name, value) in [("position", put.position), ("duration", put.duration)] {
+            if let value, value > maxBrowserSeconds {
+                return .failure(BrowserSessionMessage("tab \(put.tabId): \(name) must be ≤ \(Int(maxBrowserSeconds)) seconds"))
             }
         }
         return .success(BrowserTabSession(
