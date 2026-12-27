@@ -26,7 +26,6 @@ const HEADER_TEXT_LINE = 32
  * True while the header should use white text over the Barberry gradient.
  *
  * Surfaces marked with [data-header-light] use the theme's foreground color.
- * [data-header-dark] takes priority for the panel tour over the hero strip.
  *
  * Checked on scroll and resize, at most once per animation frame
  * (requestAnimationFrame), which is a few getBoundingClientRect calls.
@@ -40,16 +39,13 @@ function useHeaderOnDark() {
 
     const update = () => {
       frame = 0
-      const underHeader = (selector: string) =>
-        Array.from(document.querySelectorAll(selector)).some((element) => {
-          const rect = element.getBoundingClientRect()
-          return rect.top <= HEADER_TEXT_LINE && rect.bottom > HEADER_TEXT_LINE
-        })
-      // A dark area wins: it can sit on top of a light one, like the hero's
-      // dark panel tour card over its white strip.
-      setOnDark(
-        underHeader("[data-header-dark]") || !underHeader("[data-header-light]")
-      )
+      const onThemeSurface = Array.from(
+        document.querySelectorAll("[data-header-light]")
+      ).some((element) => {
+        const rect = element.getBoundingClientRect()
+        return rect.top <= HEADER_TEXT_LINE && rect.bottom > HEADER_TEXT_LINE
+      })
+      setOnDark(!onThemeSurface)
     }
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(update)

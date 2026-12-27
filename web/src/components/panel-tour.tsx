@@ -264,16 +264,13 @@ export function PanelTour() {
   }
 
   return (
-    // Dark card in the page's gradient, with light text. It straddles the
-    // hero's white/dark boundary; data-header-dark keeps the header's text
-    // light while the card is under it, even over the white strip behind.
     // overflow-visible overrides the Card's default overflow-hidden so the
     // sticky image column can anchor to the viewport — any ancestor with
     // overflow:hidden disables position:sticky in its subtree.
     <Card
       id="features"
-      data-header-dark
-      className="gradient-bg overflow-visible p-6 text-white shadow-2xl sm:p-8"
+      data-header-light
+      className="panel-tour overflow-visible p-6 shadow-2xl ring-0 sm:p-8"
     >
       <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
         <div>
@@ -284,7 +281,7 @@ export function PanelTour() {
             <h2 className="font-heading text-2xl font-semibold tracking-tight sm:text-3xl">
               Everything in one panel.
             </h2>
-            <p className="mt-3 text-base text-pretty text-white/70">
+            <p className="mt-3 text-base text-pretty text-muted-foreground">
               Click Arlowe in your menu bar and it's all there. Open a section
               to see where it lives.
             </p>
@@ -304,13 +301,11 @@ export function PanelTour() {
               <AccordionItem
                 key={section.id}
                 value={section.id}
-                className="border-white/10 data-open:bg-transparent"
+                className="data-open:bg-transparent"
               >
                 {/* items-center: the trigger defaults to items-start, which
                     would put the chevron at the top of the taller tile row. */}
-                {/* The chevron's color is set on the trigger: the component
-                    gives it text-muted-foreground, too dark on this card. */}
-                <AccordionTrigger className="items-center text-base **:data-[slot=accordion-trigger-icon]:text-white/60">
+                <AccordionTrigger className="items-center text-base">
                   <span className="flex items-center gap-3">
                     {/* The tile tilts on hover and grows while its item is
                         open: the group-hover and group-aria-expanded variants
@@ -328,7 +323,7 @@ export function PanelTour() {
                     {section.title}
                   </span>
                 </AccordionTrigger>
-                <AccordionContent className="text-base text-white/70">
+                <AccordionContent className="text-base text-muted-foreground">
                   {section.description}
                   {section.extraContent}
                 </AccordionContent>
@@ -387,8 +382,7 @@ export function PanelTour() {
                 regions. Its clip-path animates between sections. The
                 mask-image clips the dim to the active frame's panel shape:
                 the frames are transparent outside the panel, so the mask
-                limits the dim to pixels the panel actually fills — the card
-                gradient outside and below the panel stays untouched. */}
+                limits the dim to pixels the panel actually fills. */}
             <div
               aria-hidden="true"
               className={cn(

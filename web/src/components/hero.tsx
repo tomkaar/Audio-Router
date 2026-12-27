@@ -12,10 +12,9 @@ const highlights = ["Free & open source", "macOS 26+"]
 export function Hero() {
   return (
     // -mt-16 pulls the hero up under the sticky header (h-16), and the extra top
-    // padding makes up for it, so the header sits on the white background.
+    // padding makes up for it, so the header sits on the themed background.
     <section className="-mt-16 pb-16">
-      {/* Text part: full-width white background. data-header-light tells the
-          header this area is white (see site-header.tsx). */}
+      {/* The full-width hero surface uses the theme's foreground color. */}
       <div data-header-light className="relative bg-background text-foreground">
         {/* A very faint brush-stroke texture behind the text. */}
         <BrushBackdrop />
@@ -65,14 +64,9 @@ export function Hero() {
         </div>
       </div>
 
-      {/* Tour part (accordion + panel image): the wrapper is exactly as tall
-          as the tour card, so a white strip at h-1/2 ends at the card's
-          vertical middle. The top half sits on white, the bottom half on the
-          page's dark gradient. */}
+      {/* The tour card straddles the hero background and the page gradient. */}
       <div className="relative">
-        {/* Also white, so also data-header-light: once its bottom edge (where
-            white turns dark) scrolls under the header, the header switches to
-            white text. */}
+        {/* The strip uses the same header text color as the hero and tour. */}
         <div
           aria-hidden="true"
           data-header-light

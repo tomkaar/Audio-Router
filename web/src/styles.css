@@ -10,6 +10,14 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
+  --button-gradient-direction: to bottom right in oklab;
+  --button-gradient-start: #b74454;
+  --button-gradient-end: #71365b;
+  --button-gradient: linear-gradient(
+    var(--button-gradient-direction),
+    var(--button-gradient-start),
+    var(--button-gradient-end)
+  );
   --background: oklch(1 0 0);
   --foreground: oklch(0.147 0.004 49.25);
   --card: oklch(1 0 0);
@@ -165,11 +173,15 @@
   }
 }
 
-.gradient-bg {
-  background-color: #180f20;
-    background-image:
-      radial-gradient(ellipse at bottom left, #55233e, transparent 65%),
-      radial-gradient(ellipse at top right, #71365b, transparent 65%);
+.panel-tour {
+  border: 2px solid transparent;
+  background:
+    linear-gradient(
+      var(--button-gradient-direction),
+      color-mix(in oklab, var(--button-gradient-start) 1%, var(--card)),
+      color-mix(in oklab, var(--button-gradient-end) 1%, var(--card))
+    ) padding-box,
+    var(--button-gradient) border-box;
 }
 
 /* Button shine (components/ui/button.tsx, the default and secondary

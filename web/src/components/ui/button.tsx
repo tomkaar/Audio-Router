@@ -1,4 +1,4 @@
-import * as React from "react"
+import type * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 import { Slot } from "radix-ui"
@@ -12,7 +12,7 @@ const buttonVariants = cva(
         // keeps 5.3:1 contrast on the lighter end (#B74454).
         // btn-shine: a light sweep on hover and press (styles.css).
         default:
-          "btn-shine bg-primary bg-linear-to-br from-[#B74454] to-[#71365B] text-white hover:brightness-90",
+          "btn-shine bg-primary bg-(image:--button-gradient) text-white hover:brightness-90",
         outline:
           "border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:bg-transparent dark:hover:bg-input/30",
         // A faint berry shine: white wouldn't show on the light button.
