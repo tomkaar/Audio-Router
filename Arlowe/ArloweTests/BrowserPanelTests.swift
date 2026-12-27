@@ -92,6 +92,29 @@ struct BrowserPanelTests {
         #expect(artwork.images[b] != nil && artwork.images[c] != nil)
     }
 
+    @Test func pixelBudgetAcceptsReasonableSizesAndRejectsHuge() {
+        #expect(BrowserArtwork.isWithinPixelBudget(width: 1, height: 1))
+        #expect(BrowserArtwork.isWithinPixelBudget(width: 640, height: 640))
+        #expect(BrowserArtwork.isWithinPixelBudget(width: 4096, height: 4096))      // exact cap
+        #expect(!BrowserArtwork.isWithinPixelBudget(width: 4097, height: 4096))     // one row over
+        #expect(!BrowserArtwork.isWithinPixelBudget(width: 10_000, height: 10_000)) // decoded bomb
+        #expect(!BrowserArtwork.isWithinPixelBudget(width: Int.max, height: 2))     // overflow-safe
+        #expect(!BrowserArtwork.isWithinPixelBudget(width: 0, height: 100))         // bogus zero
+        #expect(!BrowserArtwork.isWithinPixelBudget(width: -1, height: 100))        // bogus negative
+    }
+
+    @Test func loadStoresSmallImageAndSkipsUndecodableBytes() async throws {
+        let png = try #require(NSImage(size: NSSize(width: 1, height: 1), flipped: false) { _ in true }.tiffRepresentation)
+        let artwork = BrowserArtwork(capacity: 2) { url in
+            url.lastPathComponent == "bad" ? Data("not an image".utf8) : png
+        }
+        let good = URL(string: "https://x/good")!, bad = URL(string: "https://x/bad")!
+        await artwork.load(good)
+        await artwork.load(bad)
+        #expect(artwork.images[good] != nil)       // small image stored
+        #expect(artwork.images[bad] == nil)        // garbage bytes don't produce an image
+    }
+
     @Test func eachBrowsersCollapsedStateIsRememberedOnItsOwn() {
         #expect(Collapsible.Key.browser("com.google.Chrome").rawValue == "browserCollapsed.com.google.Chrome")
         #expect(Collapsible.Key.browser("com.google.Chrome") != Collapsible.Key.browser("com.microsoft.edgemac"))

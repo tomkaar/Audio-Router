@@ -87,6 +87,10 @@ extension MediaSession {
 @MainActor
 @Observable
 final class BrowserArtwork {
+    /// Decoded-pixel cap: a page can set a tiny file that decodes to a huge bitmap. 4096×4096 is well above
+    /// any Retina cover we show and still bounds the RAM an accepted image can occupy at ~67 MB.
+    nonisolated static let maxPixels = 4096 * 4096
+
     private(set) var images: [URL: NSImage] = [:]
     @ObservationIgnored private var order: [URL] = []
     @ObservationIgnored private var loading: Set<URL> = []
@@ -98,14 +102,32 @@ final class BrowserArtwork {
         self.fetch = fetch
     }
 
-    /// Downloads `url`'s image unless it's already here or on its way.
+    /// Downloads `url`'s image unless it's already here or on its way. Images that decode to more than
+    /// `maxPixels` are dropped.
     func load(_ url: URL) async {
         guard images[url] == nil, !loading.contains(url) else { return }
         loading.insert(url)
         defer { loading.remove(url) }
         guard let data = await fetch(url), let image = NSImage(data: data) else { return }
+        guard Self.isWithinPixelBudget(image) else { return }
         images[url] = image
         order.append(url)
         while order.count > capacity { images[order.removeFirst()] = nil }
+    }
+
+    /// True iff every representation in `image` fits within `maxPixels` and reports positive dimensions.
+    /// Overflow-safe: a `pixelsWide * pixelsHigh` that wraps `Int` is treated as over-budget.
+    nonisolated static func isWithinPixelBudget(_ image: NSImage) -> Bool {
+        guard !image.representations.isEmpty else { return false }
+        for rep in image.representations {
+            if !isWithinPixelBudget(width: rep.pixelsWide, height: rep.pixelsHigh) { return false }
+        }
+        return true
+    }
+
+    nonisolated static func isWithinPixelBudget(width: Int, height: Int) -> Bool {
+        guard width > 0, height > 0 else { return false }
+        let (product, overflow) = width.multipliedReportingOverflow(by: height)
+        return !overflow && product <= maxPixels
     }
 }

@@ -6,6 +6,11 @@ import Foundation
 /// IPs on private networks (loopback, link-local, RFC1918, CGNAT, ULA, multicast, unspecified), redirects, and
 /// non-image responses. Centralized so the artwork path can't accidentally become an SSRF surface.
 enum SafeImageFetcher {
+    /// Response-body cap. Artwork over this is dropped unread — far larger than any legitimate cover
+    /// (Spotify's biggest is ~640×640 JPEG, well under 500 KiB), and a decoded 2 MiB image still fits
+    /// comfortably in memory even before the pixel cap in `BrowserArtwork` takes effect.
+    static let maxBytes = 2 * 1024 * 1024
+
     /// Ephemeral, delegate-owning session so the redirect block and the response timeout actually apply.
     /// Lives for the app's lifetime; invalidation isn't needed.
     private static let session: URLSession = {
@@ -17,20 +22,35 @@ enum SafeImageFetcher {
     }()
 
     /// `url`'s body if it's https, its host doesn't look local, it resolves only to public addresses, nothing
-    /// redirects, and the response's MIME type is an image. nil on anything else; callers decode as before.
+    /// redirects, the response's MIME type is an image, and the body fits within `maxBytes`. nil otherwise;
+    /// callers decode as before.
     static func fetchImage(_ url: URL) async -> Data? {
         guard url.scheme == "https" else { return nil }
         guard let host = url.host, !host.isEmpty else { return nil }
         guard !isBlockedHostname(host) else { return nil }
         guard await resolvesToPublicHost(host) else { return nil }
         do {
-            let (data, response) = try await session.data(from: url)
+            let (bytes, response) = try await session.bytes(for: URLRequest(url: url))
+            defer { bytes.task.cancel() }  // closes the connection if we bail out mid-stream
             guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { return nil }
             if let mime = http.mimeType, !mime.lowercased().hasPrefix("image/") { return nil }
-            return data
+            if http.expectedContentLength > Int64(maxBytes) { return nil }
+            return try await readCapped(bytes, cap: maxBytes)
         } catch {
             return nil
         }
+    }
+
+    /// Collects at most `cap` bytes from `source`, returning the data if it fit or nil if the stream had
+    /// more than `cap`. Pulled out so we can unit-test the cap without an HTTP server.
+    static func readCapped<S: AsyncSequence>(_ source: S, cap: Int) async throws -> Data? where S.Element == UInt8 {
+        var data = Data()
+        data.reserveCapacity(min(cap, 64 * 1024))
+        for try await byte in source {
+            if data.count >= cap { return nil }
+            data.append(byte)
+        }
+        return data
     }
 
     // --- Hostname filter (cheap, before DNS) ---

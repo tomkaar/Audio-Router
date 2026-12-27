@@ -110,7 +110,50 @@ struct SafeImageFetcherTests {
         #expect(await SafeImageFetcher.fetchImage(URL(string: "https://[fe80::1]/a.jpg")!) == nil)
     }
 
+    // --- Byte cap ---
+
+    @Test func readCappedReturnsAllBytesUnderTheCap() async throws {
+        let payload: [UInt8] = (0..<500).map { UInt8($0 & 0xff) }
+        let data = try await SafeImageFetcher.readCapped(asyncBytes(payload), cap: 1024)
+        #expect(data == Data(payload))
+    }
+
+    @Test func readCappedReturnsAllBytesAtTheCap() async throws {
+        let payload: [UInt8] = Array(repeating: 0xab, count: 1024)
+        let data = try await SafeImageFetcher.readCapped(asyncBytes(payload), cap: 1024)
+        #expect(data?.count == 1024)
+    }
+
+    @Test func readCappedReturnsNilWhenSourceExceedsTheCap() async throws {
+        let payload: [UInt8] = Array(repeating: 0xff, count: 2049)
+        let data = try await SafeImageFetcher.readCapped(asyncBytes(payload), cap: 2048)
+        #expect(data == nil)
+    }
+
+    @Test func readCappedReturnsEmptyDataForEmptySource() async throws {
+        let data = try await SafeImageFetcher.readCapped(asyncBytes([]), cap: 1024)
+        #expect(data == Data())
+    }
+
+    @Test func readCappedPropagatesStreamErrors() async {
+        struct BoomError: Error {}
+        let stream = AsyncThrowingStream<UInt8, Error> { continuation in
+            continuation.yield(1)
+            continuation.finish(throwing: BoomError())
+        }
+        await #expect(throws: BoomError.self) {
+            _ = try await SafeImageFetcher.readCapped(stream, cap: 1024)
+        }
+    }
+
     // --- Helpers ---
+
+    private func asyncBytes(_ bytes: [UInt8]) -> AsyncStream<UInt8> {
+        AsyncStream { continuation in
+            for byte in bytes { continuation.yield(byte) }
+            continuation.finish()
+        }
+    }
 
     private func parseV4(_ s: String) -> in_addr {
         var addr = in_addr()
