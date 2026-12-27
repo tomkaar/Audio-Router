@@ -27,25 +27,52 @@ struct NativeMessagingTests {
         var reader = NativeMessaging.Reader()
         // Byte by byte: nothing until the first message is whole.
         var messages: [Data] = []
-        for byte in stream { messages += try reader.append(Data([byte])) }
+        for byte in stream { messages += reader.append(Data([byte])).messages }
         #expect(messages == [json(#"{"type":"hello"}"#), json(#"{"type":"x"}"#)])
         #expect(reader.pendingByteCount == 0)
 
         // All at once, plus half of a third one.
         var reader2 = NativeMessaging.Reader()
         let third = try NativeMessaging.frame(json(#"{"type":"later"}"#))
-        let got = try reader2.append(stream + third.prefix(6))
-        #expect(got.count == 2)
+        let got = reader2.append(stream + third.prefix(6))
+        #expect(got.messages.count == 2)
+        #expect(got.skippedOversized.isEmpty)
         #expect(reader2.pendingByteCount == 6)
-        #expect(try reader2.append(third.dropFirst(6)) == [json(#"{"type":"later"}"#)])
+        #expect(reader2.append(third.dropFirst(6)).messages == [json(#"{"type":"later"}"#)])
     }
 
-    @Test func readerStopsAtAnOversizedLength() {
+    @Test func readerSkipsOversizedFrameAndResumes() throws {
+        // A frame whose declared length exceeds the cap: the reader drops the header and the body, reports
+        // the size, and parses the next frame normally.
+        var oversizedLength = UInt32(NativeMessaging.maxIncomingBytes + 1).littleEndian
+        var oversized = Data(bytes: &oversizedLength, count: 4)
+        oversized.append(Data(repeating: 0x7a, count: NativeMessaging.maxIncomingBytes + 1))
+        let next = try NativeMessaging.frame(json(#"{"type":"hello"}"#))
+
         var reader = NativeMessaging.Reader()
-        var length = UInt32(NativeMessaging.maxIncomingBytes + 1).littleEndian
-        #expect(throws: NativeMessaging.FrameError.incomingTooLarge(NativeMessaging.maxIncomingBytes + 1)) {
-            try reader.append(Data(bytes: &length, count: 4))
-        }
+        let result = reader.append(oversized + next)
+        #expect(result.skippedOversized == [NativeMessaging.maxIncomingBytes + 1])
+        #expect(result.messages == [json(#"{"type":"hello"}"#)])
+        #expect(reader.pendingByteCount == 0)
+    }
+
+    @Test func readerSkipsOversizedFrameAcrossChunks() {
+        // Oversized header arrives alone; the body dribbles in, then a legitimate frame.
+        var oversizedLength = UInt32(NativeMessaging.maxIncomingBytes + 100).littleEndian
+        let header = Data(bytes: &oversizedLength, count: 4)
+        let body = Data(repeating: 0x5a, count: NativeMessaging.maxIncomingBytes + 100)
+
+        var reader = NativeMessaging.Reader()
+        let first = reader.append(header)
+        #expect(first.skippedOversized == [NativeMessaging.maxIncomingBytes + 100])
+        #expect(first.messages.isEmpty)
+
+        // Feed the oversized body in two chunks, then one real frame.
+        let half = body.count / 2
+        #expect(reader.append(body.prefix(half)) == NativeMessaging.AppendResult())
+        #expect(reader.append(body.dropFirst(half)) == NativeMessaging.AppendResult())
+        let real = try! NativeMessaging.frame(json(#"{"type":"x"}"#))
+        #expect(reader.append(real).messages == [json(#"{"type":"x"}"#)])
     }
 }
 

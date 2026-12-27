@@ -32,7 +32,7 @@ import {
   type Via,
 } from "./messages.ts";
 import { predictedPosition, type TabSession } from "./session.ts";
-import { pickFrame, reconnectDelay, wireSessions, type TabEntry, type WireSession } from "./tabs.ts";
+import { fitBodyLimit, pickFrame, reconnectDelay, wireSessions, type TabEntry, type WireSession } from "./tabs.ts";
 
 /** How long the sessions must stay unchanged before they're sent. */
 const SETTLE_MS = 500;
@@ -98,13 +98,20 @@ function scheduleSend() {
 
 function sendSessions() {
   if (!port) return; // sent once connected
-  const sessions = wireSessions(tabs);
+  const all = wireSessions(tabs);
+  // Drop the biggest entries until the `{"sessions":…}` body fits Arlowe Audio Router's HTTP cap. One
+  // oversized tab must not block every other tab's update.
+  const sessions = fitBodyLimit(all);
   const json = JSON.stringify(sessions);
   if (json === lastSent) return;
   post({ type: "sessions", sessions });
   lastSent = json;
   lastSentList = sessions;
-  if (debugLogging) console.log(`[host] sent ${sessions.length} session(s)`, sessions);
+  if (debugLogging) {
+    const dropped = all.length - sessions.length;
+    const note = dropped > 0 ? ` (dropped ${dropped} oversized)` : "";
+    console.log(`[host] sent ${sessions.length} session(s)${note}`, sessions);
+  }
 }
 
 // --- The host ---

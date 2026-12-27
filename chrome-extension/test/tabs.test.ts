@@ -4,7 +4,21 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { buildSession, type MediaInfo, type TabSession } from "../src/session.ts";
-import { pickFrame, reconnectDelay, toWire, wireSessions, type FrameEntry, type TabEntry } from "../src/tabs.ts";
+import {
+  fitBodyLimit,
+  MAX_ARTWORK_ENTRIES,
+  MAX_BODY_BYTES,
+  MAX_SIZES_CHARS,
+  MAX_TEXT_CHARS,
+  MAX_URL_CHARS,
+  pickFrame,
+  reconnectDelay,
+  toWire,
+  wireSessions,
+  type FrameEntry,
+  type TabEntry,
+  type WireSession,
+} from "../src/tabs.ts";
 
 const T0 = 1_000_000;
 
@@ -106,4 +120,60 @@ test("wireSessions: one per tab with a session, by tab ID", () => {
 
 test("reconnectDelay: 1 s, doubling, at most a minute", () => {
   assert.deepEqual([0, 1, 2, 3, 5, 6, 10].map(reconnectDelay), [1000, 2000, 4000, 8000, 32_000, 60_000, 60_000]);
+});
+
+test("toWire: clips overlong strings and bounds artwork so one tab can't blow the message budget", () => {
+  const huge = "x".repeat(MAX_TEXT_CHARS + 500);
+  const hugeUrl = "https://example.com/" + "a".repeat(MAX_URL_CHARS);
+  const artwork = Array.from({ length: MAX_ARTWORK_ENTRIES + 3 }, (_, i) => ({
+    src: `https://x/art/${i}.jpg`,
+    sizes: "x".repeat(MAX_SIZES_CHARS + 50),
+  }));
+  artwork.push({ src: hugeUrl, sizes: "1x1" });                                           // oversized src: dropped
+
+  const wire = toWire(1, session({}, huge));
+  assert.equal(wire.title.length, MAX_TEXT_CHARS);
+  assert.equal(wire.title, "x".repeat(MAX_TEXT_CHARS));
+
+  const session2 = { ...session(), artwork, title: "ok", artist: huge, album: huge } as TabSession;
+  const wire2 = toWire(2, session2);
+  assert.equal(wire2.artist.length, MAX_TEXT_CHARS);
+  assert.equal(wire2.album.length, MAX_TEXT_CHARS);
+  assert.equal(wire2.artwork.length, MAX_ARTWORK_ENTRIES);
+  for (const a of wire2.artwork) assert.ok((a.sizes?.length ?? 0) <= MAX_SIZES_CHARS);
+  assert.ok(!wire2.artwork.some((a) => a.src === hugeUrl), "entry with oversized src should be dropped");
+
+  // An oversized tab URL is dropped entirely (not clipped: a sliced URL is a lie).
+  const wire3 = toWire(3, session(), hugeUrl);
+  assert.equal("url" in wire3, false);
+});
+
+test("fitBodyLimit: fits when small, drops biggest entries first to stay within the cap", () => {
+  const small: WireSession[] = [1, 2, 3].map((tabId) => toWire(tabId, session()));
+  assert.deepEqual(
+    fitBodyLimit(small).map((s) => s.tabId),
+    [1, 2, 3],
+  );
+
+  // One fat entry that alone pushes the body over 500 bytes; smaller entries stay.
+  const fat = toWire(99, {
+    ...session({}, "F".repeat(MAX_TEXT_CHARS)),
+    artist: "A".repeat(MAX_TEXT_CHARS),
+  } as TabSession);
+  const mixed: WireSession[] = [...small, fat];
+  const trimmed = fitBodyLimit(mixed, 500);
+  assert.ok(!trimmed.some((s) => s.tabId === 99), "fat entry should be dropped first");
+  assert.ok(trimmed.length < mixed.length);
+  assert.ok(new TextEncoder().encode(JSON.stringify({ sessions: trimmed })).length <= 500);
+
+  // A single entry over the whole cap yields an empty list rather than blocking anyone.
+  const onlyFat = fitBodyLimit([fat], 500);
+  assert.deepEqual(onlyFat, []);
+});
+
+test("fitBodyLimit: a realistic list stays untouched under the real body cap", () => {
+  const list: WireSession[] = Array.from({ length: 10 }, (_, i) => toWire(i, session()));
+  const trimmed = fitBodyLimit(list);
+  assert.equal(trimmed.length, list.length);
+  assert.ok(new TextEncoder().encode(JSON.stringify({ sessions: trimmed })).length <= MAX_BODY_BYTES);
 });

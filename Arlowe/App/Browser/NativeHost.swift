@@ -61,21 +61,22 @@ enum NativeHost {
                 Log.browser.info("Native host: the browser closed the connection")
                 exit(0)
             }
-            do {
-                for data in try reader.append(chunk) {
-                    switch parse(data) {
-                    case .hello:
-                        output.write(hello(version: version, browser: browser))
-                    case .sessions(let body):
-                        bridge.submit(sessionsBody: body)
-                    case .unreadable(let reason):
-                        // The extension is ours, so this is a bug: log it, don't answer.
-                        Log.browser.error("Native host: \(reason, privacy: .public)")
-                    }
+            let result = reader.append(chunk)
+            for length in result.skippedOversized {
+                // One tab publishing a huge MediaSession field, or a browser-side bug. Drop the frame but
+                // keep the connection so other tabs keep working.
+                Log.browser.error("Native host: dropped oversized frame (\(length, privacy: .public) bytes)")
+            }
+            for data in result.messages {
+                switch parse(data) {
+                case .hello:
+                    output.write(hello(version: version, browser: browser))
+                case .sessions(let body):
+                    bridge.submit(sessionsBody: body)
+                case .unreadable(let reason):
+                    // The extension is ours, so this is a bug: log it, don't answer.
+                    Log.browser.error("Native host: \(reason, privacy: .public)")
                 }
-            } catch {
-                Log.browser.error("Native host stopping: \(String(describing: error), privacy: .public)")
-                exit(1)
             }
         }
     }

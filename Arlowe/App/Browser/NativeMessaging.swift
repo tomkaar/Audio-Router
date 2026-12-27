@@ -7,21 +7,30 @@ import Foundation
 /// A read from stdin can hold half a message, or several: `Reader` buffers until a whole one is there.
 enum NativeMessaging {
     /// The largest message we accept from the browser. Chrome allows up to 64 MiB; ours are a few KB (a list of tab
-    /// sessions), so anything near this is a bug, and stopping beats buffering it.
+    /// sessions), so anything near this is a bug — we drop the oversized frame but keep the connection so one
+    /// bad tab doesn't kill every other tab's session.
     static let maxIncomingBytes = 1 << 20
     /// The largest message Chrome accepts from a host (1 MB, per Chrome's docs).
     static let maxOutgoingBytes = 1_000_000
 
     enum FrameError: Error, Equatable, CustomStringConvertible {
-        case incomingTooLarge(Int)
         case outgoingTooLarge(Int)
 
         var description: String {
             switch self {
-            case .incomingTooLarge(let length): "Message from the browser too large: \(length) bytes"
             case .outgoingTooLarge(let length): "Message to the browser too large: \(length) bytes"
             }
         }
+    }
+
+    /// What `Reader.append` saw in a chunk.
+    struct AppendResult: Equatable {
+        /// Whole messages, in the order they came in.
+        var messages: [Data] = []
+        /// Byte lengths of oversized frames that were discarded (one entry per skipped frame). Empty in the
+        /// happy path; a non-empty list is defence-in-depth evidence of a browser-side bug or a malicious
+        /// page, and the caller should log it.
+        var skippedOversized: [Int] = []
     }
 
     /// `json` with its length in front, ready to write to stdout.
@@ -33,26 +42,47 @@ enum NativeMessaging {
         return framed
     }
 
-    /// Collects stdin's chunks into whole messages.
+    /// Collects stdin's chunks into whole messages. Oversized frames are skipped (the header plus every
+    /// byte of their declared length) and reported via `AppendResult.skippedOversized`, so one bad message
+    /// does not disconnect the whole profile.
     struct Reader {
         private var buffer = Data()
+        /// When the start of an oversized frame has been consumed but its body has not fully arrived yet,
+        /// how many more bytes to discard before resuming normal parsing.
+        private var skipRemaining: Int = 0
 
-        /// Adds a chunk; returns every message it completed (none, one or several), in order.
-        mutating func append(_ chunk: Data) throws(FrameError) -> [Data] {
+        /// Adds a chunk; returns every message it completed and the sizes of every oversized frame it
+        /// discarded, both in order.
+        mutating func append(_ chunk: Data) -> AppendResult {
             buffer.append(chunk)
-            var messages: [Data] = []
-            while buffer.count >= 4 {
+            var result = AppendResult()
+            while true {
+                if skipRemaining > 0 {
+                    let takes = min(skipRemaining, buffer.count)
+                    buffer = Data(buffer.dropFirst(takes))
+                    skipRemaining -= takes
+                    if skipRemaining > 0 { break }      // more bytes to come in a later chunk
+                    continue
+                }
+                guard buffer.count >= 4 else { break }
                 let length = Int(buffer.withUnsafeBytes { UInt32(littleEndian: $0.loadUnaligned(as: UInt32.self)) })
-                guard length <= maxIncomingBytes else { throw .incomingTooLarge(length) }
+                if length > maxIncomingBytes {
+                    result.skippedOversized.append(length)
+                    buffer = Data(buffer.dropFirst(4))
+                    let takes = min(length, buffer.count)
+                    buffer = Data(buffer.dropFirst(takes))
+                    if takes < length { skipRemaining = length - takes }
+                    continue
+                }
                 guard buffer.count >= 4 + length else { break }  // the rest comes in a later chunk
-                messages.append(buffer.subdata(in: buffer.startIndex + 4 ..< buffer.startIndex + 4 + length))
-                // A fresh Data, so indices start at 0 again (a slice keeps its parent's).
+                result.messages.append(buffer.subdata(in: buffer.startIndex + 4 ..< buffer.startIndex + 4 + length))
                 buffer = Data(buffer.dropFirst(4 + length))
             }
-            return messages
+            return result
         }
 
-        /// Bytes received that don't make a whole message yet.
+        /// Bytes received that don't make a whole message yet. Does not count the body of an oversized
+        /// frame currently being discarded.
         var pendingByteCount: Int { buffer.count }
     }
 }
