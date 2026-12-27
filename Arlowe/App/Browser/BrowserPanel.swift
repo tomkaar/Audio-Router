@@ -93,7 +93,7 @@ final class BrowserArtwork {
     @ObservationIgnored private let capacity: Int
     @ObservationIgnored private let fetch: @Sendable (URL) async -> Data?
 
-    init(capacity: Int = 40, fetch: @escaping @Sendable (URL) async -> Data? = BrowserArtwork.download) {
+    init(capacity: Int = 40, fetch: @escaping @Sendable (URL) async -> Data? = SafeImageFetcher.fetchImage) {
         self.capacity = capacity
         self.fetch = fetch
     }
@@ -107,17 +107,5 @@ final class BrowserArtwork {
         images[url] = image
         order.append(url)
         while order.count > capacity { images[order.removeFirst()] = nil }
-    }
-
-    nonisolated static func download(_ url: URL) async -> Data? {
-        guard url.scheme == "https" else { return nil }
-        do {
-            let (data, response) = try await URLSession.shared.data(from: url)
-            guard (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-            return data
-        } catch {
-            Log.browser.error("Couldn't download a tab's artwork: \(error.localizedDescription, privacy: .public)")
-            return nil
-        }
     }
 }
