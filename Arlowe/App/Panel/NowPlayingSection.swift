@@ -1,33 +1,44 @@
 import AppKit
 import SwiftUI
 
-/// The panel's "Currently Playing" section: one small player per app that is playing or paused (Spotify, Music).
-/// Hidden when nothing is. Everything comes from `MediaSessionManager`, which the panel polls while it's open.
+/// The panel's "Currently Playing" section: one small player per app that is playing or paused. Hidden when nothing is.
+/// Spotify and Music come first, from `MediaSessionManager`, which the panel polls while it's open. Below them the
+/// other apps, from `SystemPlayers`, if the user turned that on.
 ///
 /// Each player: artwork (with the player's icon on its corner) on the left; title, artist, the ⏮ ⏯ ⏭ buttons and
 /// the progress bar on the right. Clicking or dragging the bar seeks.
 struct NowPlayingSection: View {
     let media: MediaSessionManager
+    /// The other apps' players, already without the ones shown elsewhere (`AppModel.shownSystemPlayers`).
+    let otherPlayers: [SystemPlayers.Player]
+    /// Where those come from: their covers, and where their buttons go.
+    let systemPlayers: SystemPlayers
 
     /// Whether the players are hidden (the heading was clicked). Remembered; see `Collapsible`.
     @State private var isCollapsed = Collapsible.isCollapsed(.nowPlaying)
 
-    /// Each player's text column height, by bundle ID, as last measured.
+    /// Each player's text column height, by `heightKey` or bundle ID, as last measured.
     @State private var columnHeights: [String: CGFloat] = [:]
 
     /// One cover size for every player: the tallest text column's height. A track without an artist or without a
     /// length has a shorter column; its cover stays as large as the others, and the row grows to fit it. 64 until
     /// the first layout measures the columns.
     private var coverSize: CGFloat {
-        media.sessions.compactMap { columnHeights[$0.bundleID] }.max() ?? 64
+        let keys = media.sessions.map(\.bundleID) + otherPlayers.map(Self.heightKey)
+        return keys.compactMap { columnHeights[$0] }.max() ?? 64
     }
 
+    private var count: Int { media.sessions.count + otherPlayers.count }
+
+    /// Two other players can have the same bundle ID, so theirs is the process.
+    private static func heightKey(_ player: SystemPlayers.Player) -> String { "pid \(player.pid)" }
+
     var body: some View {
-        if !media.sessions.isEmpty || !media.notAllowed.isEmpty {
+        if count > 0 || !media.notAllowed.isEmpty {
             // Spacing 0, with the 8 pt gaps as padding on the parts below the heading (see `CollapsibleContent`).
             VStack(alignment: .leading, spacing: 0) {
-                PlayersHeading(title: "Currently Playing", count: media.sessions.count, isCollapsed: $isCollapsed)
-                CollapsibleContent(isCollapsed: isCollapsed || media.sessions.isEmpty) {
+                PlayersHeading(title: "Currently Playing", count: count, isCollapsed: $isCollapsed)
+                CollapsibleContent(isCollapsed: isCollapsed || count == 0) {
                     players
                 }
                 ForEach(media.notAllowed.sorted(), id: \.self) { bundleID in
@@ -60,6 +71,22 @@ struct NowPlayingSection: View {
                     Task { await media.seek(to: position, in: session.bundleID) }
                 }
                 .padding(10)
+            }
+            ForEach(Array(otherPlayers.enumerated()), id: \.element.id) { index, player in
+                if index > 0 || !media.sessions.isEmpty {
+                    Divider()
+                }
+                let session = MediaSession(systemPlayer: player)
+                NowPlayingRow(session: session, artwork: systemPlayers.artwork[player.id],
+                              openLabel: "open \(Self.appName(session.bundleID))", coverSize: coverSize,
+                              onColumnHeight: { columnHeights[Self.heightKey(player)] = $0 },
+                              onOpen: { Self.openApp(session.bundleID) },
+                              onCommand: { systemPlayers.send($0, to: player.id) },
+                              onSeek: { systemPlayers.seek(to: $0, in: player.id) },
+                              canPrevious: player.canPrevious, canNext: player.canNext, canSeek: player.canSeek,
+                              skipBackward: player.skipBackward, skipForward: player.skipForward,
+                              onSkip: { systemPlayers.skip($0, in: player.id) })
+                    .padding(10)
             }
         }
         .playersBox()
@@ -149,6 +176,11 @@ struct NowPlayingRow: View {
     var canSeek = true
     /// A muted browser tab: a crossed-out speaker after the title. It's "playing", but nothing is heard.
     var isMuted = false
+    /// How many seconds the player's skip buttons go; nil: it has none, and no button is shown. Podcast apps have them.
+    var skipBackward: TimeInterval?
+    var skipForward: TimeInterval?
+    /// Seconds to skip, negative for back.
+    var onSkip: (TimeInterval) -> Void = { _ in }
 
     var body: some View {
         HStack(spacing: 10) {
@@ -204,14 +236,22 @@ struct NowPlayingRow: View {
         session.album.isEmpty ? openLabel.prefix(1).uppercased() + openLabel.dropFirst() : "\(session.album)\nClick to \(openLabel)"
     }
 
-    /// ⏮ ⏯ ⏭, centred under the text. Play/pause shows what a click will do: ▶ while paused, ⏸ while playing.
+    /// ⏮ ⏯ ⏭, centred under the text, with the skip buttons on either side of ⏯ if the player has them. Play/pause shows what a click will do: ▶ while paused, ⏸ while playing.
     private var controls: some View {
-        HStack(spacing: 18) {
+        HStack(spacing: skipBackward == nil && skipForward == nil ? 18 : 10) {
             button(.previous, symbol: "backward.fill", label: "Previous", isEnabled: canPrevious)
+            if let skipBackward {
+                button(symbol: Self.skipSymbol("gobackward", seconds: skipBackward),
+                       label: "Back \(Int(skipBackward)) Seconds") { onSkip(-skipBackward) }
+            }
             if session.state == .playing {
                 button(.playPause, symbol: "pause.fill", label: "Pause").font(.title2)
             } else {
                 button(.playPause, symbol: "play.fill", label: "Play").font(.title2)
+            }
+            if let skipForward {
+                button(symbol: Self.skipSymbol("goforward", seconds: skipForward),
+                       label: "Forward \(Int(skipForward)) Seconds") { onSkip(skipForward) }
             }
             button(.next, symbol: "forward.fill", label: "Next", isEnabled: canNext)
         }
@@ -219,7 +259,16 @@ struct NowPlayingRow: View {
     }
 
     private func button(_ command: MediaCommand, symbol: String, label: String, isEnabled: Bool = true) -> some View {
-        Button { onCommand(command) } label: {
+        button(symbol: symbol, label: label, isEnabled: isEnabled) { onCommand(command) }
+    }
+
+    /// The round arrow with the seconds in it, for the lengths SF Symbols has; else the plain arrow.
+    static func skipSymbol(_ arrow: String, seconds: TimeInterval) -> String {
+        [5, 10, 15, 30, 45, 60, 75, 90].contains(seconds) ? "\(arrow).\(Int(seconds))" : arrow
+    }
+
+    private func button(symbol: String, label: String, isEnabled: Bool = true, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             Image(systemName: symbol)
                 .frame(width: 24, height: 20)
                 .contentShape(Rectangle())  // the whole frame is clickable, not just the glyph

@@ -58,7 +58,7 @@ const sections: Array<{
     icon: Music,
     tile: "from-pink-500 to-rose-500",
     description:
-      "See what Spotify and Apple Music are playing, and play, pause or skip without leaving what you're doing.",
+      "See what Spotify and Apple Music are playing, and play, pause or skip without leaving what you're doing. Turn on System Players for apps like Podcasts and Safari.",
     regions: [fullWidth(80, 323)],
   },
   {

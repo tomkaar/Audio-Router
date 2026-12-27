@@ -28,7 +28,8 @@ optional extensions for Raycast and Chrome. Requires macOS 26 or later.
 - **Fine-tune every app.** Independent volume and mute controls, on one or several devices at once.
 - **Your keys. Your device.** Choose what your Mac's volume keys control, with an on-screen overlay.
 - **Set it and forget it.** Routing preferences come back when your devices reconnect.
-- **Stay in control.** Spotify and Apple Music in the menu bar, with play, pause, skip and a progress bar.
+- **Stay in control.** Spotify and Apple Music in the menu bar, with play, pause, skip and a progress bar. Podcasts,
+  Safari and other apps too, [if you turn that on](https://arlowe.app/docs/system-players).
 - **Less clutter. More control.** Hide audio devices you never use.
 - **Browser tabs too.** See what YouTube, Spotify Web, Twitch and other tabs play, with the [Chrome extension](https://arlowe.app/docs/extensions/browser).
 - **A command for the terminal.** `arlowe apps route Spotify EarPods`, with Tab completion and `--json`. [The `arlowe` command](https://arlowe.app/docs/cli).
@@ -76,6 +77,9 @@ panel shows a notice with a button.
 | **System Audio Recording** | Routing any app | When Arlowe Audio Router starts |
 | **Accessibility** | Letting the volume keys control a device you choose | The first time you pick that device |
 | **Automation** (Spotify, Music) | Showing and controlling what they play, in the panel | The first time the panel opens while that app is running, once per app |
+
+[System players](https://arlowe.app/docs/permissions#system-players), like Podcasts and Safari, need no macOS permission.
+They're off by default, and Arlowe Audio Router asks before turning them on.
 
 **Nothing leaves your Mac**, except cover art downloaded over `https` (for Spotify and browser tabs) and a once-a-day
 check against GitHub's public API for a newer release. No microphone, camera, contacts or access to your files.

@@ -63,7 +63,7 @@ cd raycast-extension && npm test && npm run lint && npm run build
 cd chrome-extension && npm test && npm run typecheck && npm run build
 ```
 
-The app's tests read the Mac's real output devices, but never change a real volume or tap a real app: the router runs against a fake.
+The app's tests read the Mac's real output devices, but never change a real volume or tap a real app: the router runs against a fake. Two of them start the real MediaRemote bridge and check that it answers; they never send a player a command.
 
 ## Source Layout
 
@@ -72,6 +72,7 @@ The app's tests read the Mac's real output devices, but never change a real volu
 | `Arlowe/App/` | The menu bar app: `Model/` (`AppModel`, the hub), `Panel/`, `Server/` (the socket API), `Rules/`, `Media/`, `Browser/`, `VolumeKeys/`, `HUD/`, `Permission/`, `Support/` |
 | `Arlowe/AudioEngine/` | CoreAudio: devices, audio processes and their helpers, and routing (the router, taps, aggregate devices) |
 | `Arlowe/Shared/` | Compiled into the app **and** the command: the API's types, the socket client and HTTP parsing |
+| `Arlowe/MediaRemoteBridge/` | The library that reads [system players](/docs/how-it-works#system-players), loaded by `perl` and not by the app. Built as `MediaRemoteBridge.dylib` into the app's `Contents/Frameworks` |
 | `Arlowe/CLI/` | The `arlowe` command: one file per command, and the pure logic for names, plans and completion |
 | `raycast-extension/` | The Raycast extension |
 | `chrome-extension/` | The browser extension |

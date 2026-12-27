@@ -264,7 +264,7 @@ final class RulesStore {
         guard updated != settings else { return }
         try commit(settings: updated)
         let summary = mcpSummary(updated.mcp)
-        Log.rules.info("Settings saved: volume overlay \(updated.showVolumeHUD ? "on" : "off", privacy: .public), \(updated.volumeHUDPosition.rawValue, privacy: .public), MCP \(summary, privacy: .public)")
+        Log.rules.info("Settings saved: volume overlay \(updated.showVolumeHUD ? "on" : "off", privacy: .public), \(updated.volumeHUDPosition.rawValue, privacy: .public), MCP \(summary, privacy: .public), system players \(updated.showSystemPlayers ? "on" : "off", privacy: .public)")
     }
 
     /// One-line summary of the MCP flags for the "Settings saved" log line: `"off"`, `"on (no tiers)"`,

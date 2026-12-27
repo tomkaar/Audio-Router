@@ -55,6 +55,9 @@ final class AppModel {
     /// What Spotify and Music are playing, for the panel's "Currently Playing" section. Not part of routing; the
     /// panel starts and stops its polling.
     let media: MediaSessionManager
+    /// What every other app plays, if the user turned that on; see AppModel+SystemPlayers. The panel starts and stops
+    /// it, like `media`.
+    let systemPlayers: SystemPlayers
     /// Browsers connected through the extension's native messaging host, and what their tabs play (phase 13). Filled
     /// by the API (`/v1/browsers/…`, BrowserRoutes.swift); the panel shows them in a later step.
     let browsers = BrowserSessions()
@@ -84,6 +87,7 @@ final class AppModel {
         keyTap: any VolumeKeyTapping = CGEventVolumeKeyTap(),
         hud: any VolumeHUDPresenting = VolumeHUDController(),
         media: MediaSessionManager = MediaSessionManager(),
+        systemPlayers: SystemPlayers = SystemPlayers(),
         updates: UpdateChecker = UpdateChecker(),
         deviceVolume: @escaping @MainActor (DeviceVolumeTarget) -> any DeviceVolumeControl = { CoreAudioDeviceVolume(target: $0) },
         inputVolume: @escaping @MainActor (String) -> any DeviceVolumeControl = {
@@ -95,6 +99,7 @@ final class AppModel {
     ) {
         self.hud = hud
         self.media = media
+        self.systemPlayers = systemPlayers
         self.updates = updates
         self.makeDeviceVolume = deviceVolume
         self.makeInputVolume = inputVolume
@@ -166,6 +171,7 @@ final class AppModel {
         permissionPolling = nil
         keyTap.stop()             // first: the keys must never stay taken by a quitting app
         media.stopPolling()
+        systemPlayers.stop()
         updates.stop()
         stateEvents.finishAll()   // end open event streams cleanly before the server closes their connections
         browsers.finishAll()      // the browser hosts' commands streams too: they reconnect to the next Arlowe Audio Router

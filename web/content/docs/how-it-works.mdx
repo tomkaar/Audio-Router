@@ -1,7 +1,7 @@
 ---
 title: How It Works
 icon: Workflow
-description: Process taps, the router, browser tabs, the arlowe command, and the limitations.
+description: Process taps, the router, browser tabs, system players, the arlowe command, and the limitations.
 ---
 
 ## Control
@@ -50,7 +50,7 @@ The source is commented for learning: start at [`AppModel.swift`](https://github
 
 ## Browser Tabs
 
-macOS can't tell an app what a web page plays, and Chrome can't be asked over AppleScript without allowing JavaScript from Apple Events. So Arlowe Audio Router has its own browser extension.
+macOS has no supported way to tell an app what a web page plays, and what it knows itself is one player per browser, not each tab. Chrome can't be asked over AppleScript either, without allowing JavaScript from Apple Events. So Arlowe Audio Router has its own browser extension.
 
 What a tab plays goes from the page to the panel (solid arrows); the panel's buttons go back the same way (dotted).
 
@@ -76,9 +76,33 @@ What a tab plays goes from the page to the panel (solid arrows); the panel's but
 
 The endpoints are under [Browser Extension](/docs/api/browsers).
 
+## System Players
+
+macOS knows what most apps play: it's what its own Now Playing shows. The framework behind it, MediaRemote, is private, and since macOS 15.4 it only answers processes whose bundle ID starts with `com.apple.`. Asked by any other app, it says nothing is playing.
+
+The `perl` that comes with macOS has such an ID, and it can load a library. So when [System Players](/docs/system-players) is on, Arlowe Audio Router starts `perl`, which loads the app's own library and does nothing else.
+
+<Mermaid
+  chart={`flowchart LR
+    players["Podcasts, Safari<br/>and other apps"] --> remote["macOS's Now Playing<br/>(MediaRemote)"]
+    remote --> bridge["MediaRemoteBridge.dylib<br/>inside /usr/bin/perl"]
+    bridge -->|"JSON lines<br/>(stdout)"| app["Arlowe Audio Router"]
+    app --> panel["Panel:<br/>Currently Playing"]
+    app -.->|"commands<br/>(stdin)"| bridge
+    bridge -.->|"to that app only"| remote
+    remote -.-> players`}
+/>
+
+1. **Reading:** the bridge listens for MediaRemote's notifications, reads every player again after a change, and prints a line if something is different. Cover art is a line of its own, sent only when it changes. Nothing is polled.
+2. **Commands** go back as lines, each for one player by its process ID, so pausing Safari never pauses Spotify. The bridge also passes on which commands an app takes, and how far its skip buttons go.
+3. **Starting and stopping:** it runs only while the panel is open. It ends when its standard input closes, which macOS also does if the app crashes, so no `perl` process is left behind.
+4. **Failing:** a bridge that ends by itself is started again. After three quick failures in a row the app gives up until the panel opens again, and says so under **System Players**.
+
+The code is in [`MediaRemoteBridge/`](https://github.com/tomkaar/Audio-Router/tree/main/Arlowe/MediaRemoteBridge) and [`SystemPlayers.swift`](https://github.com/tomkaar/Audio-Router/blob/main/Arlowe/App/Media/SystemPlayers.swift).
+
 ## The `arlowe` Command
 
-The command is a second program built from the same project, shipped inside the app as `Contents/Helpers/arlowe-cli`. It's only a client: it never touches CoreAudio or `settings.json`.
+The command is a second program built from the same project, shipped inside the app as `Contents/Helpers/arlowe-cli`. It's only a client: it never touches CoreAudio and never writes `settings.json`. The [MCP commands](/docs/cli/commands/mcp) read their own settings from that file; everything else goes through the API.
 
 1. **Shared code, not a copy.** The API's types and the socket client are compiled into both the app and the command, so both read and write the same JSON.
 2. **One request at a time.** The command reads the state, resolves the names you typed, and plans the requests a change needs. A `route` that replaces devices adds the new one first, then removes the others, so the app never goes silent in between.
@@ -88,9 +112,10 @@ The command is a second program built from the same project, shipped inside the 
 ## Limitations
 
 - **Not in the stores:** the Raycast extension runs in Raycast's development mode, and the browser extension is loaded unpacked.
-- **Two private macOS functions** are used: the permission check and finding which app a helper process plays for. If a future macOS removes them, the permission shows as `unknown` and Safari's helper can't be matched to Safari.
+- **System players** rely on a private macOS framework and on `perl` being allowed to use it. A macOS update may end that: the players disappear, and nothing else changes. If macOS then answers "nothing is playing" instead of failing, the panel can't tell the difference and shows no warning.
+- **Two private macOS functions** are used for routing: the permission check and finding which app a helper process plays for. If a future macOS removes them, the permission shows as `unknown` and Safari's helper can't be matched to Safari.
 - **Bluetooth** plays about 0.2 seconds behind wired devices, so one app on both in one room echoes.
 - **A rule in Error** is retried on the next change, not on a timer.
 - **Switching a rule's device**, or the default under a rule that follows it, rebuilds its tap: a gap of a few milliseconds, with no crossfade.
 - **While a rule can't play** (device missing, no permission), its app plays at full volume.
-- **Browser tabs:** Chrome and the browsers built on it, not Safari or Firefox; only Chrome has been tested. A page that plays only through Web Audio shows only what its Media Session says.
+- **Browser tabs:** a player per tab in Chrome and the browsers built on it, not Safari or Firefox; only Chrome has been tested. Safari can show as one player under [System Players](/docs/system-players). A page that plays only through Web Audio shows only what its Media Session says.

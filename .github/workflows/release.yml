@@ -214,9 +214,10 @@ jobs:
         run: |
           APP=build/Build/Products/Release/Arlowe.app
           CLI="$APP/Contents/Helpers/arlowe-cli"
-          # --deep: also the nested command line tool, which notarization checks just like the app.
+          BRIDGE="$APP/Contents/Frameworks/MediaRemoteBridge.dylib"
+          # --deep: also the nested command line tool and MediaRemote bridge, which notarization checks just like the app.
           codesign --verify --deep --strict --verbose=2 "$APP"
-          for CODE in "$APP" "$CLI"; do
+          for CODE in "$APP" "$CLI" "$BRIDGE"; do
             echo "== $CODE"
             codesign -dvv "$CODE" 2>&1 | grep -E '^(Identifier|Authority|TeamIdentifier|Signature|Timestamp)'
             ENTITLEMENTS="$(codesign -d --entitlements - --xml "$CODE" 2>/dev/null)"
@@ -228,6 +229,7 @@ jobs:
           done
           lipo -archs "$APP/Contents/MacOS/Arlowe"
           lipo -archs "$CLI"
+          lipo -archs "$BRIDGE"
           # The tool runs, and carries the release's version.
           "$CLI" --version
 

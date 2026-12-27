@@ -36,13 +36,25 @@ Allow it in System Settings ▸ Privacy & Security ▸ Accessibility.
 
 ## Automation: Spotify and Music
 
-Optional. macOS has no way for one app to read what another plays, so Arlowe Audio Router asks each player over AppleScript, which macOS calls controlling another app.
+Optional. macOS has no supported way for one app to read what another plays, so Arlowe Audio Router asks each player over AppleScript, which macOS calls controlling another app.
 
 - **Only what's playing and the playback controls:** the track, artist, album, cover art and position; play/pause, previous, next and jumping. Not your library or playlists.
 - **Only while the panel is open, and only apps that are running.** It asks once a second while the panel is open, never while it's closed, and never launches an app.
 - **Not allowed?** Everything else works; that player isn't shown.
 
 Allow it in System Settings ▸ Privacy & Security ▸ Automation ▸ Arlowe Audio Router. After *Don't Allow*, macOS doesn't ask again: switch it on there.
+
+## System Players
+
+Not a macOS permission, so macOS doesn't ask: Arlowe Audio Router does, when you switch it on in the panel. Off by default. It shows [other apps](/docs/system-players) in Currently Playing.
+
+- **Every app that tells macOS what it plays**, not one app at a time as with Automation. That includes browsers, and possibly their private windows: it's up to the browser what it tells macOS.
+- **Only what's playing and the playback controls:** the title, artist, album, cover art and position; play/pause, previous, next, skipping and jumping. An app is only controlled when you press one of its buttons.
+- **Only while the panel is open.** The helper that reads it, a `perl` process, ends when the panel closes.
+- **Nothing leaves your Mac**, and nothing is saved. Cover art comes from macOS, so nothing is downloaded either. The socket API, Raycast, the `arlowe` command and AI clients don't get any of it.
+- **An unsupported way in.** Apple keeps this for its own programs, so the helper runs inside the `perl` that comes with macOS. `perl` loads one library, from inside the app and signed with it. See [How It Works](/docs/how-it-works#system-players).
+
+Switch it off under **System Players** in the panel, and the helper is never started.
 
 ## The Browser Extension
 

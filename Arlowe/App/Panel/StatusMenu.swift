@@ -24,7 +24,8 @@ struct StatusMenu: View {
         VStack(alignment: .leading, spacing: 14) {
             header
             updateNotice
-            NowPlayingSection(media: model.media)
+            NowPlayingSection(media: model.media, otherPlayers: model.shownSystemPlayers,
+                              systemPlayers: model.systemPlayers)
             // One per browser with playing or paused tabs (the extension sends them); none otherwise.
             ForEach(model.browserGroups) { group in
                 BrowserSection(group: group, model: model)
@@ -34,8 +35,9 @@ struct StatusMenu: View {
             InputDevicesSection(model: model)
             rulesSection
             Divider()
-            // MCP, CLI and Volume Overlay are settings-ish accordions; tighter than the 14 pt rhythm between other sections.
+            // System Players, MCP, CLI and Volume Overlay are settings-ish accordions; tighter than the 14 pt rhythm between other sections.
             VStack(alignment: .leading, spacing: 6) {
+                SystemPlayersSection(model: model)
                 MCPSection(model: model)
                 CLISection(model: model)
                 VolumeOverlaySection(model: model)
@@ -54,12 +56,14 @@ struct StatusMenu: View {
         // wasn't finished (it would still be open next time; Esc may close the panel before the field sees it).
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in
             model.media.stopPolling()
+            model.systemPlayers.stop()
             renamingUID = nil
         }
     }
 
     private func refresh() {
         model.media.startPolling()
+        model.startSystemPlayersIfOn()
         model.permission.refresh()
         model.accessibility.refresh()
         model.launchAtLogin.refresh()  // the user may have changed it in System Settings

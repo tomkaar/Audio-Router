@@ -1,0 +1,72 @@
+---
+title: System Players
+icon: AudioLines
+description: Show and control what Podcasts, Safari and other apps play. Off until you turn it on.
+---
+
+System players are the players macOS itself knows about: the ones in its own Now Playing. Turn them on, and Podcasts, Safari and other apps appear in the panel's **Currently Playing**, below Spotify and Music.
+
+<Callout title="Off by default">
+  Arlowe Audio Router reads nothing from these apps until you [turn system players on](#turning-them-on) and confirm. Routing, volumes and everything else work the same without them.
+</Callout>
+
+## Why They Exist
+
+Spotify and Music let other apps ask what they play, so they have [players of their own](/docs/whats-playing). Browser tabs come from the [browser extension](/docs/extensions/browser). Most other apps offer nothing like that, and adding support one app at a time would never cover them all.
+
+macOS already knows what those apps play. System players use that, so one switch covers every app that tells macOS what it plays, with nothing to install or set up per app.
+
+## Why You Have to Turn Them On
+
+- **They cover every app.** With Spotify and Music, macOS asks you about each app. Here it asks nothing, so Arlowe Audio Router does.
+- **Apple doesn't support it.** macOS answers only Apple's own programs, so a small helper asks from inside the `perl` that comes with macOS. That's a workaround, and you should know about it before it runs.
+- **It may stop working.** A macOS update can block it at any time. The system players then disappear, and everything else keeps working.
+
+## Turning Them On
+
+<Steps>
+
+<Step>
+
+Click Arlowe in the menu bar and expand **System Players**, near the bottom of the panel.
+
+</Step>
+
+<Step>
+
+Switch on **Show System Players**, read what it does, and click **Turn On**.
+
+</Step>
+
+<Step>
+
+Play something in Podcasts or Safari. It appears in **Currently Playing**.
+
+</Step>
+
+</Steps>
+
+To turn them off, use the same switch. The players go at once, and the helper isn't started again. The choice is saved.
+
+Only the panel's switch turns them on: Raycast, the `arlowe` command and AI clients can't.
+
+## Using the Players
+
+They work like Spotify's and Music's: click the cover, title or artist to open the app, and click or drag the progress bar to jump.
+
+- **Buttons follow the app.** ⏮ and ⏭ are greyed out when the app doesn't support them. If it doesn't allow jumping, the progress bar only shows the position.
+- **Skip buttons** appear for apps that have them, with the app's own lengths. In Podcasts that's 15 seconds back and 30 forward, unless you changed it there.
+- **Each button controls only its own app.** Pausing Safari leaves Spotify playing.
+- **Nothing shows twice.** Spotify, Music and browsers connected through the browser extension keep their own players.
+
+## What They Read
+
+The title, artist, album, cover art and position, and which buttons the app supports. Only while the panel is open. Nothing is saved, and nothing leaves your Mac. The players are only in the panel, not in Raycast, the `arlowe` command or the API.
+
+More in [Permissions and Privacy](/docs/permissions#system-players), and the technical side in [How It Works](/docs/how-it-works#system-players).
+
+## When an App Doesn't Show
+
+- **Play something in it.** An app shows up once it tells macOS what it plays. Some apps never do.
+- **Check the System Players section.** If it says this doesn't work on your Mac right now, click **Try Again**. If the message stays, a macOS update may have blocked it.
+- **No message, but no players either?** A blocked helper can also look like nothing is playing. Check macOS's own Now Playing in Control Center: if the app is there and not in the panel, [open an issue](https://github.com/tomkaar/Audio-Router/issues).

@@ -22,6 +22,9 @@ final class MediaSessionManager {
 
     var isPolling: Bool { polling != nil }
 
+    /// The players with a provider of their own.
+    var providerBundleIDs: Set<String> { Set(providers.map(\.bundleID)) }
+
     @ObservationIgnored private let providers: [any MediaSessionProvider]
     @ObservationIgnored private let isRunning: @MainActor (String) -> Bool
     /// The clock positions are stamped with; tests set their own.

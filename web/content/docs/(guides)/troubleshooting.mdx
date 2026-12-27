@@ -22,6 +22,8 @@ description: Read the logs, and fix the problems that come up most.
 | The extension's console says *Specified native messaging host not found* | Start Arlowe Audio Router, then press ↻ on the extension |
 | The extension's console says *Receiving end does not exist* | The extension was reloaded while the tab stayed open: reload the tab |
 | A tab shows the wrong position or length | The page plays in a way the extension can't reach, such as Web Audio only |
+| Podcasts, Safari or another app isn't in Currently Playing | Turn on [System Players](/docs/system-players) in the panel, and play something: an app shows up once it tells macOS what it plays. Some apps never do |
+| **System Players** says it doesn't work on this Mac | Click **Try Again**. If it stays, a macOS update may have blocked it: see [Limitations](/docs/how-it-works#limitations) |
 | A new Raycast widget doesn't show in Manage Widgets | Reset the extension's settings in Raycast |
 | Tab completion offers nothing in zsh | `rm -f ~/.zcompdump*; exec zsh` |
 
@@ -46,6 +48,7 @@ log show --last 1h --info --predicate 'subsystem == "com.tommyk.Arlowe" AND cate
 | `rules` | settings.json loaded, rules and settings saved |
 | `routing` | Routes started and stopped, learned helpers, errors |
 | `keys` | The volume keys Arlowe Audio Router takes, and what they changed |
+| `media` | Currently Playing: Spotify and Music scripts that failed, and the System Players helper stopping or refusing a command |
 | `browser` | The browser extension's connection |
 
 ### The Browser Extension's Console

@@ -2,8 +2,10 @@ import {
   ArrowDown,
   Bot,
   Command,
+  DiscAlbum,
   Globe,
   Headphones,
+  Music,
   Network,
   Package,
   Plug,
@@ -51,7 +53,8 @@ function DownArrow({ label }: { label?: ReactNode }) {
 }
 
 /**
- * The four client surfaces at the top, converging on the socket API and the app.
+ * The four client surfaces at the top, converging on the socket API and the app,
+ * and below it the players the app reads for Currently Playing.
  * Used on the Architecture page in content/docs/architecture.mdx.
  */
 export function ArchitectureDiagram() {
@@ -78,7 +81,7 @@ export function ArchitectureDiagram() {
         </div>
 
         {/* Middle layer: arlowe-cli fuses Terminal + AI clients; Browser feeds the
-            native messaging host inside the app; Raycast's lane is just a line passing
+            native messaging host, a separate process from the app's binary; Raycast's lane is just a line passing
             through to the API. */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
           <Tile
@@ -96,11 +99,21 @@ export function ArchitectureDiagram() {
           <Tile
             icon={Plug}
             title="Native messaging host"
-            subtitle="in-app bridge"
+            subtitle="Arlowe's binary, started by the browser"
           />
         </div>
 
-        <DownArrow />
+        {/* Each of the three talks to the API on its own: one arrow per column. */}
+        <div className="hidden grid-cols-4 gap-3 sm:grid">
+          <div className="col-span-2">
+            <DownArrow />
+          </div>
+          <DownArrow />
+          <DownArrow />
+        </div>
+        <div className="sm:hidden">
+          <DownArrow />
+        </div>
 
         <Tile
           icon={Network}
@@ -115,6 +128,18 @@ export function ArchitectureDiagram() {
           title="Arlowe.app"
           subtitle="Audio engine · Rules · Permissions · SSE event stream"
         />
+
+        <DownArrow label="only while the panel is open" />
+
+        {/* Not clients: the app asks these what plays, and presses their buttons. */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Tile icon={Music} title="Spotify and Music" subtitle="AppleScript" />
+          <Tile
+            icon={DiscAlbum}
+            title="System players"
+            subtitle="MediaRemote bridge · off by default"
+          />
+        </div>
       </div>
     </figure>
   )

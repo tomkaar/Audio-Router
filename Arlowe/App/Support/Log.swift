@@ -29,7 +29,8 @@ enum Log {
     static let routing = Logger(subsystem: subsystem, category: "routing")
     /// Volume keys: Accessibility, the event tap starting/stopping, each key press taken (at debug level).
     static let keys = Logger(subsystem: subsystem, category: "keys")
-    /// Currently Playing: Spotify and Music scripts that fail, artwork that can't be loaded.
+    /// Currently Playing: Spotify and Music scripts that fail, artwork that can't be loaded, the MediaRemote bridge
+    /// (SystemPlayers) stopping or giving up.
     static let media = Logger(subsystem: subsystem, category: "media")
     /// The browser extension: the native messaging host (a separate process Chrome starts) and its host manifest.
     static let browser = Logger(subsystem: subsystem, category: "browser")
