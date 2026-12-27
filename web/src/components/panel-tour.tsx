@@ -35,6 +35,7 @@ import volumeOverlayOpenImg from "../../assets/images/panel-tour/volume-overlay-
 // sections without an open frame); the lower rows move between frames as the
 // panel's expanded sections push things down, so coordinates can't be shared.
 const IMAGE = { width: 710, height: 1200 }
+const CLOSED_IMAGE_HEIGHT = 705
 
 // A highlighted area of the panel image, in percent of the image's size, so
 // it lines up at any display size.
@@ -61,10 +62,9 @@ type Section = {
   description: string
   // Highlighted areas in the panel image when this item is open.
   regions: Array<Region>
-  // The panel screenshot with this section expanded, layered on top of the
-  // shared closed baseline. Omit for sections whose highlight sits on an
-  // always-visible panel control (e.g. the small eye and keyboard buttons).
-  openImage?: string
+  // The expanded frame and its height through the last non-transparent row.
+  // Sections that highlight an always-visible control use the closed frame.
+  openImage?: { src: string; height: number }
   // Extra accordion body rendered under the description (e.g. a screenshot
   // for Volume Overlay).
   extraContent?: React.ReactNode
@@ -78,7 +78,7 @@ const sections: Array<Section> = [
     tile: "from-pink-500 to-rose-500",
     description:
       "See what Spotify, Apple Music and other players are doing, and play, pause or skip without leaving what you're doing. Turn System Players on for apps like Podcasts and Safari.",
-    openImage: currentlyPlayingOpenImg,
+    openImage: { src: currentlyPlayingOpenImg, height: 1193 },
     // Two regions in the Currently Playing open frame: the whole expanded
     // Currently Playing block (header + both song cards), and the expanded
     // System Players block (header + description + Show System Players
@@ -93,7 +93,7 @@ const sections: Array<Section> = [
     tile: "from-sky-400 to-blue-600",
     description:
       "Set the volume of every output and every input, side by side. Expand a device group to reveal sliders for each speaker, headphone and microphone.",
-    openImage: manageDevicesOpenImg,
+    openImage: { src: manageDevicesOpenImg, height: 1045 },
     // Both Output Devices and Input Devices are expanded in this frame, so
     // the highlight spans from the Output header through the last input
     // slider.
@@ -128,7 +128,7 @@ const sections: Array<Section> = [
     tile: "from-violet-500 to-indigo-600",
     description:
       "Send each app to its own output device with its own volume. Routes come back on their own when a device reconnects.",
-    openImage: routedAppsOpenImg,
+    openImage: { src: routedAppsOpenImg, height: 978 },
     // The expanded Routed Apps block: header plus the Music and Spotify rows
     // with their device names and sliders.
     regions: [fullRow(271, 616)],
@@ -140,7 +140,7 @@ const sections: Array<Section> = [
     tile: "from-amber-400 to-orange-500",
     description:
       "Arlowe's own on-screen overlay for the volume keys. It shows which device you're changing, so you always know whether the next press will nudge your speakers or your headphones.",
-    openImage: volumeOverlayOpenImg,
+    openImage: { src: volumeOverlayOpenImg, height: 951 },
     // Volume Overlay header through the description, the Show Volume Overlay
     // toggle and the Position segmented control (Left / Middle / Right).
     regions: [fullRow(571, 811)],
@@ -159,7 +159,7 @@ const sections: Array<Section> = [
     tile: "from-cyan-400 to-teal-600",
     description:
       "Lets any MCP-compatible assistant call Arlowe's tools. Turn on only the categories you want — Observe, Adjust or Route — so AI can read the state, change volumes or move apps between devices.",
-    openImage: mcpOpenImg,
+    openImage: { src: mcpOpenImg, height: 1049 },
     // MCP Server header through the description and the MCP Enabled /
     // Observe / Adjust / Route toggles.
     regions: [fullRow(414, 814)],
@@ -171,7 +171,7 @@ const sections: Array<Section> = [
     tile: "from-slate-500 to-slate-700",
     description:
       "The arlowe CLI installs to /usr/local/bin/arlowe, with commands for listing devices, setting volumes and routing apps. Handy for scripts, aliases and quick checks from the terminal.",
-    openImage: cliOpenImg,
+    openImage: { src: cliOpenImg, height: 810 },
     // Command Line Tool header through the install path line and Uninstall
     // button.
     regions: [fullRow(460, 617)],
@@ -257,6 +257,8 @@ export function PanelTour() {
   const isOpen = openId !== ""
   const shown =
     sections.find((section) => section.id === shownId) ?? sections[0]
+  const expandedFrame = isOpen ? shown.openImage : undefined
+  const visibleHeight = expandedFrame?.height ?? CLOSED_IMAGE_HEIGHT
 
   const openSection = (id: string) => {
     setOpenId(id)
@@ -340,89 +342,95 @@ export function PanelTour() {
             close to the image's own height — the stick range equals
             (accordion column height − image height − top offset), so every
             padded pixel is a pixel of sticky range we lose. */}
-        <div className="flex justify-center rounded-3xl p-6 sm:p-10 lg:top-24 lg:self-start lg:p-0 lg:sticky">
-          {/* self-start: keep this box exactly as tall as the image. When the
-              accordion column is taller, the flex row would otherwise stretch
-              it, and the highlight's percentages would no longer match the
-              image. */}
-          <div className="relative w-full max-w-[26rem] self-start">
-            {/* The closed frame reserves the shared image area. */}
-            <img
-              src={closedImg}
-              alt="The Arlowe Audio Router menu bar panel: Currently Playing, Output and Input Devices, Routed Apps and settings for System Players, the MCP server, the CLI and the volume overlay."
-              width={IMAGE.width}
-              height={IMAGE.height}
-              fetchPriority="high"
-              className={cn(
-                "block h-auto w-full drop-shadow-xl transition-opacity duration-[400ms] ease-out motion-reduce:transition-none",
-                isOpen && shown.openImage ? "opacity-0" : "opacity-100"
+        <div className="flex justify-center rounded-3xl p-6 sm:p-10 lg:sticky lg:top-24 lg:self-start lg:p-0">
+          {/* Reserve space only through the last visible row. The screenshots,
+              mask and highlights still share the full image coordinates. */}
+          <div
+            className="relative w-full max-w-[26rem] self-start overflow-clip transition-[aspect-ratio] duration-[400ms] ease-out [overflow-clip-margin:1.5rem] motion-reduce:transition-none"
+            style={{ aspectRatio: `${IMAGE.width} / ${visibleHeight}` }}
+          >
+            <div
+              className="absolute inset-x-0 top-0"
+              style={{ aspectRatio: `${IMAGE.width} / ${IMAGE.height}` }}
+            >
+              <img
+                src={closedImg}
+                alt="The Arlowe Audio Router menu bar panel: Currently Playing, Output and Input Devices, Routed Apps and settings for System Players, the MCP server, the CLI and the volume overlay."
+                width={IMAGE.width}
+                height={IMAGE.height}
+                fetchPriority="high"
+                className={cn(
+                  "pointer-events-none block h-auto w-full drop-shadow-xl transition-opacity duration-[400ms] ease-out motion-reduce:transition-none",
+                  expandedFrame ? "opacity-0" : "opacity-100"
+                )}
+              />
+              {/* Expanded frames crossfade in the same fixed image area. */}
+              {sections.map(
+                ({ id, openImage }) =>
+                  openImage && (
+                    <img
+                      key={id}
+                      src={openImage.src}
+                      alt=""
+                      aria-hidden="true"
+                      width={IMAGE.width}
+                      height={IMAGE.height}
+                      className={cn(
+                        "pointer-events-none absolute inset-0 block h-auto w-full transition-opacity duration-[400ms] ease-out motion-reduce:transition-none",
+                        expandedFrame === openImage
+                          ? "opacity-100"
+                          : "opacity-0"
+                      )}
+                    />
+                  )
               )}
-            />
-            {/* Expanded frames crossfade in the same fixed image area. */}
-            {sections
-              .filter((section) => section.openImage)
-              .map((section) => (
-                <img
-                  key={section.id}
-                  src={section.openImage}
-                  alt=""
-                  aria-hidden="true"
-                  width={IMAGE.width}
-                  height={IMAGE.height}
-                  className={cn(
-                    "pointer-events-none absolute inset-0 block h-auto w-full transition-opacity duration-[400ms] ease-out motion-reduce:transition-none",
-                    isOpen && shownId === section.id
-                      ? "opacity-100"
-                      : "opacity-0"
-                  )}
-                />
-              ))}
 
-            {/* Dimming: a dark layer with holes over the highlighted
+              {/* Dimming: a dark layer with holes over the highlighted
                 regions. Its clip-path animates between sections. The
                 mask-image clips the dim to the active frame's panel shape:
                 the frames are transparent outside the panel, so the mask
                 limits the dim to pixels the panel actually fills. */}
-            <div
-              aria-hidden="true"
-              className={cn(
-                "pointer-events-none absolute inset-0 bg-[rgb(23_21_46/0.35)] transition-[clip-path,opacity] duration-[400ms] ease-out motion-reduce:transition-none",
-                isOpen ? "opacity-100" : "opacity-0"
-              )}
-              style={{
-                clipPath: dimClipPath(shown.regions),
-                maskImage: `url(${(isOpen && shown.openImage) || closedImg})`,
-                WebkitMaskImage: `url(${(isOpen && shown.openImage) || closedImg})`,
-                maskSize: "100% 100%",
-                WebkitMaskSize: "100% 100%",
-                maskRepeat: "no-repeat",
-                WebkitMaskRepeat: "no-repeat",
-              }}
-            />
+              <div
+                aria-hidden="true"
+                className={cn(
+                  "pointer-events-none absolute inset-0 bg-[rgb(23_21_46/0.35)] transition-[clip-path,opacity] duration-[400ms] ease-out motion-reduce:transition-none",
+                  isOpen ? "opacity-100" : "opacity-0"
+                )}
+                style={{
+                  clipPath: dimClipPath(shown.regions),
+                  maskImage: `url(${expandedFrame?.src ?? closedImg})`,
+                  WebkitMaskImage: `url(${expandedFrame?.src ?? closedImg})`,
+                  maskSize: "100% 100%",
+                  WebkitMaskSize: "100% 100%",
+                  maskRepeat: "no-repeat",
+                  WebkitMaskRepeat: "no-repeat",
+                }}
+              />
 
-            {/* Clickable hotspots: only the active section's regions are
+              {/* Clickable hotspots: only the active section's regions are
                 rendered as buttons. Each open frame has its own layout —
                 every section's row shifts when the sections above it expand
                 or collapse — so a global button map would point to the
                 wrong rows in frames other than the one it was measured
                 against. Users navigate between sections through the
                 accordion on the left. */}
-            {isOpen &&
-              shown.regions.map((region, index) => (
-                <button
-                  key={`${shown.id}-${index}`}
-                  type="button"
-                  aria-label={`${shown.title} highlight`}
-                  onClick={() => openSection(shown.id)}
-                  className="absolute cursor-pointer rounded-md focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none"
-                  style={{
-                    top: `${region.top}%`,
-                    left: `${region.left}%`,
-                    width: `${region.width}%`,
-                    height: `${region.height}%`,
-                  }}
-                />
-              ))}
+              {isOpen &&
+                shown.regions.map((region, index) => (
+                  <button
+                    key={`${shown.id}-${index}`}
+                    type="button"
+                    aria-label={`${shown.title} highlight`}
+                    onClick={() => openSection(shown.id)}
+                    className="absolute cursor-pointer rounded-md focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none"
+                    style={{
+                      top: `${region.top}%`,
+                      left: `${region.left}%`,
+                      width: `${region.width}%`,
+                      height: `${region.height}%`,
+                    }}
+                  />
+                ))}
+            </div>
           </div>
         </div>
       </div>
