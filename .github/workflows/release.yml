@@ -285,7 +285,7 @@ jobs:
           # ditto, not zip: it keeps the bundle's symlinks, code signature and stapled ticket intact.
           ditto -c -k --keepParent build/Build/Products/Release/Arlowe.app "out/Arlowe-$VERSION.zip"
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app
           path: out/*.zip
@@ -332,7 +332,7 @@ jobs:
           # The ray build output: compiled JS, package.json and assets.
           ditto -c -k --keepParent "$RUNNER_TEMP/arlowe-audio-router" "$OUT/arlowe-audio-router-extension-$VERSION-dist.zip"
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: extension
           path: out/*.zip
@@ -388,7 +388,7 @@ jobs:
           # No resource forks or extended attributes: they'd come out as ._ files next to each script.
           ditto -c -k --norsrc --noextattr --keepParent "$FOLDER" "$OUT/arlowe-audio-router-chrome-extension-$VERSION.zip"
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: chrome-extension
           path: out/*.zip
