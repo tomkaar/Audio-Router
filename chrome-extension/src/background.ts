@@ -32,10 +32,23 @@ import {
   type Via,
 } from "./messages.ts";
 import { predictedPosition, type TabSession } from "./session.ts";
-import { fitBodyLimit, pickFrame, reconnectDelay, wireSessions, type TabEntry, type WireSession } from "./tabs.ts";
+import {
+  debounceDecision,
+  fitBodyLimit,
+  pickFrame,
+  reconnectDelay,
+  wireSessions,
+  type TabEntry,
+  type WireSession,
+} from "./tabs.ts";
 
 /** How long the sessions must stay unchanged before they're sent. */
 const SETTLE_MS = 500;
+/** Upper bound on how long the settle timer can delay a send, measured from the first pending change in the
+ * current batch. One tab that spams metadata faster than SETTLE_MS would otherwise keep resetting the shared
+ * debounce timer and starve every other tab's updates (CWE-400); after MAX_SETTLE_MS we flush whatever's
+ * there, so every tab's changes reach the app within bounded time. */
+const MAX_SETTLE_MS = 2000;
 
 let debugLogging = false;
 const tabs = new Map<number, TabEntry>();
@@ -87,16 +100,28 @@ void chrome.tabs.query({}).then((all) => {
 // --- Sending to Arlowe Audio Router ---
 
 let settleTimer: ReturnType<typeof setTimeout> | undefined;
+/** When the first still-pending change arrived; cleared on every send so the max-wait clock restarts. */
+let firstPendingAt: number | undefined;
 /** The list last given to the host, as JSON: an unchanged list isn't sent again. null: send whatever there is. */
 let lastSent: string | null = null;
 let lastSentList: WireSession[] = [];
 
 function scheduleSend() {
+  const now = Date.now();
+  if (firstPendingAt === undefined) firstPendingAt = now;
   clearTimeout(settleTimer);
-  settleTimer = setTimeout(sendSessions, SETTLE_MS);
+  settleTimer = undefined;
+  const decision = debounceDecision(now, firstPendingAt, SETTLE_MS, MAX_SETTLE_MS);
+  if (decision.action === "flush") {
+    sendSessions();
+  } else {
+    settleTimer = setTimeout(sendSessions, decision.delay);
+  }
 }
 
 function sendSessions() {
+  settleTimer = undefined;
+  firstPendingAt = undefined;
   if (!port) return; // sent once connected
   const all = wireSessions(tabs);
   // Drop the biggest entries until the `{"sessions":…}` body fits Arlowe Audio Router's HTTP cap. One

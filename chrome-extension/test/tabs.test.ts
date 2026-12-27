@@ -5,6 +5,7 @@ import { test } from "node:test";
 
 import { buildSession, type MediaInfo, type TabSession } from "../src/session.ts";
 import {
+  debounceDecision,
   fitBodyLimit,
   MAX_ARTWORK_ENTRIES,
   MAX_BODY_BYTES,
@@ -169,6 +170,27 @@ test("fitBodyLimit: fits when small, drops biggest entries first to stay within 
   // A single entry over the whole cap yields an empty list rather than blocking anyone.
   const onlyFat = fitBodyLimit([fat], 500);
   assert.deepEqual(onlyFat, []);
+});
+
+test("debounceDecision: first schedule waits the full settle window", () => {
+  const d = debounceDecision(1_000, undefined, 500, 2000);
+  assert.equal(d.action, "wait");
+  assert.equal(d.delay, 500);
+});
+
+test("debounceDecision: resets within the window still wait, capped by the remaining max-wait budget", () => {
+  // First change at t=1000; a later schedule at t=1600 is still fine for a fresh 500 ms wait (600 ms in, 1400 left).
+  assert.deepEqual(debounceDecision(1600, 1000, 500, 2000), { action: "wait", delay: 500 });
+  // Close to the cap: only 200 ms left, so the delay is clipped to 200 rather than the usual 500.
+  assert.deepEqual(debounceDecision(2800, 1000, 500, 2000), { action: "wait", delay: 200 });
+  // Minimum delay is 1 so setTimeout can't be called with 0 or a negative value.
+  assert.deepEqual(debounceDecision(2999, 1000, 500, 2000), { action: "wait", delay: 1 });
+});
+
+test("debounceDecision: flushes once max-wait has elapsed, no matter how fast resets come in", () => {
+  // CWE-400 defence: a spammy tab resetting the shared debouncer must not block every other tab forever.
+  assert.deepEqual(debounceDecision(3000, 1000, 500, 2000), { action: "flush", delay: 0 });
+  assert.deepEqual(debounceDecision(10_000, 1000, 500, 2000), { action: "flush", delay: 0 });
 });
 
 test("fitBodyLimit: a realistic list stays untouched under the real body cap", () => {

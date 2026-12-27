@@ -139,3 +139,30 @@ export function fitBodyLimit(sessions: readonly WireSession[], maxBytes: number 
 export function reconnectDelay(attempt: number): number {
   return Math.min(1000 * 2 ** attempt, 60_000);
 }
+
+export interface DebounceDecision {
+  /** Call the flush function now; the caller clears `firstPendingAt`. */
+  action: "flush" | "wait";
+  /** Milliseconds to wait before firing (`action: "wait"` only); always ≥ 1. */
+  delay: number;
+}
+
+/** Decide what the debounced send should do right now. Returns "flush" when `maxSettleMs` has passed since
+ * `firstPendingAt`, otherwise "wait" with a delay capped so the next tick arrives at the max-wait boundary.
+ * Pulled out of `background.ts` so the max-wait math (CWE-400 defence against a single tab resetting the
+ * shared timer forever) is unit-testable without faking timers.
+ *
+ * `firstPendingAt` is the time of the first pending change in this batch (undefined if there is none yet).
+ */
+export function debounceDecision(
+  now: number,
+  firstPendingAt: number | undefined,
+  settleMs: number,
+  maxSettleMs: number,
+): DebounceDecision {
+  const start = firstPendingAt ?? now;
+  const elapsed = Math.max(0, now - start);
+  if (elapsed >= maxSettleMs) return { action: "flush", delay: 0 };
+  const remainingToCap = maxSettleMs - elapsed;
+  return { action: "wait", delay: Math.max(1, Math.min(settleMs, remainingToCap)) };
+}
