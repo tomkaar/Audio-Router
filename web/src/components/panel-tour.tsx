@@ -1,14 +1,13 @@
 import { useState } from "react"
 import {
   EyeOff,
-  FileBraces,
-  Globe,
+  Gauge,
   Keyboard,
-  Mic,
   Music,
-  Power,
+  Plug,
   Route,
-  Volume2,
+  SlidersHorizontal,
+  Terminal,
 } from "lucide-react"
 
 import {
@@ -19,11 +18,23 @@ import {
 } from "@/components/ui/accordion"
 import { Card } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
-import panelImage from "../../assets/images/audio-router-panel.png"
+import closedImg from "../../assets/images/panel-tour/closed.png"
+import cliOpenImg from "../../assets/images/panel-tour/cli-open.png"
+import currentlyPlayingOpenImg from "../../assets/images/panel-tour/currently-playing-open.png"
+import manageDevicesOpenImg from "../../assets/images/panel-tour/manage-devices-open.png"
+import mcpOpenImg from "../../assets/images/panel-tour/mcp-open.png"
+import routedAppsOpenImg from "../../assets/images/panel-tour/routed-apps-open.png"
+import volumeOverlayImg from "../../assets/images/panel-tour/volume-overlay.png"
+import volumeOverlayOpenImg from "../../assets/images/panel-tour/volume-overlay-open.png"
 
-// The panel image's size in pixels. The regions below are measured in its
-// pixels: after swapping in a new screenshot, update this and the regions.
-const IMAGE = { width: 680, height: 1498 }
+// The panel image's size in pixels. Regions below are measured in its pixels:
+// after swapping in a new screenshot, update this and the regions. The frames
+// are masked to just the panel's rounded rectangle; outside the panel is
+// transparent, so the card behind shows through. Each section's regions are
+// measured against its own open frame (or the baseline closed frame for
+// sections without an open frame); the lower rows move between frames as the
+// panel's expanded sections push things down, so coordinates can't be shared.
+const IMAGE = { width: 710, height: 1200 }
 
 // A highlighted area of the panel image, in percent of the image's size, so
 // it lines up at any display size.
@@ -37,54 +48,56 @@ const px = (x: number, y: number, width: number, height: number): Region => ({
   height: (height / IMAGE.height) * 100,
 })
 
-// A whole panel section, from its top to its bottom pixel row: they all share
-// the same horizontal span, 14px in from either edge.
-const fullWidth = (top: number, bottom: number) =>
-  px(14, top, IMAGE.width - 28, bottom - top)
+// A whole panel row, from its top to its bottom pixel row: all rows share the
+// same horizontal span, from the left to the right edge of the panel card.
+const fullRow = (top: number, bottom: number) =>
+  px(5, top, 700, bottom - top)
 
-// Each item gets an icon on a colored gradient tile, in the style of macOS
-// System Settings icons, and one or more regions to highlight.
-const sections: Array<{
+type Section = {
   id: string
   title: string
   icon: typeof Music
   tile: string
   description: string
+  // Highlighted areas in the panel image when this item is open.
   regions: Array<Region>
-}> = [
+  // The panel screenshot with this section expanded, layered on top of the
+  // shared closed baseline. Omit for sections whose highlight sits on an
+  // always-visible panel control (e.g. the small eye and keyboard buttons).
+  openImage?: string
+  // Extra accordion body rendered under the description (e.g. a screenshot
+  // for Volume Overlay).
+  extraContent?: React.ReactNode
+}
+
+const sections: Array<Section> = [
   {
     id: "currently-playing",
     title: "Currently Playing",
     icon: Music,
     tile: "from-pink-500 to-rose-500",
     description:
-      "See what Spotify and Apple Music are playing, and play, pause or skip without leaving what you're doing. Turn on System Players for apps like Podcasts and Safari.",
-    regions: [fullWidth(80, 323)],
+      "See what Spotify, Apple Music and other players are doing, and play, pause or skip without leaving what you're doing. Turn System Players on for apps like Podcasts and Safari.",
+    openImage: currentlyPlayingOpenImg,
+    // Two regions in the Currently Playing open frame: the whole expanded
+    // Currently Playing block (header + both song cards), and the expanded
+    // System Players block (header + description + Show System Players
+    // toggle) that sits further down the panel because CP's expansion moves
+    // everything below.
+    regions: [fullRow(86, 526), fullRow(746, 911)],
   },
   {
-    id: "browser-tabs",
-    title: "Browser Tabs",
-    icon: Globe,
-    tile: "from-red-500 to-orange-500",
-    description:
-      "With the Chrome extension, YouTube, Spotify Web, Twitch and other tabs get a section of their own, with the same controls. Click a cover to jump to its tab.",
-    regions: [fullWidth(332, 575)],
-  },
-  {
-    id: "output-devices",
-    title: "Output Devices",
-    icon: Volume2,
+    id: "manage-devices",
+    title: "Manage Devices",
+    icon: SlidersHorizontal,
     tile: "from-sky-400 to-blue-600",
-    description: "Set the volume of every speaker and headphone, side by side.",
-    regions: [fullWidth(582, 792)],
-  },
-  {
-    id: "input-devices",
-    title: "Input Devices",
-    icon: Mic,
-    tile: "from-orange-400 to-amber-500",
-    description: "Adjust the input level of every microphone, side by side.",
-    regions: [fullWidth(805, 1021)],
+    description:
+      "Set the volume of every output and every input, side by side. Expand a device group to reveal sliders for each speaker, headphone and microphone.",
+    openImage: manageDevicesOpenImg,
+    // Both Output Devices and Input Devices are expanded in this frame, so
+    // the highlight spans from the Output header through the last input
+    // slider.
+    regions: [fullRow(151, 611)],
   },
   {
     id: "hide-devices",
@@ -93,8 +106,9 @@ const sections: Array<{
     tile: "from-emerald-400 to-teal-600",
     description:
       "Use the eye button to hide outputs and inputs you never use, like a monitor's speakers, and keep the panel tidy.",
-    // The eye buttons in the Output Devices and Input Devices headers.
-    regions: [px(529, 584, 57, 44), px(539, 807, 57, 45)],
+    // The two eye buttons in the Output Devices and Input Devices headers,
+    // measured on the baseline closed frame.
+    regions: [px(540, 149, 60, 55), px(550, 211, 60, 55)],
   },
   {
     id: "volume-keys",
@@ -103,8 +117,9 @@ const sections: Array<{
     tile: "from-fuchsia-500 to-purple-600",
     description:
       "Choose which device your keyboard's volume keys control. The keyboard button lists every output, or pick System Default to follow macOS.",
-    // The keyboard button in the Output Devices header, right of the eye.
-    regions: [px(599, 584, 56, 44)],
+    // The keyboard button in the Output Devices header, right of the eye,
+    // measured on the baseline closed frame.
+    regions: [px(608, 149, 61, 56)],
   },
   {
     id: "routed-apps",
@@ -113,28 +128,56 @@ const sections: Array<{
     tile: "from-violet-500 to-indigo-600",
     description:
       "Send each app to its own output device with its own volume. Routes come back on their own when a device reconnects.",
-    regions: [fullWidth(1030, 1341)],
+    openImage: routedAppsOpenImg,
+    // The expanded Routed Apps block: header plus the Music and Spotify rows
+    // with their device names and sliders.
+    regions: [fullRow(271, 616)],
   },
   {
-    id: "launch-at-login",
-    title: "Launch at Login",
-    icon: Power,
-    tile: "from-lime-400 to-green-600",
+    id: "volume-overlay",
+    title: "Volume Overlay",
+    icon: Gauge,
+    tile: "from-amber-400 to-orange-500",
     description:
-      "Turn it on once and Arlowe Audio Router starts with your Mac, so it's always waiting in your menu bar.",
-    regions: [fullWidth(1378, 1437)],
+      "Arlowe's own on-screen overlay for the volume keys. It shows which device you're changing, so you always know whether the next press will nudge your speakers or your headphones.",
+    openImage: volumeOverlayOpenImg,
+    // Volume Overlay header through the description, the Show Volume Overlay
+    // toggle and the Position segmented control (Left / Middle / Right).
+    regions: [fullRow(571, 811)],
+    extraContent: (
+      <img
+        src={volumeOverlayImg}
+        alt="The Arlowe volume overlay: a compact pill showing the active device's icon and a volume bar."
+        className="mx-auto mt-4 block w-full max-w-sm rounded-xl shadow-lg"
+      />
+    ),
   },
   {
-    id: "settings-file",
-    title: "One Settings File",
-    icon: FileBraces,
+    id: "mcp",
+    title: "MCP Server",
+    icon: Plug,
+    tile: "from-cyan-400 to-teal-600",
+    description:
+      "Lets any MCP-compatible assistant call Arlowe's tools. Turn on only the categories you want — Observe, Adjust or Route — so AI can read the state, change volumes or move apps between devices.",
+    openImage: mcpOpenImg,
+    // MCP Server header through the description and the MCP Enabled /
+    // Observe / Adjust / Route toggles.
+    regions: [fullRow(414, 814)],
+  },
+  {
+    id: "cli",
+    title: "Command Line Tool",
+    icon: Terminal,
     tile: "from-slate-500 to-slate-700",
     description:
-      "Everything Arlowe Audio Router knows lives in a single settings.json. Show settings.json reveals it in Finder, ready to back up or share.",
-    // The "Show settings.json" button in the bottom left.
-    regions: [px(14, 1435, 239, 43)],
+      "The arlowe CLI installs to /usr/local/bin/arlowe, with commands for listing devices, setting volumes and routing apps. Handy for scripts, aliases and quick checks from the terminal.",
+    openImage: cliOpenImg,
+    // Command Line Tool header through the install path line and Uninstall
+    // button.
+    regions: [fullRow(460, 617)],
   },
 ]
+
 // The dimming has a fixed number of holes (slots): as many as the section
 // with the most regions. A section with fewer collapses its spare slots to
 // zero size at the middle of its first region, so they grow out of / shrink
@@ -153,21 +196,17 @@ function slotRegion(regions: Array<Region>, slot: number): Region {
   }
 }
 
-// The hole's corner radius, in percent of the image's width: about 12px at
-// the panel's usual 340px. The image is taller than wide, so the same length
-// is a smaller percent of its height; ASPECT converts between the two.
-const CORNER = 3.5
+// The hole's corner radius, in percent of the image's width.
+const CORNER = 2.0
 const ASPECT = IMAGE.width / IMAGE.height
 
-// The panel's own corner radius: 34px in the image.
-const PANEL_RADIUS = `${(34 / IMAGE.width) * 100}% / ${(34 / IMAGE.height) * 100}%`
 // Points along each rounded corner. More is smoother; 7 looks round at this
 // size.
 const CORNER_POINTS = 7
 
 const pct = (value: number) => `${+value.toFixed(3)}%`
 
-// The dimming layer's shape: the whole panel with a rounded hole per slot.
+// The dimming layer's shape: the whole image with a rounded hole per slot.
 // clip-path's evenodd rule turns the inner outlines into holes. A polygon
 // can't have curves, so each corner is a short run of points along a quarter
 // circle. The polygon always has the same number of points (spare slots are
@@ -194,7 +233,6 @@ function dimClipPath(regions: Array<Region>) {
         return `${pct(cx + rx * Math.cos(angle))} ${pct(cy + ry * Math.sin(angle))}`
       })
     )
-    // Close the outline back at its first point.
     return [...points, points[0]].join(", ")
   }
   const holes = Array.from({ length: SLOTS }, (_, slot) =>
@@ -203,14 +241,16 @@ function dimClipPath(regions: Array<Region>) {
   return `polygon(evenodd, 0% 0%, 100% 0%, 100% 100%, 0% 100%, 0% 0%, ${holes.join(", 0% 0%, ")}, 0% 0%)`
 }
 
+
 /**
  * The hero's interactive tour: an accordion with one item per panel section
  * (left) and the panel image (right). The open item's section is highlighted
- * on the image; the rest of the panel is dimmed.
+ * on the image; the rest of the panel is dimmed. Clicking a highlighted
+ * region opens its accordion item, so the two sides stay in sync.
  */
 export function PanelTour() {
   // The open item's id; "" when every item is closed.
-  const [openId, setOpenId] = useState(sections[0].id)
+  const [openId, setOpenId] = useState<string>(sections[0].id)
   // The last opened item. When every item is closed, the highlight stays on
   // it while it fades out, instead of jumping somewhere first.
   const [shownId, setShownId] = useState(sections[0].id)
@@ -218,14 +258,22 @@ export function PanelTour() {
   const shown =
     sections.find((section) => section.id === shownId) ?? sections[0]
 
+  const openSection = (id: string) => {
+    setOpenId(id)
+    setShownId(id)
+  }
+
   return (
     // Dark card in the page's gradient, with light text. It straddles the
     // hero's white/dark boundary; data-header-dark keeps the header's text
     // light while the card is under it, even over the white strip behind.
+    // overflow-visible overrides the Card's default overflow-hidden so the
+    // sticky image column can anchor to the viewport — any ancestor with
+    // overflow:hidden disables position:sticky in its subtree.
     <Card
       id="features"
       data-header-dark
-      className="gradient-bg p-6 text-white shadow-2xl sm:p-8"
+      className="gradient-bg overflow-visible p-6 text-white shadow-2xl sm:p-8"
     >
       <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
         <div>
@@ -282,45 +330,105 @@ export function PanelTour() {
                 </AccordionTrigger>
                 <AccordionContent className="text-base text-white/70">
                   {section.description}
+                  {section.extraContent}
                 </AccordionContent>
               </AccordionItem>
             ))}
           </Accordion>
         </div>
 
-        <div className="flex justify-center rounded-3xl p-6 sm:p-10">
+        {/* lg:sticky keeps the panel image in view while the accordion
+            column scrolls past. self-start stops the grid row from
+            stretching the image box, which sticky would otherwise anchor to
+            the whole row. top-24 leaves room for the sticky site header
+            above. Padding is dropped on lg so the sticky container is
+            close to the image's own height — the stick range equals
+            (accordion column height − image height − top offset), so every
+            padded pixel is a pixel of sticky range we lose. */}
+        <div className="flex justify-center rounded-3xl p-6 sm:p-10 lg:top-24 lg:self-start lg:p-0 lg:sticky">
           {/* self-start: keep this box exactly as tall as the image. When the
               accordion column is taller, the flex row would otherwise stretch
               it, and the highlight's percentages would no longer match the
               image. */}
-          <div className="relative w-full max-w-85 self-start">
+          <div className="relative w-full max-w-[26rem] self-start">
+            {/* The closed frame reserves the shared image area. */}
             <img
-              src={panelImage}
-              alt="The Arlowe Audio Router menu bar panel: what Spotify and a Chrome tab are playing, output and input device volumes, and Music and Spotify routed to different devices"
+              src={closedImg}
+              alt="The Arlowe Audio Router menu bar panel: Currently Playing, Output and Input Devices, Routed Apps and settings for System Players, the MCP server, the CLI and the volume overlay."
               width={IMAGE.width}
               height={IMAGE.height}
               fetchPriority="high"
-              className="block h-auto w-full drop-shadow-xl"
+              className={cn(
+                "block h-auto w-full drop-shadow-xl transition-opacity duration-[400ms] ease-out motion-reduce:transition-none",
+                isOpen && shown.openImage ? "opacity-0" : "opacity-100"
+              )}
             />
+            {/* Expanded frames crossfade in the same fixed image area. */}
+            {sections
+              .filter((section) => section.openImage)
+              .map((section) => (
+                <img
+                  key={section.id}
+                  src={section.openImage}
+                  alt=""
+                  aria-hidden="true"
+                  width={IMAGE.width}
+                  height={IMAGE.height}
+                  className={cn(
+                    "pointer-events-none absolute inset-0 block h-auto w-full transition-opacity duration-[400ms] ease-out motion-reduce:transition-none",
+                    isOpen && shownId === section.id
+                      ? "opacity-100"
+                      : "opacity-0"
+                  )}
+                />
+              ))}
 
-            {/* Highlight layer, clipped to the panel's rounded shape. The
-                panel's corner radius as one elliptical radius, in percent
-                of the image's width and height. */}
+            {/* Dimming: a dark layer with holes over the highlighted
+                regions. Its clip-path animates between sections. The
+                mask-image clips the dim to the active frame's panel shape:
+                the frames are transparent outside the panel, so the mask
+                limits the dim to pixels the panel actually fills — the card
+                gradient outside and below the panel stays untouched. */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 overflow-hidden"
-              style={{ borderRadius: PANEL_RADIUS }}
-            >
-              {/* Dimming: a dark layer with holes over the highlighted
-                  regions. Its clip-path animates between sections. */}
-              <div
-                className={cn(
-                  "absolute inset-0 bg-[rgb(23_21_46/0.35)] transition-[clip-path,opacity] duration-500 ease-out motion-reduce:transition-none",
-                  isOpen ? "opacity-100" : "opacity-0"
-                )}
-                style={{ clipPath: dimClipPath(shown.regions) }}
-              />
-            </div>
+              className={cn(
+                "pointer-events-none absolute inset-0 bg-[rgb(23_21_46/0.35)] transition-[clip-path,opacity] duration-[400ms] ease-out motion-reduce:transition-none",
+                isOpen ? "opacity-100" : "opacity-0"
+              )}
+              style={{
+                clipPath: dimClipPath(shown.regions),
+                maskImage: `url(${(isOpen && shown.openImage) || closedImg})`,
+                WebkitMaskImage: `url(${(isOpen && shown.openImage) || closedImg})`,
+                maskSize: "100% 100%",
+                WebkitMaskSize: "100% 100%",
+                maskRepeat: "no-repeat",
+                WebkitMaskRepeat: "no-repeat",
+              }}
+            />
+
+            {/* Clickable hotspots: only the active section's regions are
+                rendered as buttons. Each open frame has its own layout —
+                every section's row shifts when the sections above it expand
+                or collapse — so a global button map would point to the
+                wrong rows in frames other than the one it was measured
+                against. Users navigate between sections through the
+                accordion on the left. */}
+            {isOpen &&
+              shown.regions.map((region, index) => (
+                <button
+                  key={`${shown.id}-${index}`}
+                  type="button"
+                  aria-label={`${shown.title} highlight`}
+                  onClick={() => openSection(shown.id)}
+                  className="absolute cursor-pointer rounded-md focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:outline-none"
+                  style={{
+                    top: `${region.top}%`,
+                    left: `${region.left}%`,
+                    width: `${region.width}%`,
+                    height: `${region.height}%`,
+                  }}
+                />
+              ))}
           </div>
         </div>
       </div>
