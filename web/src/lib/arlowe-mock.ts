@@ -7,7 +7,7 @@
 // app would answer after the change, but the next GET /v1/state shows the sample again.
 //
 // The behaviour follows openapi.yaml and Arlowe/App/Server/APIRoutes.swift, including the
-// error codes and messages. Body size limits and timeouts aren't imitated.
+// error codes and messages. The HTTP route enforces its request-body limit.
 
 type Json = Record<string, unknown>
 
