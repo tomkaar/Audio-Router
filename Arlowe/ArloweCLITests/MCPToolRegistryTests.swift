@@ -40,19 +40,20 @@ struct MCPToolRegistryTests {
         ])
     }
 
-    @Test func routeTierAddsTheThreeRouteTools() {
+    @Test func routeTierAddsTheFourRouteTools() {
         let route = MCPSettings(enabled: true, route: true)
         #expect(MCPToolRegistry.advertisedNames(for: route) == [
             GetPermissionsTool.name,
             SetApplicationOutputTool.name,
             ClearApplicationOutputTool.name,
             SetDefaultOutputTool.name,
+            SetDefaultInputTool.name,
         ])
     }
 
     @Test func allTiersOnAdvertisesEveryTool() {
         let all = MCPSettings(enabled: true, observe: true, adjust: true, route: true)
-        #expect(MCPToolRegistry.advertisedNames(for: all).count == 14)
+        #expect(MCPToolRegistry.advertisedNames(for: all).count == 15)
     }
 
     @Test func getPermissionsPayloadReportsCurrentTiers() {

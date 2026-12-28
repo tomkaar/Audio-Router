@@ -44,6 +44,7 @@ enum MCPToolRegistry {
         case SetApplicationOutputTool.name: return await SetApplicationOutputTool.register(on: server, live: live)
         case ClearApplicationOutputTool.name: return await ClearApplicationOutputTool.register(on: server, live: live)
         case SetDefaultOutputTool.name: return await SetDefaultOutputTool.register(on: server, live: live)
+        case SetDefaultInputTool.name: return await SetDefaultInputTool.register(on: server, live: live)
         default: return nil
         }
     }
@@ -65,6 +66,7 @@ enum MCPToolRegistry {
         SetApplicationOutputTool.name,
         ClearApplicationOutputTool.name,
         SetDefaultOutputTool.name,
+        SetDefaultInputTool.name,
     ]
 
     /// The tool definition (name/description/inputSchema/annotations) for one tool, from its `static let tool` —
@@ -85,6 +87,7 @@ enum MCPToolRegistry {
         case SetApplicationOutputTool.name: return SetApplicationOutputTool.tool
         case ClearApplicationOutputTool.name: return ClearApplicationOutputTool.tool
         case SetDefaultOutputTool.name: return SetDefaultOutputTool.tool
+        case SetDefaultInputTool.name: return SetDefaultInputTool.tool
         default: return nil
         }
     }
@@ -134,6 +137,7 @@ enum MCPToolRegistry {
                 SetApplicationOutputTool.name,
                 ClearApplicationOutputTool.name,
                 SetDefaultOutputTool.name,
+                SetDefaultInputTool.name,
             ])
         }
         return names

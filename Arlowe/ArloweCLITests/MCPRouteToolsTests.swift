@@ -28,12 +28,12 @@ struct MCPRouteToolsTests {
         )
     }
 
-    private static func state(rules: [API.Rule] = [], devices: [API.Device] = []) -> API.State {
+    private static func state(rules: [API.Rule] = [], devices: [API.Device] = [], inputDevices: [API.Device] = []) -> API.State {
         API.State(
             version: "0.1.0", permission: "granted", devices: devices, apps: [],
             rules: rules, systemVolume: nil, activeAudioDevice: nil, hiddenDevices: [],
             settings: API.Settings(showVolumeHUD: false, volumeHUDPosition: .topRight, mcp: MCPSettings(enabled: true, route: true)),
-            inputDevices: [], hiddenInputs: [], browserSessions: []
+            inputDevices: inputDevices, hiddenInputs: [], browserSessions: []
         )
     }
 
@@ -169,6 +169,34 @@ struct MCPRouteToolsTests {
         let result = await SetDefaultOutputTool.run(context: ctx, arguments: .init(deviceUID: "nope"))
         #expect(result.isError)
         #expect(text(of: result.content[0]).contains(MCPToolResult.ErrorCode.unknownDevice.rawValue))
+        #expect(fake.puts.isEmpty)
+    }
+
+    // MARK: - set_default_input
+
+    @Test func setDefaultInputValidatesUIDAndSendsPut() async throws {
+        let fake = FakeCalls()
+        let input = Self.device(uid: "i1", name: "MacBook Microphone", isDefault: true)
+        fake.putResponseBody = try JSONEncoder().encode(input)
+        let ctx = Self.context(state: Self.state(inputDevices: [input]), fake: fake)
+
+        let result = await SetDefaultInputTool.run(context: ctx, arguments: .init(deviceUID: "i1"))
+
+        #expect(!result.isError)
+        #expect(fake.puts[0].path == "/v1/default-input")
+        let text = text(of: result.content[0])
+        #expect(text.contains("System default input → MacBook Microphone"))
+    }
+
+    @Test func setDefaultInputRejectsUnknownUID() async {
+        let fake = FakeCalls()
+        let ctx = Self.context(state: Self.state(inputDevices: [Self.device(uid: "i1", name: "Mic")]), fake: fake)
+
+        let result = await SetDefaultInputTool.run(context: ctx, arguments: .init(deviceUID: "nope"))
+        #expect(result.isError)
+        let text = text(of: result.content[0])
+        #expect(text.contains(MCPToolResult.ErrorCode.unknownDevice.rawValue))
+        #expect(text.contains("list_input_devices"))
         #expect(fake.puts.isEmpty)
     }
 }
