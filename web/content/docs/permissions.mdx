@@ -64,6 +64,6 @@ Not a macOS permission: an opt-in local server that lets an AI client (Claude De
 
 - **No microphone, camera, contacts or access to your files.** Arlowe Audio Router stores its settings in `settings.json`.
 - **A socket only your user can open.** The Raycast extension and the `arlowe` command talk to the app over it.
-- **Two things go online:** cover art and the update check. Once a day it asks GitHub's public API for the latest release, with no account and nothing about you. It never downloads or installs anything itself.
+- **Network requests from the macOS app.** It downloads album covers for the Spotify desktop player and checks GitHub's public API once a day for the latest release. The update check uses no account and leaves downloads and installation to you.
 - **Install Command Line Tool** asks for your administrator password once, to put two links in `/usr/local`: the `arlowe` command and its zsh completion. Nothing else is installed.
 - **Launch at Login** isn't a permission, but macOS may ask you to approve Arlowe Audio Router in System Settings ▸ General ▸ Login Items.

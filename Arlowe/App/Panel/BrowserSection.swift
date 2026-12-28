@@ -18,9 +18,6 @@ struct BrowserSection: View {
     /// Each tab's text column height, by `BrowserPanel.Tab.id`; see `NowPlayingSection.coverSize`.
     @State private var columnHeights: [String: CGFloat] = [:]
 
-    /// The cover is about 64 pt, so at 2× a 128 px image is enough: no need to download YouTube's 1280 px one.
-    private static let artworkPixels = 128
-
     init(group: BrowserPanel.Group, model: AppModel) {
         self.group = group
         self.model = model
@@ -54,9 +51,8 @@ struct BrowserSection: View {
     }
 
     private func row(_ tab: BrowserPanel.Tab) -> some View {
-        let artworkURL = BrowserPanel.bestArtwork(tab.session.artwork, pixels: Self.artworkPixels)
-        return NowPlayingRow(session: MediaSession(browserTab: tab, artworkURL: artworkURL),
-                             artwork: artworkURL.flatMap { model.browserArtwork.images[$0] },
+        let key = BrowserArtwork.Key(browserID: tab.browserID, session: tab.session)
+        return NowPlayingRow(session: MediaSession(browserTab: tab), artwork: key.flatMap { model.browsers.artwork.images[$0] },
                              openLabel: "show this tab in \(group.name)", coverSize: coverSize,
                              onColumnHeight: { columnHeights[tab.id] = $0 },
                              onOpen: { model.focusTab(tab) },
@@ -64,9 +60,8 @@ struct BrowserSection: View {
                              onSeek: { model.seekTab(tab, to: $0) },
                              canPrevious: tab.session.canPrevious, canNext: tab.session.canNext,
                              canSeek: tab.session.canSeek, isMuted: tab.session.muted)
-            // Once per image: a new video's artwork is fetched as its row shows it, and the cache keeps it.
-            .task(id: artworkURL) {
-                if let artworkURL { await model.browserArtwork.load(artworkURL) }
+            .task(id: key) {
+                if let key { model.browsers.requestArtwork(key) }
             }
     }
 }

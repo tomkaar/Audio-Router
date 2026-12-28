@@ -63,6 +63,12 @@ export interface CommandResult {
   error?: string;
 }
 
+/** Service worker → the selected frame. The frame uses its own advertised artwork. */
+export interface ArtworkRequest {
+  type: "artwork-request";
+  sources: string[];
+}
+
 export function isTagged(data: unknown): data is { tag: typeof HOOK_TAG; dir: string } {
   return typeof data === "object" && data !== null && (data as { tag?: unknown }).tag === HOOK_TAG;
 }
@@ -72,7 +78,10 @@ export function isTagged(data: unknown): data is { tag: typeof HOOK_TAG; dir: st
 /** The host's name: Chrome finds it through the host manifest Arlowe Audio Router writes (BrowserHostManifest.swift). */
 export const HOST_NAME = "com.tommyk.arloweaudiorouter";
 
-export type ToHost = { type: "hello" } | { type: "sessions"; sessions: WireSession[] };
+export type ToHost =
+  | { type: "hello" }
+  | { type: "sessions"; sessions: WireSession[] }
+  | { type: "artwork"; requestId: string; data: string | null };
 
 export type FromHost =
   | {
@@ -85,7 +94,8 @@ export type FromHost =
   /** Whether the host reaches the running Arlowe Audio Router; sent when it changes. */
   | { type: "status"; connected: boolean }
   /** From Arlowe Audio Router, for one tab (its menu bar panel, or `POST /v1/browsers/{id}/commands`). */
-  | { type: "command"; tabId: number; command: Command | "focus"; position?: number };
+  | { type: "command"; tabId: number; command: Command | "focus"; position?: number }
+  | { type: "artwork-request"; tabId: number; requestId: string };
 
 /** Service worker → content script: send your session again even if unchanged (the service worker restarted and
  * lost what it had). */

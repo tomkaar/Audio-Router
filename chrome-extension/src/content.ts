@@ -8,9 +8,11 @@
 // The elements it can't see itself (not in the document, or in a shadow root: Spotify Web's music) page-hook.ts
 // reports in its snapshot, and plays, pauses and seeks on request (13.3).
 
+import { artworkSources, fetchArtwork } from "./artwork.ts";
 import {
   HOOK_TAG,
   isTagged,
+  type ArtworkRequest,
   type CommandMessage,
   type CommandResult,
   type FromHook,
@@ -39,6 +41,7 @@ const UPDATE_DELAY_MS = 100;
 const seen = new Set<HTMLMediaElement>();
 const lastPlayedAt = new WeakMap<HTMLMediaElement, number>();
 let lastSent: TabSession | null = null;
+let artworkLoad: AbortController | undefined;
 
 // --- Watching ---
 
@@ -72,6 +75,7 @@ window.addEventListener("message", (event: MessageEvent) => {
 
 // Leaving the page (or going into the back/forward cache): this frame plays nothing any more.
 window.addEventListener("pagehide", () => {
+  artworkLoad?.abort();
   if (lastSent === null) return;
   lastSent = null;
   void send({ type: "session", session: null });
@@ -158,7 +162,21 @@ function askHook<T extends "snapshot" | "invoked">(request: HookRequest): Promis
 
 // --- Commands from the service worker ---
 
-chrome.runtime.onMessage.addListener((message: CommandMessage | ResendMessage, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((message: CommandMessage | ResendMessage | ArtworkRequest, sender, sendResponse) => {
+  if (message?.type === "artwork-request") {
+    if (sender.id !== chrome.runtime.id || !lastSent || !Array.isArray(message.sources)) return false;
+    const sources = artworkSources(lastSent.artwork).filter((src) => message.sources.includes(src));
+    if (sources.length === 0) return false;
+    artworkLoad?.abort();
+    const controller = new AbortController();
+    artworkLoad = controller;
+    const timeout = setTimeout(() => controller.abort(), 5000);
+    void fetchArtwork(sources, controller.signal).then(sendResponse).finally(() => {
+      clearTimeout(timeout);
+      if (artworkLoad === controller) artworkLoad = undefined;
+    });
+    return true;
+  }
   if (message?.type === "resend") {
     // The service worker restarted: forget what was sent, so the next update sends the session even if unchanged.
     lastSent = null;

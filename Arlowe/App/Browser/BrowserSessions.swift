@@ -86,6 +86,7 @@ final class BrowserSessions {
 
     /// Connected browsers, by ID. Observed: the API state lists their sessions, and the event stream must notice.
     private(set) var browsers: [String: Browser] = [:]
+    let artwork = BrowserArtwork()
 
     /// Each browser's open commands stream. The token tells a replaced stream from the current one: when a host
     /// reconnects with the same ID, the old stream's end must not drop the new connection.
@@ -127,7 +128,18 @@ final class BrowserSessions {
     func update(id: String, sessions: [BrowserTabSession]) throws(BrowserSessionsError) {
         guard browsers[id] != nil, streams[id] != nil else { throw .notConnected }
         guard browsers[id]?.sessions != sessions else { return }  // unchanged: no observation change, no event
+        artwork.retain(browserID: id, keys: Set(sessions.compactMap { BrowserArtwork.Key(browserID: id, session: $0) }))
         browsers[id]?.sessions = sessions
+    }
+
+    func requestArtwork(_ key: BrowserArtwork.Key) {
+        guard let stream = streams[key.browserID],
+              let session = browsers[key.browserID]?.sessions.first(where: { $0.tabID == key.tabID }),
+              BrowserArtwork.Key(browserID: key.browserID, session: session) == key,
+              let requestID = artwork.request(key)
+        else { return }
+        let data = #"{"tabId":\#(key.tabID),"requestId":"\#(requestID.uuidString)"}"#
+        stream.continuation.yield(HTTPResponse.event("artwork-request", data: data))
     }
 
     /// Sends `command` for tab `tabID` to browser `id`.
@@ -146,6 +158,7 @@ final class BrowserSessions {
         guard streams[id]?.token == token else { return }  // a replaced stream: the browser is still connected
         streams[id] = nil
         let browser = browsers.removeValue(forKey: id)
+        artwork.retain(browserID: id, keys: [])
         Log.browser.info("Browser disconnected: \(browser?.name ?? "?", privacy: .public), id \(id, privacy: .public)")
     }
 

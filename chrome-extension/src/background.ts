@@ -20,8 +20,10 @@
 //   stats()                         session messages per tab and per minute; resetStats() starts over
 //   reconnect()                     drop the host connection and connect again
 
+import { artworkSources, MAX_ARTWORK_DATA_LENGTH } from "./artwork.ts";
 import {
   HOST_NAME,
+  type ArtworkRequest,
   type Command,
   type CommandMessage,
   type CommandResult,
@@ -188,6 +190,9 @@ function handleHost(message: FromHost) {
       arloweAudioRouterConnected = message.connected;
       console.log(`[host] Arlowe Audio Router ${message.connected ? "is running" : "isn't running (the host keeps trying)"}`);
       break;
+    case "artwork-request":
+      void requestArtwork(message.tabId, message.requestId);
+      break;
     case "command": {
       if (debugLogging) console.log(`[host] command for tab ${message.tabId}: ${message.command}`, message);
       const { tabId, command, position } = message;
@@ -201,6 +206,23 @@ function handleHost(message: FromHost) {
 }
 
 connect();
+
+async function requestArtwork(tabId: number, requestId: string) {
+  const connection = port;
+  const frame = pickFrame(tabs.get(tabId)?.frames ?? new Map());
+  const sources = frame ? artworkSources(frame.session.artwork) : [];
+  let data: string | null = null;
+  if (frame && sources.length > 0) {
+    const message: ArtworkRequest = { type: "artwork-request", sources };
+    try {
+      const answer: unknown = await chrome.tabs.sendMessage(tabId, message, { frameId: frame.frameId });
+      if (typeof answer === "string" && answer.length <= MAX_ARTWORK_DATA_LENGTH) data = answer;
+    } catch {
+      // The selected frame closed or has an older content script.
+    }
+  }
+  if (connection === port) post({ type: "artwork", requestId, data });
+}
 
 // --- Commands ---
 

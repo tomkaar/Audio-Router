@@ -12,6 +12,7 @@ import Synchronization
 /// Messages from the extension:
 ///   {"type":"hello"}                     → {"type":"hello","app","version","browser":{bundleID?,name?}}
 ///   {"type":"sessions","sessions":[…]}   → passed to Arlowe Audio Router (`HostBridge`), no answer
+///   {"type":"artwork","requestId","data"} → passed to the app as bounded image data
 /// Messages to the extension, unasked:
 ///   {"type":"status","connected":true}   whether Arlowe Audio Router is reachable (sent when it changes)
 ///   {"type":"command","tabId","command","position"?}   from Arlowe Audio Router, for one tab
@@ -73,6 +74,8 @@ enum NativeHost {
                     output.write(hello(version: version, browser: browser))
                 case .sessions(let body):
                     bridge.submit(sessionsBody: body)
+                case .artwork(let body):
+                    bridge.submit(artworkBody: body)
                 case .unreadable(let reason):
                     // The extension is ours, so this is a bug: log it, don't answer.
                     Log.browser.error("Native host: \(reason, privacy: .public)")
@@ -87,6 +90,7 @@ enum NativeHost {
         case hello
         /// The PUT body for Arlowe Audio Router with unsupported playback timings omitted.
         case sessions(Data)
+        case artwork(Data)
         case unreadable(String)
     }
 
@@ -106,6 +110,11 @@ enum NativeHost {
             guard let body = try? JSONSerialization.data(withJSONObject: ["sessions": sanitized], options: [.sortedKeys])
             else { return .unreadable("could not encode the sessions list") }
             return .sessions(body)
+        case "artwork":
+            guard message.count <= BrowserArtwork.maxArtworkMessageBytes else {
+                return .unreadable("artwork reply exceeds the native host's artwork limit")
+            }
+            return .artwork(message)
         default:
             return .unreadable("unknown message type \(type)")
         }

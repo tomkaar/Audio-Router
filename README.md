@@ -58,9 +58,9 @@ panel shows a notice with a button.
 [System players](https://arlowe.app/docs/permissions#system-players), like Podcasts and Safari, need no macOS permission.
 They're off by default, and Arlowe Audio Router asks before turning them on.
 
-**Nothing leaves your Mac**, except cover art downloaded over `https` and a once-a-day
-check against GitHub's public API for a newer release. No microphone, camera, contacts or access to your files.
-Routed audio is copied straight to the output device; nothing is recorded, saved or analysed.
+**Routed audio stays on your Mac.** Arlowe copies it straight to the output device without recording,
+saving or analysing it. The macOS app downloads cover art for Spotify's desktop player and checks
+GitHub's public API once a day for a newer release. No microphone, camera, contacts or access to your files.
 
 Full detail — what each permission is for, where to allow it, and what Arlowe Audio Router never needs — is in
 [Permissions and Privacy](https://arlowe.app/docs/permissions).

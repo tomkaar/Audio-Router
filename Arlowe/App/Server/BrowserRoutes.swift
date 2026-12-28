@@ -6,6 +6,7 @@ import Foundation
 //                                       browser. Open = the browser is connected; closed = it and its sessions go.
 //                                       Query: bundleID, name (the browser app, as the host found it).
 //   PUT    /v1/browsers/{id}/sessions   the browser's tab sessions, the whole list: body {"sessions": [...]}
+//   PUT    /v1/browsers/{id}/artwork    response to an artwork-request event with optional base64 image data
 //   POST   /v1/browsers/{id}/commands   a command for one tab: body {"tabId", "command", "position"?}
 //
 // `{id}` is made up by the host (a UUID), one per host process. The sessions show in `/v1/state` as
@@ -33,6 +34,14 @@ extension AppModel {
         case ("sessions", "PUT"):
             return putBrowserSessions(id: id, body: request.body)
         case ("sessions", _):
+            return .methodNotAllowed(allow: ["PUT"])
+        case ("artwork", "PUT"):
+            guard let reply = try? JSONDecoder().decode(BrowserArtwork.Reply.self, from: request.body) else {
+                return .error(.badRequest, code: "invalid_body", message: "Expected a browser artwork reply")
+            }
+            browsers.artwork.receive(reply, browserID: id)
+            return HTTPResponse(status: .noContent)
+        case ("artwork", _):
             return .methodNotAllowed(allow: ["PUT"])
         default:
             return .error(.notFound, code: "not_found", message: "No route for \(request.method) \(request.path)")

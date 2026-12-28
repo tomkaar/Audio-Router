@@ -1,6 +1,5 @@
 import AppKit
 import Foundation
-import Synchronization
 import Testing
 @testable import Arlowe
 
@@ -39,80 +38,21 @@ struct BrowserPanelTests {
         #expect(groups.map(\.id) == ["b", "Test"])
     }
 
-    @Test func artworkIsTheSmallestBigEnoughHTTPSImage() {
-        let art: [BrowserTabSession.Artwork] = [
-            .init(src: "https://x/640.jpg", sizes: "640x640"),
-            .init(src: "https://x/64.jpg", sizes: "64x64"),
-            .init(src: "https://x/300.jpg", sizes: "300x300"),
-            .init(src: "http://x/200.jpg", sizes: "200x200"),  // not https: never fetched
-        ]
-        #expect(BrowserPanel.bestArtwork(art, pixels: 128) == URL(string: "https://x/300.jpg"))
-        #expect(BrowserPanel.bestArtwork(art, pixels: 1000) == URL(string: "https://x/640.jpg"))  // none big enough
-        #expect(BrowserPanel.bestArtwork([.init(src: "https://x/a.png", sizes: nil)], pixels: 128) == URL(string: "https://x/a.png"))
-        #expect(BrowserPanel.bestArtwork([.init(src: "blob:https://x/1", sizes: "512x512")], pixels: 128) == nil)
-        #expect(BrowserPanel.bestArtwork([], pixels: 128) == nil)
-    }
-
-    @Test func sizeHints() {
-        #expect(BrowserPanel.largestSide("300x300") == 300)
-        #expect(BrowserPanel.largestSide("96x96 128x128") == 128)
-        #expect(BrowserPanel.largestSide("512X256") == 256)
-        #expect(BrowserPanel.largestSide("any") == nil)
-    }
-
     @Test func aTabAsAPlayer() {
-        let panelTab = BrowserPanel.Tab(browserID: "c1", bundleID: "com.google.Chrome", session: tab(7, "Video"))
-        let session = MediaSession(browserTab: panelTab, artworkURL: URL(string: "https://x/a.jpg"))
+        let artwork: [BrowserTabSession.Artwork] = [.init(src: "https://example.com/cover.jpg", sizes: "128x128")]
+        let panelTab = BrowserPanel.Tab(browserID: "c1", bundleID: "com.google.Chrome",
+                                        session: tab(7, "Video", artwork: artwork))
+        let session = MediaSession(browserTab: panelTab)
         #expect(session.bundleID == "com.google.Chrome")
         #expect(session.title == "Video" && session.artist == "Artist" && session.album == "Album")
         #expect(session.state == .playing)
         #expect(session.position == 30 && session.duration == 200)
         #expect(session.positionDate == Date(timeIntervalSince1970: 1000))
         #expect(session.trackID == "c1#7|Video")
+        #expect(session.artworkURL == nil)
 
-        let live = MediaSession(browserTab: .init(browserID: "c1", bundleID: nil, session: tab(8, isLive: true)), artworkURL: nil)
+        let live = MediaSession(browserTab: .init(browserID: "c1", bundleID: nil, session: tab(8, isLive: true)))
         #expect(live.duration == nil)  // no progress bar for a live stream
-    }
-
-    @Test func artworkIsDownloadedOncePerAddressAndOldOnesGo() async throws {
-        let fetches = Mutex(0)
-        let png = try #require(NSImage(size: NSSize(width: 1, height: 1), flipped: false) { _ in true }.tiffRepresentation)
-        let artwork = BrowserArtwork(capacity: 2) { _ in
-            fetches.withLock { $0 += 1 }
-            return png
-        }
-        let a = URL(string: "https://x/a")!, b = URL(string: "https://x/b")!, c = URL(string: "https://x/c")!
-        await artwork.load(a)
-        await artwork.load(a)
-        #expect(fetches.withLock { $0 } == 1)
-        #expect(artwork.images[a] != nil)
-        await artwork.load(b)
-        await artwork.load(c)
-        #expect(artwork.images[a] == nil)  // the oldest, beyond the capacity
-        #expect(artwork.images[b] != nil && artwork.images[c] != nil)
-    }
-
-    @Test func pixelBudgetAcceptsReasonableSizesAndRejectsHuge() {
-        #expect(BrowserArtwork.isWithinPixelBudget(width: 1, height: 1))
-        #expect(BrowserArtwork.isWithinPixelBudget(width: 640, height: 640))
-        #expect(BrowserArtwork.isWithinPixelBudget(width: 4096, height: 4096))      // exact cap
-        #expect(!BrowserArtwork.isWithinPixelBudget(width: 4097, height: 4096))     // one row over
-        #expect(!BrowserArtwork.isWithinPixelBudget(width: 10_000, height: 10_000)) // decoded bomb
-        #expect(!BrowserArtwork.isWithinPixelBudget(width: Int.max, height: 2))     // overflow-safe
-        #expect(!BrowserArtwork.isWithinPixelBudget(width: 0, height: 100))         // bogus zero
-        #expect(!BrowserArtwork.isWithinPixelBudget(width: -1, height: 100))        // bogus negative
-    }
-
-    @Test func loadStoresSmallImageAndSkipsUndecodableBytes() async throws {
-        let png = try #require(NSImage(size: NSSize(width: 1, height: 1), flipped: false) { _ in true }.tiffRepresentation)
-        let artwork = BrowserArtwork(capacity: 2) { url in
-            url.lastPathComponent == "bad" ? Data("not an image".utf8) : png
-        }
-        let good = URL(string: "https://x/good")!, bad = URL(string: "https://x/bad")!
-        await artwork.load(good)
-        await artwork.load(bad)
-        #expect(artwork.images[good] != nil)       // small image stored
-        #expect(artwork.images[bad] == nil)        // garbage bytes don't produce an image
     }
 
     @Test func eachBrowsersCollapsedStateIsRememberedOnItsOwn() {
@@ -137,6 +77,54 @@ struct BrowserPanelTests {
         try browsers.send(.seek(12), tabID: panelTab.session.tabID, to: panelTab.browserID)
         #expect(await events.next() == "event: command\ndata: {\"command\":\"seek\",\"position\":12,\"tabId\":7}\n\n")
     }
+
+    @Test func coverCacheRejectsInvalidImagesAndKeepsBoundedThumbnails() throws {
+        let session = tab(7, artwork: [.init(src: "https://example.com/cover.png", sizes: nil)])
+        let key = try #require(BrowserArtwork.Key(browserID: "chrome", session: session))
+        let cache = BrowserArtwork()
+        let invalid = try #require(cache.request(key))
+        cache.receive(.init(requestId: invalid, data: Data("invalid image".utf8)), browserID: "chrome")
+        #expect(cache.images.isEmpty)
+
+        let oversized = try #require(cache.request(key))
+        cache.receive(.init(requestId: oversized, data: Data(count: BrowserArtwork.maxImageBytes + 1)), browserID: "chrome")
+        #expect(cache.images.isEmpty)
+
+        let valid = try #require(cache.request(key))
+        #expect(cache.request(key) == nil)
+        let data = try png(width: 384)
+        cache.receive(.init(requestId: valid, data: data), browserID: "another-profile")
+        #expect(cache.images.isEmpty)
+        cache.receive(.init(requestId: valid, data: data), browserID: "chrome")
+        let image = try #require(cache.images[key])
+        #expect(image.size.width == 192)
+        #expect(cache.request(key) == nil)
+
+        cache.retain(browserID: "chrome", keys: [])
+        #expect(cache.images.isEmpty)
+    }
+
+    @Test func coverRequestUsesTheTabsStreamAndLateRepliesAreIgnored() async throws {
+        let browsers = BrowserSessions()
+        var events = browsers.connect(id: "chrome", bundleID: nil, name: nil).makeAsyncIterator()
+        _ = await events.next()
+        let session = tab(7, artwork: [.init(src: "https://example.com/cover.png", sizes: nil)])
+        try browsers.update(id: "chrome", sessions: [session])
+        let key = try #require(BrowserArtwork.Key(browserID: "chrome", session: session))
+        browsers.requestArtwork(key)
+
+        var parser = ServerSentEventParser()
+        let eventText = try #require(await events.next())
+        let event = try #require(parser.append(Data(eventText.utf8)).first)
+        #expect(event.name == "artwork-request")
+        let object = try #require(try JSONSerialization.jsonObject(with: Data(event.data.utf8)) as? [String: Any])
+        #expect(object["tabId"] as? Int == 7)
+        let requestID = try #require((object["requestId"] as? String).flatMap(UUID.init(uuidString:)))
+
+        try browsers.update(id: "chrome", sessions: [tab(7)])
+        browsers.artwork.receive(.init(requestId: requestID, data: try png(width: 16)), browserID: "chrome")
+        #expect(browsers.artwork.images.isEmpty)
+    }
 }
 
 extension APIRoutesTests {
@@ -148,4 +136,40 @@ extension APIRoutesTests {
         #expect(try call("POST", "/v1/browsers/test/commands", body: #"{"tabId":4,"command":"focus"}"#).status == .accepted)
         #expect(await events.next() == "event: command\ndata: {\"command\":\"focus\",\"tabId\":4}\n\n")
     }
+
+    @Test func browserArtworkIsAcceptedSeparatelyFromPlaybackState() async throws {
+        let stream = try #require(try call("GET", "/v1/browsers/test/commands").events)
+        var events = stream.makeAsyncIterator()
+        _ = await events.next()
+        let sessions = """
+            {"sessions":[{"tabId":4,"title":"Song","state":"playing","artwork":[{"src":"https://example.com/cover.png"}]}]}
+            """
+        #expect(try call("PUT", "/v1/browsers/test/sessions", body: sessions).status == .noContent)
+        let active = try #require(model.browsers.browsers["test"]?.sessions.first)
+        let key = try #require(BrowserArtwork.Key(browserID: "test", session: active))
+        model.browsers.requestArtwork(key)
+
+        var parser = ServerSentEventParser()
+        let eventText = try #require(await events.next())
+        let event = try #require(parser.append(Data(eventText.utf8)).first)
+        let object = try #require(try JSONSerialization.jsonObject(with: Data(event.data.utf8)) as? [String: Any])
+        let requestID = try #require(object["requestId"] as? String)
+        let image = try png(width: 32).base64EncodedString()
+        let reply = #"{"requestId":"\#(requestID)","data":"\#(image)"}"#
+        #expect(try call("PUT", "/v1/browsers/test/artwork", body: reply).status == .noContent)
+        #expect(model.browsers.artwork.images[key] != nil)
+        #expect(model.browsers.browsers["test"]?.sessions == [active])
+    }
+}
+
+@MainActor
+private func png(width: Int) throws -> Data {
+    let image = NSImage(size: NSSize(width: width, height: 16), flipped: false) { rect in
+        NSColor.red.setFill()
+        rect.fill()
+        return true
+    }
+    let tiff = try #require(image.tiffRepresentation)
+    let bitmap = try #require(NSBitmapImageRep(data: tiff))
+    return try #require(bitmap.representation(using: .png, properties: [:]))
 }

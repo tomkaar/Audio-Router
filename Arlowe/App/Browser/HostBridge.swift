@@ -40,6 +40,8 @@ final class HostBridge: Sendable {
     private let toExtension: @Sendable (Data) -> Void
     private let state = Mutex(State())
     private let sending = DispatchQueue(label: "com.tommyk.Arlowe.host.sessions")
+    private let sendingArtwork = DispatchQueue(label: "com.tommyk.Arlowe.host.artwork")
+    private let artworkSlots = DispatchSemaphore(value: BrowserArtwork.capacity)
 
     init(_ configuration: Configuration, toExtension: @escaping @Sendable (Data) -> Void) {
         self.configuration = configuration
@@ -69,6 +71,22 @@ final class HostBridge: Sendable {
     func submit(sessionsBody: Data) {
         state.withLock { $0.latestSessions = sessionsBody }
         sending.async { [self] in sendLatest() }
+    }
+
+    /// Artwork is disposable when disconnected, and its queue never delays playback updates.
+    func submit(artworkBody: Data) {
+        guard isConnected, artworkSlots.wait(timeout: .now()) == .success else { return }
+        sendingArtwork.async { [self] in
+            defer { artworkSlots.signal() }
+            guard isConnected, let body = BrowserArtwork.bodyForLocalAPI(artworkBody) else { return }
+            let target = "/v1/browsers/\(configuration.id)/artwork"
+            do {
+                let status = try UnixSocket.request("PUT", target, body: body, socketPath: configuration.socketPath)
+                if status != 204 { Log.browser.error("Native host: PUT artwork returned \(status)") }
+            } catch {
+                Log.browser.error("Native host: PUT artwork failed: \(String(describing: error), privacy: .public)")
+            }
+        }
     }
 
     // MARK: - Sessions
@@ -148,8 +166,8 @@ final class HostBridge: Sendable {
             Log.browser.info("Native host connected to Arlowe Audio Router as \(self.configuration.id, privacy: .public)")
             setConnected(true)
             sending.async { [self] in sendLatest() }  // Arlowe Audio Router may have restarted: give it the list again
-        case "command":
-            if let message = Self.extensionMessage(fromCommand: event.data) { toExtension(message) }
+        case "command", "artwork-request":
+            if let message = Self.extensionMessage(from: event.data, type: event.name) { toExtension(message) }
         default:
             break
         }
@@ -186,11 +204,10 @@ final class HostBridge: Sendable {
         value.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-._~"))) ?? ""
     }
 
-    /// A command event's data (`{"command":"next","tabId":12}`) as the extension's message: the same plus
-    /// `"type":"command"`. nil if it isn't a JSON object.
-    static func extensionMessage(fromCommand data: String) -> Data? {
+    /// Add the event's type to the JSON object sent to the extension.
+    static func extensionMessage(from data: String, type: String) -> Data? {
         guard var object = (try? JSONSerialization.jsonObject(with: Data(data.utf8))) as? [String: Any] else { return nil }
-        object["type"] = "command"
+        object["type"] = type
         return try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
     }
 

@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Synchronization
 import Testing
@@ -42,13 +43,14 @@ struct HostBridgeMessageTests {
     }
 
     @Test func commandsBecomeExtensionMessages() throws {
-        let message = try #require(HostBridge.extensionMessage(fromCommand: #"{"command":"seek","position":60,"tabId":12}"#))
+        let message = try #require(HostBridge.extensionMessage(from: #"{"command":"seek","position":60,"tabId":12}"#,
+                                                              type: "command"))
         let object = try #require(try JSONSerialization.jsonObject(with: message) as? [String: Any])
         #expect(object["type"] as? String == "command")
         #expect(object["command"] as? String == "seek")
         #expect(object["position"] as? Double == 60)
         #expect(object["tabId"] as? Int == 12)
-        #expect(HostBridge.extensionMessage(fromCommand: "not json") == nil)
+        #expect(HostBridge.extensionMessage(from: "not json", type: "command") == nil)
     }
 
     @Test func statusMessage() {
@@ -67,6 +69,7 @@ struct HostBridgeMessageTests {
 private final class FakeBrowserAPI {
     var streamRequests: [HTTPRequest] = []
     var puts: [Data] = []
+    var artworkPuts: [Data] = []
     var stream: AsyncStream<String>.Continuation?
 
     func handle(_ request: HTTPRequest) -> HTTPResponse {
@@ -77,6 +80,9 @@ private final class FakeBrowserAPI {
             stream = continuation
             continuation.yield(HTTPResponse.event("connected", data: #"{"id":"test"}"#))
             return .eventStream(events)
+        case "PUT" where request.pathSegments.last == "artwork":
+            artworkPuts.append(request.body)
+            return HTTPResponse(status: .noContent)
         case "PUT":
             puts.append(request.body)
             return HTTPResponse(status: .noContent)
@@ -139,6 +145,65 @@ struct HostBridgeTests {
 
         api.stream?.yield(HTTPResponse.event("command", data: #"{"command":"next","tabId":3}"#))
         #expect(await waitUntil { inbox.all.contains(#"{"command":"next","tabId":3,"type":"command"}"#) })
+    }
+
+    @Test func artworkRequestsAndRepliesUseTheBrowserConnection() async throws {
+        let server = makeServer()
+        try await server.start()
+        let bridge = makeBridge()
+        defer { bridge.stop(); server.stop() }
+        bridge.start()
+        #expect(await waitUntil { api.stream != nil && bridge.isConnected })
+
+        let request = #"{"requestId":"A0000000-0000-4000-8000-000000000001","tabId":3}"#
+        api.stream?.yield(HTTPResponse.event("artwork-request", data: request))
+        #expect(await waitUntil {
+            inbox.all.contains(#"{"requestId":"A0000000-0000-4000-8000-000000000001","tabId":3,"type":"artwork-request"}"#)
+        })
+
+        let reply = Data(#"{"type":"artwork","requestId":"A0000000-0000-4000-8000-000000000001","data":null}"#.utf8)
+        guard case .artwork(let body) = NativeHost.parse(reply) else {
+            Issue.record("expected an artwork reply")
+            return
+        }
+        bridge.submit(artworkBody: body)
+        #expect(await waitUntil { api.artworkPuts == [reply] })
+        #expect(api.puts.isEmpty)
+
+        let largeImage = try coverFixture()
+        #expect(largeImage.count > BrowserArtwork.maxImageBytes)
+        #expect(largeImage.count <= BrowserArtwork.maxDownloadBytes)
+        let largeReply = Data(#"{"type":"artwork","requestId":"A0000000-0000-4000-8000-000000000001","data":"\#(largeImage.base64EncodedString())"}"#.utf8)
+        guard case .artwork(let largeBody) = NativeHost.parse(largeReply) else {
+            Issue.record("expected the native host to accept a larger cover")
+            return
+        }
+        bridge.submit(artworkBody: largeBody)
+        #expect(await waitUntil { api.artworkPuts.count == 2 })
+
+        let forwarded = try #require(api.artworkPuts.last)
+        #expect(forwarded.count <= HTTPRequestParser.maxBodyBytes)
+        let decoded = try JSONDecoder().decode(BrowserArtwork.Reply.self, from: forwarded)
+        #expect(decoded.requestId.uuidString == "A0000000-0000-4000-8000-000000000001")
+        let data = try #require(decoded.data)
+        #expect(data.count <= BrowserArtwork.maxImageBytes)
+        let rep = try #require(NSBitmapImageRep(data: data))
+        #expect(max(rep.pixelsWide, rep.pixelsHigh) <= 192)
+    }
+
+    private func coverFixture() throws -> Data {
+        let bitmap = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 256, pixelsHigh: 256,
+                                                   bitsPerSample: 8, samplesPerPixel: 3, hasAlpha: false,
+                                                   isPlanar: false, colorSpaceName: .deviceRGB,
+                                                   bytesPerRow: 0, bitsPerPixel: 0))
+        let pixels = try #require(bitmap.bitmapData)
+        // A detailed image keeps the PNG larger than the local relay limit.
+        var value: UInt32 = 1
+        for index in 0..<bitmap.bytesPerPlane {
+            value = (value &* 1_664_525) &+ 1_013_904_223
+            pixels[index] = UInt8(truncatingIfNeeded: value >> 24)
+        }
+        return try #require(bitmap.representation(using: .png, properties: [:]))
     }
 
     @Test func reconnectsAfterArloweRestartsAndResendsTheSessions() async throws {
