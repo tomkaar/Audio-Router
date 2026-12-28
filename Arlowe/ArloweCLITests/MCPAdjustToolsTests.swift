@@ -9,13 +9,16 @@ struct MCPAdjustToolsTests {
 
     // MARK: - Fake client plumbing
 
-    /// Records every `put` call. `put` returns the pre-baked `responseBody` the test supplies, or raises the given
-    /// error.
+    /// Records every `put` and `delete` call. `put` returns the pre-baked `responseBody` the test supplies, or
+    /// raises the given error.
     final class FakePut: @unchecked Sendable {
         struct Call: Equatable { let path: String; let body: Data }
+        struct Delete: Equatable { let path: String }
         var calls: [Call] = []
+        var deletes: [Delete] = []
         var responseBody: Data = Data("{}".utf8)
         var error: Error?
+        var deleteError: Error?
     }
 
     private static func rule(bundleId: String, deviceName: String = "Speakers", volume: Double = 1.0, muted: Bool = false) -> API.Rule {
@@ -31,14 +34,19 @@ struct MCPAdjustToolsTests {
         API.Device(uid: uid, name: name, systemName: name, transport: "built-in", isDefault: isDefault, volume: 0.5, muted: false, isHidden: false)
     }
 
-    private static func state(rules: [API.Rule] = [], devices: [API.Device] = [], inputDevices: [API.Device] = []) -> API.State {
+    private static func state(
+        rules: [API.Rule] = [],
+        devices: [API.Device] = [],
+        inputDevices: [API.Device] = [],
+        hiddenInputs: [API.HiddenDevice] = []
+    ) -> API.State {
         API.State(
             version: "0.1.0", permission: "granted", devices: devices, apps: [],
             rules: rules, systemVolume: devices.first { $0.isDefault }.map {
                 API.SystemVolume(deviceUID: $0.uid, deviceName: $0.name, volume: 0.6, muted: false)
             }, activeAudioDevice: nil, hiddenDevices: [],
             settings: API.Settings(showVolumeHUD: false, volumeHUDPosition: .topRight, mcp: MCPSettings(enabled: true, adjust: true)),
-            inputDevices: inputDevices, hiddenInputs: [], browserSessions: []
+            inputDevices: inputDevices, hiddenInputs: hiddenInputs, browserSessions: []
         )
     }
 
@@ -51,6 +59,10 @@ struct MCPAdjustToolsTests {
                     fake.calls.append(.init(path: path, body: body))
                     if let error = fake.error { throw error }
                     return fake.responseBody
+                },
+                delete: { path in
+                    fake.deletes.append(.init(path: path))
+                    if let error = fake.deleteError { throw error }
                 }
             )
         )
@@ -272,5 +284,72 @@ struct MCPAdjustToolsTests {
             context: ctx, arguments: .init(deviceUID: "i1", volume: 1.2, muted: nil))
         #expect(result.isError)
         #expect(fake.calls.isEmpty)
+    }
+
+    // MARK: - hide_input
+
+    @Test func hideInputPutsAgainstHiddenInputsPath() async throws {
+        let fake = FakePut()
+        let input = Self.device(uid: "i1", name: "USB Mic")
+        fake.responseBody = try JSONEncoder().encode(
+            API.HiddenDevice(deviceUID: "i1", deviceName: "USB Mic", isConnected: true))
+        let ctx = Self.context(state: Self.state(inputDevices: [input]), fake: fake)
+
+        let result = await HideInputTool.run(context: ctx, arguments: .init(deviceUID: "i1"))
+
+        #expect(!result.isError)
+        #expect(fake.calls[0].path == "/v1/hidden-inputs/i1")
+        #expect(fake.calls[0].body.isEmpty)
+        let text = text(of: result.content[0])
+        #expect(text.contains("Hid input USB Mic"))
+    }
+
+    @Test func hideInputAcceptsAlreadyHiddenUID() async throws {
+        let fake = FakePut()
+        let hidden = API.HiddenDevice(deviceUID: "i2", deviceName: "Old Mic", isConnected: false)
+        fake.responseBody = try JSONEncoder().encode(hidden)
+        let ctx = Self.context(state: Self.state(hiddenInputs: [hidden]), fake: fake)
+
+        let result = await HideInputTool.run(context: ctx, arguments: .init(deviceUID: "i2"))
+        #expect(!result.isError)
+        #expect(fake.calls[0].path == "/v1/hidden-inputs/i2")
+    }
+
+    @Test func hideInputRejectsUnknownUID() async {
+        let fake = FakePut()
+        let ctx = Self.context(state: Self.state(inputDevices: [Self.device(uid: "i1", name: "Mic")]), fake: fake)
+
+        let result = await HideInputTool.run(context: ctx, arguments: .init(deviceUID: "nope"))
+        #expect(result.isError)
+        let text = text(of: result.content[0])
+        #expect(text.contains(MCPToolResult.ErrorCode.unknownDevice.rawValue))
+        #expect(text.contains("list_input_devices"))
+        #expect(fake.calls.isEmpty)
+    }
+
+    // MARK: - show_input
+
+    @Test func showInputDeletesFromHiddenInputsPath() async {
+        let fake = FakePut()
+        let hidden = API.HiddenDevice(deviceUID: "i1", deviceName: "USB Mic", isConnected: true)
+        let ctx = Self.context(state: Self.state(hiddenInputs: [hidden]), fake: fake)
+
+        let result = await ShowInputTool.run(context: ctx, arguments: .init(deviceUID: "i1"))
+
+        #expect(!result.isError)
+        #expect(fake.deletes == [.init(path: "/v1/hidden-inputs/i1")])
+        let text = text(of: result.content[0])
+        #expect(text.contains("Showed input USB Mic"))
+    }
+
+    @Test func showInputRejectsUIDThatIsNotHidden() async {
+        let fake = FakePut()
+        let ctx = Self.context(state: Self.state(inputDevices: [Self.device(uid: "i1", name: "Mic")]), fake: fake)
+
+        let result = await ShowInputTool.run(context: ctx, arguments: .init(deviceUID: "i1"))
+        #expect(result.isError)
+        let text = text(of: result.content[0])
+        #expect(text.contains(MCPToolResult.ErrorCode.unknownDevice.rawValue))
+        #expect(fake.deletes.isEmpty)
     }
 }

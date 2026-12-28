@@ -41,6 +41,8 @@ enum MCPToolRegistry {
         case SetSystemVolumeTool.name: return await SetSystemVolumeTool.register(on: server, live: live)
         case SetDeviceVolumeTool.name: return await SetDeviceVolumeTool.register(on: server, live: live)
         case SetInputVolumeTool.name: return await SetInputVolumeTool.register(on: server, live: live)
+        case HideInputTool.name: return await HideInputTool.register(on: server, live: live)
+        case ShowInputTool.name: return await ShowInputTool.register(on: server, live: live)
         case SetApplicationOutputTool.name: return await SetApplicationOutputTool.register(on: server, live: live)
         case ClearApplicationOutputTool.name: return await ClearApplicationOutputTool.register(on: server, live: live)
         case SetDefaultOutputTool.name: return await SetDefaultOutputTool.register(on: server, live: live)
@@ -63,6 +65,8 @@ enum MCPToolRegistry {
         SetSystemVolumeTool.name,
         SetDeviceVolumeTool.name,
         SetInputVolumeTool.name,
+        HideInputTool.name,
+        ShowInputTool.name,
         SetApplicationOutputTool.name,
         ClearApplicationOutputTool.name,
         SetDefaultOutputTool.name,
@@ -84,6 +88,8 @@ enum MCPToolRegistry {
         case SetSystemVolumeTool.name: return SetSystemVolumeTool.tool
         case SetDeviceVolumeTool.name: return SetDeviceVolumeTool.tool
         case SetInputVolumeTool.name: return SetInputVolumeTool.tool
+        case HideInputTool.name: return HideInputTool.tool
+        case ShowInputTool.name: return ShowInputTool.tool
         case SetApplicationOutputTool.name: return SetApplicationOutputTool.tool
         case ClearApplicationOutputTool.name: return ClearApplicationOutputTool.tool
         case SetDefaultOutputTool.name: return SetDefaultOutputTool.tool
@@ -130,6 +136,8 @@ enum MCPToolRegistry {
                 SetSystemVolumeTool.name,
                 SetDeviceVolumeTool.name,
                 SetInputVolumeTool.name,
+                HideInputTool.name,
+                ShowInputTool.name,
             ])
         }
         if settings.route {

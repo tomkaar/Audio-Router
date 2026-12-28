@@ -1,0 +1,64 @@
+import Foundation
+import MCP
+
+/// `hide_input`: leave an input device out of the panel's pickers (phase 12). Mirrors `arlowe inputs hide` — hides
+/// only the input side: a device with a speaker too stays among the outputs, and the default input stays listed
+/// while it's the default. Already-hidden is a no-op.
+enum HideInputTool {
+    static let name = "hide_input"
+
+    struct Arguments: Decodable, Sendable {
+        let deviceUID: String
+    }
+
+    struct Payload: Encodable, Sendable {
+        let deviceUID: String
+        let deviceName: String?
+        let isConnected: Bool
+    }
+
+    static func run(context: MCPToolContext, arguments: Arguments) async -> CallTool.Result {
+        await MCPToolResult.withApp(context) {
+            let state = try await context.appClient.fetchState()
+            let knownConnected = state.inputDevices.contains { $0.uid == arguments.deviceUID }
+            let knownHidden = state.hiddenInputs.contains { $0.deviceUID == arguments.deviceUID }
+            guard knownConnected || knownHidden else {
+                return MCPToolResult.failure(
+                    .unknownDevice,
+                    summary: "No input device with UID '\(arguments.deviceUID)'.",
+                    hint: "Call list_input_devices to see the current UIDs."
+                )
+            }
+            let responseData = try await context.appClient.put("/v1/hidden-inputs/\(percentEncode(arguments.deviceUID))", Data())
+            let hidden = try JSONDecoder().decode(API.HiddenDevice.self, from: responseData)
+            let name = hidden.deviceName ?? hidden.deviceUID
+            return MCPToolResult.ok(
+                summary: "Hid input \(name) from the pickers.",
+                payload: Payload(deviceUID: hidden.deviceUID, deviceName: hidden.deviceName, isConnected: hidden.isConnected)
+            )
+        }
+    }
+
+    static let tool = Tool(
+        name: name,
+        description: """
+            Hide an input device (microphone) from the panel's pickers. Only the input side is hidden: a \
+            device with a speaker too stays among the outputs. The default input stays visible while it's \
+            the default. Validates the deviceUID against list_input_devices and the hidden-inputs list.
+            """,
+        inputSchema: [
+            "type": "object",
+            "properties": ["deviceUID": ["type": "string", "description": "An input device UID from list_input_devices."]],
+            "required": ["deviceUID"],
+            "additionalProperties": false,
+        ],
+        annotations: [.idempotent, .nonDestructive]
+    )
+
+    static func register(on server: Server, live: MCPLiveContext) async -> Server.ToolRegistration {
+        return await server.addTool(tool, arguments: Arguments.self) { args, _ in
+            if let revoked = live.tierGuard(for: name) { return revoked }
+            return await run(context: live.current, arguments: args)
+        }
+    }
+}
