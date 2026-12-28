@@ -352,4 +352,60 @@ struct MCPAdjustToolsTests {
         #expect(text.contains(MCPToolResult.ErrorCode.unknownDevice.rawValue))
         #expect(fake.deletes.isEmpty)
     }
+
+    // MARK: - rename_device
+
+    @Test func renameDevicePutsNameForOutput() async throws {
+        let fake = FakePut()
+        let output = Self.device(uid: "u1", name: "Desk Speakers")
+        fake.responseBody = try JSONEncoder().encode(output)
+        let ctx = Self.context(state: Self.state(devices: [output]), fake: fake)
+
+        let result = await RenameDeviceTool.run(context: ctx, arguments: .init(deviceUID: "u1", name: "Desk Speakers"))
+
+        #expect(!result.isError)
+        #expect(fake.calls[0].path == "/v1/devices/u1/name")
+        let bodyJSON = try JSONDecoder().decode(API.PutDeviceName.self, from: fake.calls[0].body)
+        #expect(bodyJSON.name == "Desk Speakers")
+        #expect(text(of: result.content[0]).contains("Renamed device to Desk Speakers"))
+    }
+
+    @Test func renameDevicePutsNameForInputSide() async throws {
+        let fake = FakePut()
+        let input = Self.device(uid: "i1", name: "Studio Mic")
+        fake.responseBody = try JSONEncoder().encode(input)
+        let ctx = Self.context(state: Self.state(inputDevices: [input]), fake: fake)
+
+        let result = await RenameDeviceTool.run(context: ctx, arguments: .init(deviceUID: "i1", name: "Studio Mic"))
+
+        #expect(!result.isError)
+        #expect(fake.calls[0].path == "/v1/devices/i1/name")
+        #expect(text(of: result.content[0]).contains("Renamed input to Studio Mic"))
+    }
+
+    @Test func renameDeviceDeletesWhenNameIsNil() async {
+        let fake = FakePut()
+        let output = API.Device(uid: "u1", name: "User Name", systemName: "MacBook Speakers",
+                                transport: "built-in", isDefault: true, volume: 0.5, muted: false, isHidden: false)
+        let ctx = Self.context(state: Self.state(devices: [output]), fake: fake)
+
+        let result = await RenameDeviceTool.run(context: ctx, arguments: .init(deviceUID: "u1", name: nil))
+
+        #expect(!result.isError)
+        #expect(fake.deletes == [.init(path: "/v1/devices/u1/name")])
+        #expect(fake.calls.isEmpty)
+        #expect(text(of: result.content[0]).contains("Reset device"))
+        #expect(text(of: result.content[0]).contains("MacBook Speakers"))
+    }
+
+    @Test func renameDeviceRejectsUnknownUID() async {
+        let fake = FakePut()
+        let ctx = Self.context(state: Self.state(devices: [Self.device(uid: "u1", name: "Speakers")]), fake: fake)
+
+        let result = await RenameDeviceTool.run(context: ctx, arguments: .init(deviceUID: "nope", name: "X"))
+        #expect(result.isError)
+        #expect(text(of: result.content[0]).contains(MCPToolResult.ErrorCode.unknownDevice.rawValue))
+        #expect(fake.calls.isEmpty)
+        #expect(fake.deletes.isEmpty)
+    }
 }

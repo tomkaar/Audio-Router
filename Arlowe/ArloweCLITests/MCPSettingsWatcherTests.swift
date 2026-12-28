@@ -61,8 +61,8 @@ struct MCPSettingsLiveTests {
         let both = MCPToolRegistry.advertisedNames(for: MCPSettings(enabled: true, observe: true, adjust: true))
 
         #expect(noTiers.count == 1)
-        #expect(observe.count == 5)
-        #expect(both.count == 9)
+        #expect(observe.count == 6)
+        #expect(both.count == 14)
         // The reconcile step will remove the (observe ∖ both) and add the (both ∖ observe) sets.
         let removed = Set(observe).subtracting(Set(both))
         let added = Set(both).subtracting(Set(observe))

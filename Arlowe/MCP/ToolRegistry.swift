@@ -43,6 +43,7 @@ enum MCPToolRegistry {
         case SetInputVolumeTool.name: return await SetInputVolumeTool.register(on: server, live: live)
         case HideInputTool.name: return await HideInputTool.register(on: server, live: live)
         case ShowInputTool.name: return await ShowInputTool.register(on: server, live: live)
+        case RenameDeviceTool.name: return await RenameDeviceTool.register(on: server, live: live)
         case SetApplicationOutputTool.name: return await SetApplicationOutputTool.register(on: server, live: live)
         case ClearApplicationOutputTool.name: return await ClearApplicationOutputTool.register(on: server, live: live)
         case SetDefaultOutputTool.name: return await SetDefaultOutputTool.register(on: server, live: live)
@@ -67,6 +68,7 @@ enum MCPToolRegistry {
         SetInputVolumeTool.name,
         HideInputTool.name,
         ShowInputTool.name,
+        RenameDeviceTool.name,
         SetApplicationOutputTool.name,
         ClearApplicationOutputTool.name,
         SetDefaultOutputTool.name,
@@ -90,6 +92,7 @@ enum MCPToolRegistry {
         case SetInputVolumeTool.name: return SetInputVolumeTool.tool
         case HideInputTool.name: return HideInputTool.tool
         case ShowInputTool.name: return ShowInputTool.tool
+        case RenameDeviceTool.name: return RenameDeviceTool.tool
         case SetApplicationOutputTool.name: return SetApplicationOutputTool.tool
         case ClearApplicationOutputTool.name: return ClearApplicationOutputTool.tool
         case SetDefaultOutputTool.name: return SetDefaultOutputTool.tool
@@ -138,6 +141,7 @@ enum MCPToolRegistry {
                 SetInputVolumeTool.name,
                 HideInputTool.name,
                 ShowInputTool.name,
+                RenameDeviceTool.name,
             ])
         }
         if settings.route {
