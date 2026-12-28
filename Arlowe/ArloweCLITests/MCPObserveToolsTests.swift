@@ -26,7 +26,12 @@ struct MCPObserveToolsTests {
         )
     }
 
-    private static func sampleState(apps: [API.App] = [], rules: [API.Rule] = [], devices: [API.Device] = []) -> API.State {
+    private static func sampleState(
+        apps: [API.App] = [],
+        rules: [API.Rule] = [],
+        devices: [API.Device] = [],
+        inputDevices: [API.Device] = []
+    ) -> API.State {
         API.State(
             version: "0.1.0",
             permission: "granted",
@@ -39,7 +44,7 @@ struct MCPObserveToolsTests {
             activeAudioDevice: nil,
             hiddenDevices: [],
             settings: API.Settings(showVolumeHUD: false, volumeHUDPosition: .topRight, mcp: MCPSettings(enabled: true, observe: true)),
-            inputDevices: [],
+            inputDevices: inputDevices,
             hiddenInputs: [],
             browserSessions: []
         )
@@ -120,6 +125,34 @@ struct MCPObserveToolsTests {
 
     @Test func listAudioDevicesReturnsNotRunning() async {
         let result = await ListAudioDevicesTool.run(context: Self.notRunningContext())
+        #expect(result.isError)
+    }
+
+    // MARK: - list_input_devices
+
+    @Test func listInputDevicesFlagsDefaultAndHidden() async throws {
+        let state = Self.sampleState(inputDevices: [
+            Self.device(uid: "i1", name: "MacBook Microphone", isDefault: true),
+            Self.device(uid: "i2", name: "Hidden USB Mic", isHidden: true, volume: nil, transport: "usb"),
+        ])
+        let result = await ListInputDevicesTool.run(context: Self.context(state: state))
+        #expect(!result.isError)
+        let text = text(of: result.content[0])
+        #expect(text.contains("2 input devices"))
+        #expect(text.contains("default: MacBook Microphone"))
+        #expect(text.contains("\"isHidden\":true"))
+        #expect(text.contains("\"transport\":\"usb\""))
+    }
+
+    @Test func listInputDevicesReportsNoDefaultWhenMissing() async throws {
+        let state = Self.sampleState(inputDevices: [Self.device(uid: "i1", name: "Mic")])
+        let result = await ListInputDevicesTool.run(context: Self.context(state: state))
+        #expect(!result.isError)
+        #expect(text(of: result.content[0]).contains("default: none"))
+    }
+
+    @Test func listInputDevicesReturnsNotRunning() async {
+        let result = await ListInputDevicesTool.run(context: Self.notRunningContext())
         #expect(result.isError)
     }
 

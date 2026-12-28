@@ -15,7 +15,7 @@ struct MCPToolRegistryTests {
         #expect(MCPToolRegistry.advertisedNames(for: allOn).contains(GetPermissionsTool.name))
     }
 
-    @Test func observeTierAddsTheFourObserveTools() {
+    @Test func observeTierAddsTheFiveObserveTools() {
         let observe = MCPSettings(enabled: true, observe: true)
         let names = MCPToolRegistry.advertisedNames(for: observe)
         #expect(names == [
@@ -23,6 +23,7 @@ struct MCPToolRegistryTests {
             GetAudioStateTool.name,
             ListApplicationsTool.name,
             ListAudioDevicesTool.name,
+            ListInputDevicesTool.name,
             GetApplicationTool.name,
         ])
     }
@@ -50,7 +51,7 @@ struct MCPToolRegistryTests {
 
     @Test func allTiersOnAdvertisesEveryTool() {
         let all = MCPSettings(enabled: true, observe: true, adjust: true, route: true)
-        #expect(MCPToolRegistry.advertisedNames(for: all).count == 12)
+        #expect(MCPToolRegistry.advertisedNames(for: all).count == 13)
     }
 
     @Test func getPermissionsPayloadReportsCurrentTiers() {

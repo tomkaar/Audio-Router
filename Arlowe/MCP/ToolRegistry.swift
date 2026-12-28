@@ -34,6 +34,7 @@ enum MCPToolRegistry {
         case GetAudioStateTool.name: return await GetAudioStateTool.register(on: server, live: live)
         case ListApplicationsTool.name: return await ListApplicationsTool.register(on: server, live: live)
         case ListAudioDevicesTool.name: return await ListAudioDevicesTool.register(on: server, live: live)
+        case ListInputDevicesTool.name: return await ListInputDevicesTool.register(on: server, live: live)
         case GetApplicationTool.name: return await GetApplicationTool.register(on: server, live: live)
         case SetApplicationVolumeTool.name: return await SetApplicationVolumeTool.register(on: server, live: live)
         case SetApplicationMuteTool.name: return await SetApplicationMuteTool.register(on: server, live: live)
@@ -53,6 +54,7 @@ enum MCPToolRegistry {
         GetAudioStateTool.name,
         ListApplicationsTool.name,
         ListAudioDevicesTool.name,
+        ListInputDevicesTool.name,
         GetApplicationTool.name,
         SetApplicationVolumeTool.name,
         SetApplicationMuteTool.name,
@@ -71,6 +73,7 @@ enum MCPToolRegistry {
         case GetAudioStateTool.name: return GetAudioStateTool.tool
         case ListApplicationsTool.name: return ListApplicationsTool.tool
         case ListAudioDevicesTool.name: return ListAudioDevicesTool.tool
+        case ListInputDevicesTool.name: return ListInputDevicesTool.tool
         case GetApplicationTool.name: return GetApplicationTool.tool
         case SetApplicationVolumeTool.name: return SetApplicationVolumeTool.tool
         case SetApplicationMuteTool.name: return SetApplicationMuteTool.tool
@@ -110,6 +113,7 @@ enum MCPToolRegistry {
                 GetAudioStateTool.name,
                 ListApplicationsTool.name,
                 ListAudioDevicesTool.name,
+                ListInputDevicesTool.name,
                 GetApplicationTool.name,
             ])
         }
