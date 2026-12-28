@@ -31,14 +31,14 @@ struct MCPAdjustToolsTests {
         API.Device(uid: uid, name: name, systemName: name, transport: "built-in", isDefault: isDefault, volume: 0.5, muted: false, isHidden: false)
     }
 
-    private static func state(rules: [API.Rule] = [], devices: [API.Device] = []) -> API.State {
+    private static func state(rules: [API.Rule] = [], devices: [API.Device] = [], inputDevices: [API.Device] = []) -> API.State {
         API.State(
             version: "0.1.0", permission: "granted", devices: devices, apps: [],
             rules: rules, systemVolume: devices.first { $0.isDefault }.map {
                 API.SystemVolume(deviceUID: $0.uid, deviceName: $0.name, volume: 0.6, muted: false)
             }, activeAudioDevice: nil, hiddenDevices: [],
             settings: API.Settings(showVolumeHUD: false, volumeHUDPosition: .topRight, mcp: MCPSettings(enabled: true, adjust: true)),
-            inputDevices: [], hiddenInputs: [], browserSessions: []
+            inputDevices: inputDevices, hiddenInputs: [], browserSessions: []
         )
     }
 
@@ -207,5 +207,70 @@ struct MCPAdjustToolsTests {
             context: ctx, arguments: .init(deviceUID: "u1", volume: nil, muted: nil))
         #expect(result.isError)
         #expect(text(of: result.content[0]).contains(MCPToolResult.ErrorCode.invalidVolume.rawValue))
+    }
+
+    // MARK: - set_input_volume
+
+    @Test func setInputVolumeSendsPutAgainstValidatedUID() async throws {
+        let fake = FakePut()
+        let input = Self.device(uid: "i1", name: "MacBook Microphone")
+        fake.responseBody = try JSONEncoder().encode(input)
+        let ctx = Self.context(state: Self.state(inputDevices: [input]), fake: fake)
+
+        let result = await SetInputVolumeTool.run(
+            context: ctx, arguments: .init(deviceUID: "i1", volume: 0.7, muted: nil))
+
+        #expect(!result.isError)
+        #expect(fake.calls[0].path == "/v1/input-devices/i1/volume")
+        #expect(text(of: result.content[0]).contains("gain 50%")) // from the device fixture (0.5)
+    }
+
+    @Test func setInputVolumePercentEncodesTheUID() async throws {
+        let fake = FakePut()
+        let input = API.Device(uid: "AppleUSBAudio:Shure, Inc.:MV7:1", name: "MV7",
+                               systemName: "MV7", transport: "usb", isDefault: false,
+                               volume: 0.5, muted: false, isHidden: false)
+        fake.responseBody = try JSONEncoder().encode(input)
+        let ctx = Self.context(state: Self.state(inputDevices: [input]), fake: fake)
+
+        _ = await SetInputVolumeTool.run(
+            context: ctx, arguments: .init(deviceUID: input.uid, volume: 0.6, muted: nil))
+
+        #expect(fake.calls[0].path.contains("/v1/input-devices/"))
+        #expect(fake.calls[0].path.hasSuffix("/volume"))
+        #expect(!fake.calls[0].path.contains(" ")) // spaces encoded
+        #expect(fake.calls[0].path.contains("%20"))
+    }
+
+    @Test func setInputVolumeRejectsUnknownDeviceBeforeTouchingApp() async {
+        let fake = FakePut()
+        let ctx = Self.context(state: Self.state(inputDevices: [Self.device(uid: "i1", name: "Mic")]), fake: fake)
+
+        let result = await SetInputVolumeTool.run(
+            context: ctx, arguments: .init(deviceUID: "nope", volume: 0.5, muted: nil))
+        #expect(result.isError)
+        #expect(text(of: result.content[0]).contains(MCPToolResult.ErrorCode.unknownDevice.rawValue))
+        #expect(text(of: result.content[0]).contains("list_input_devices"))
+        #expect(fake.calls.isEmpty)
+    }
+
+    @Test func setInputVolumeRequiresVolumeOrMuted() async {
+        let fake = FakePut()
+        let ctx = Self.context(state: Self.state(inputDevices: [Self.device(uid: "i1", name: "Mic")]), fake: fake)
+
+        let result = await SetInputVolumeTool.run(
+            context: ctx, arguments: .init(deviceUID: "i1", volume: nil, muted: nil))
+        #expect(result.isError)
+        #expect(text(of: result.content[0]).contains(MCPToolResult.ErrorCode.invalidVolume.rawValue))
+    }
+
+    @Test func setInputVolumeRejectsOutOfRange() async {
+        let fake = FakePut()
+        let ctx = Self.context(state: Self.state(inputDevices: [Self.device(uid: "i1", name: "Mic")]), fake: fake)
+
+        let result = await SetInputVolumeTool.run(
+            context: ctx, arguments: .init(deviceUID: "i1", volume: 1.2, muted: nil))
+        #expect(result.isError)
+        #expect(fake.calls.isEmpty)
     }
 }

@@ -28,7 +28,7 @@ struct MCPToolRegistryTests {
         ])
     }
 
-    @Test func adjustTierAddsTheFourAdjustTools() {
+    @Test func adjustTierAddsTheFiveAdjustTools() {
         let adjust = MCPSettings(enabled: true, adjust: true)
         #expect(MCPToolRegistry.advertisedNames(for: adjust) == [
             GetPermissionsTool.name,
@@ -36,6 +36,7 @@ struct MCPToolRegistryTests {
             SetApplicationMuteTool.name,
             SetSystemVolumeTool.name,
             SetDeviceVolumeTool.name,
+            SetInputVolumeTool.name,
         ])
     }
 
@@ -51,7 +52,7 @@ struct MCPToolRegistryTests {
 
     @Test func allTiersOnAdvertisesEveryTool() {
         let all = MCPSettings(enabled: true, observe: true, adjust: true, route: true)
-        #expect(MCPToolRegistry.advertisedNames(for: all).count == 13)
+        #expect(MCPToolRegistry.advertisedNames(for: all).count == 14)
     }
 
     @Test func getPermissionsPayloadReportsCurrentTiers() {
