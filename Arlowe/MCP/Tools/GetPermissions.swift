@@ -25,10 +25,8 @@ enum GetPermissionsTool {
 
     static func register(on server: Server, live: MCPLiveContext) async -> Server.ToolRegistration {
         return await server.addTool(tool) { _, _ in
-            // Read settings on every call (CWE-367 defence): if the user flipped a tier between
-            // `tools/list` and now, the payload still reflects the current truth, so the model is told
-            // what's really allowed rather than what was allowed at registration time.
-            let settings = live.current.settings
+            let settings = live.authorizationSettings
+            if let refused = MCPLiveContext.tierGuard(for: name, settings: settings) { return refused }
             let output = payload(for: settings)
             let summary = humanSummary(for: settings)
             let encoded = try JSONEncoder.pretty.encode(output)
@@ -44,8 +42,7 @@ enum GetPermissionsTool {
     /// The structured payload returned from both the tool and tier previews. Shape kept stable: adding fields is OK,
     /// renaming the ones below will break prompts that reference them.
     struct Payload: Encodable, Sendable, Equatable {
-        /// Whether MCP is on at all. When `false`, `arlowe mcp serve` wouldn't normally be running — but if an older
-        /// MCP client kept a handle open across a disable, the server will still report the current state here.
+        /// Whether MCP is on at all. This is also used by the local CLI permission preview.
         let enabled: Bool
         /// Per-tier status, each with the user-facing name of the switch the model should ask the user to toggle.
         let tiers: [TierStatus]

@@ -2,15 +2,24 @@ import Foundation
 import Testing
 @testable import arlowe_cli
 
-/// Settings-driven live updates (Phase 16.10). The DispatchSource-backed `MCPSettingsWatcher` itself is covered by
-/// a manual end-to-end check against the real binary — its correctness depends on kqueue timing, which flakes in
-/// a unit-test harness. Here we exercise the pieces the server composes on top of it: reading settings off disk
-/// after a change, and the live-context handoff.
+/// Settings-driven live updates and the watcher's startup signal.
 struct MCPSettingsLiveTests {
 
     private func scratchURL() -> URL {
         FileManager.default.temporaryDirectory
             .appending(path: "arlowe-live-\(UUID().uuidString.prefix(8))", directoryHint: .isDirectory)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func watcherSignalsReadinessAndThenChanges() async throws {
+        let dir = scratchURL()
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appending(path: "settings.json")
+        var events = MCPSettingsWatcher(url: file).stream().makeAsyncIterator()
+        try #require(await events.next() != nil)
+
+        try Data("{}".utf8).write(to: file, options: .atomic)
+        #expect(await events.next() != nil)
     }
 
     @Test func liveContextReturnsLatestUpdate() {

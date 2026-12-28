@@ -10,7 +10,7 @@ import MCP
 /// write/rename of `settings.json`. On each event we re-read the `mcp` sub-object, diff against the current
 /// registrations, remove tools whose tier is now off and add tools whose tier is now on. The SDK auto-emits
 /// `notifications/tools/list_changed` on every add/remove because the server was created with
-/// `tools.listChanged: true`. A tier-flip settles to the model within one file-write + ~50ms re-open window.
+/// `tools.listChanged: true`. Each tool checks disk permissions before doing work.
 enum MCPServer {
     static func run(context initial: MCPToolContext) async throws {
         MCPLog.info("arlowe mcp serve starting, version \(CLIVersion.current)")
@@ -21,41 +21,30 @@ enum MCPServer {
             capabilities: .init(tools: .init(listChanged: true))
         )
 
-        // Start the settings watcher BEFORE registering tools (CWE-367 defence). Any write that lands
-        // between the initial snapshot and the watcher being attached would otherwise be lost; now the
-        // watcher's buffer catches those events too and the reconcile loop below applies them.
         let watcher = MCPSettingsWatcher(url: initial.settingsURL)
         var events = watcher.stream().makeAsyncIterator()
+        guard await events.next() != nil else {
+            throw CocoaError(.fileReadUnknown, userInfo: [NSURLErrorKey: initial.settingsURL])
+        }
 
-        let live = MCPLiveContext(initial)
+        // The watch is registered. Read current settings before advertising tools or opening stdio.
+        let startup = initial.reloadingSettings()
+        guard startup.settings.enabled else {
+            MCPLog.info("master switch off; exiting cleanly")
+            return
+        }
+        let live = MCPLiveContext(startup)
         var registrations = await MCPToolRegistry.register(on: server, live: live)
         MCPLog.info("tools advertised: \(registrations.keys.sorted().joined(separator: ", "))")
 
         try await server.start(transport: StdioTransport())
         MCPLog.info("ready: handshake available")
 
-        // Belt-and-braces: re-read the file once now, after the server is up. Closes the race where a
-        // settings write happens between the initial snapshot and the watcher subscribing (a fresh event
-        // may not yet have fired by this point, but the current file is the truth either way).
-        let fresh = MCPToolContext.fromDisk(settingsURL: initial.settingsURL)
-        if fresh.settings != live.current.settings {
-            let oldSettings = live.current.settings
-            live.update(fresh)
-            MCPLog.info("settings changed during startup: \(describe(oldSettings)) → \(describe(fresh.settings))")
-            if !fresh.settings.enabled {
-                MCPLog.info("master switch off; exiting cleanly")
-                await server.stop()
-                return
-            }
-            registrations = await reconcile(server: server, registrations: registrations, live: live)
-            MCPLog.info("tools advertised: \(registrations.keys.sorted().joined(separator: ", "))")
-        }
-
         let watchTask = Task { [server] in
-            while let _ = await events.next() {
-                let fresh = MCPToolContext.fromDisk(settingsURL: initial.settingsURL)
-                if fresh.settings == live.current.settings { continue }
+            while await events.next() != nil {
+                let fresh = initial.reloadingSettings()
                 let oldSettings = live.current.settings
+                if fresh.settings == oldSettings { continue }
                 live.update(fresh)
                 MCPLog.info("settings changed: \(describe(oldSettings)) → \(describe(fresh.settings))")
 
@@ -68,6 +57,10 @@ enum MCPServer {
                 let newRegistrations = await reconcile(server: server, registrations: registrations, live: live)
                 registrations = newRegistrations
                 MCPLog.info("tools advertised: \(registrations.keys.sorted().joined(separator: ", "))")
+            }
+            if !Task.isCancelled {
+                MCPLog.error("settings watch ended; stopping MCP")
+                await server.stop()
             }
         }
         defer { watchTask.cancel() }

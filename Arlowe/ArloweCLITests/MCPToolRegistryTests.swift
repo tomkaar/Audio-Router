@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import arlowe_cli
 
@@ -82,37 +83,52 @@ struct MCPToolRegistryTests {
         #expect(!summary.contains("adjust"))
     }
 
-    @Test func tierGuardRefusesToolsWhoseTierIsOff() {
-        // get_permissions is always-on; even with every tier off it should be callable.
-        let noTiers = MCPLiveContext(MCPToolContext(settings: MCPSettings(enabled: true)))
-        #expect(noTiers.tierGuard(for: GetPermissionsTool.name) == nil)
+    @Test func tierGuardRefusesToolsWhoseTierIsOff() throws {
+        try withSettings(MCPSettings(enabled: true)) { live, file in
+            #expect(live.tierGuard(for: GetPermissionsTool.name) == nil)
+            #expect(live.tierGuard(for: ListApplicationsTool.name) != nil)
+            #expect(live.tierGuard(for: SetSystemVolumeTool.name) != nil)
+            #expect(live.tierGuard(for: SetDefaultOutputTool.name) != nil)
 
-        // Observe off: list_applications must refuse at call time, so a race between the user flipping
-        // the tier off and the reconcile removing the registration can't let a model slip a call through.
-        #expect(noTiers.tierGuard(for: ListApplicationsTool.name) != nil)
-        #expect(noTiers.tierGuard(for: SetSystemVolumeTool.name) != nil)
-        #expect(noTiers.tierGuard(for: SetDefaultOutputTool.name) != nil)
-
-        // Observe on: observe tools pass, adjust/route still refused.
-        let observe = MCPLiveContext(MCPToolContext(settings: MCPSettings(enabled: true, observe: true)))
-        #expect(observe.tierGuard(for: ListApplicationsTool.name) == nil)
-        #expect(observe.tierGuard(for: SetSystemVolumeTool.name) != nil)
-        #expect(observe.tierGuard(for: SetDefaultOutputTool.name) != nil)
+            try write(MCPSettings(enabled: true, observe: true), to: file)
+            #expect(live.tierGuard(for: ListApplicationsTool.name) == nil)
+            #expect(live.tierGuard(for: SetSystemVolumeTool.name) != nil)
+            #expect(live.tierGuard(for: SetDefaultOutputTool.name) != nil)
+        }
     }
 
-    @Test func tierGuardRefusesEverythingWhenMasterIsOff() {
-        let off = MCPLiveContext(MCPToolContext(settings: MCPSettings(enabled: false, observe: true, adjust: true, route: true)))
-        // Even get_permissions is refused — the master switch is the first check.
-        #expect(off.tierGuard(for: GetPermissionsTool.name) != nil)
-        #expect(off.tierGuard(for: ListApplicationsTool.name) != nil)
-        #expect(off.tierGuard(for: SetSystemVolumeTool.name) != nil)
+    @Test func tierGuardRefusesToolsWhenMasterIsOff() throws {
+        try withSettings(MCPSettings(observe: true, adjust: true, route: true)) { live, _ in
+            #expect(live.tierGuard(for: GetPermissionsTool.name) != nil)
+            #expect(live.tierGuard(for: ListApplicationsTool.name) != nil)
+            #expect(live.tierGuard(for: SetSystemVolumeTool.name) != nil)
+        }
     }
 
-    @Test func tierGuardSeesLiveUpdatesImmediately() {
-        let live = MCPLiveContext(MCPToolContext(settings: MCPSettings(enabled: true, adjust: true)))
-        #expect(live.tierGuard(for: SetSystemVolumeTool.name) == nil)
-        // Revoke the tier: next call to the same guard refuses — no reconcile pass needed.
-        live.update(MCPToolContext(settings: MCPSettings(enabled: true, adjust: false)))
-        #expect(live.tierGuard(for: SetSystemVolumeTool.name) != nil)
+    @Test func tierGuardReadsRevocationAndMissingSettingsBeforeTheWatcherUpdates() throws {
+        try withSettings(MCPSettings(enabled: true, adjust: true)) { live, file in
+            #expect(live.tierGuard(for: SetSystemVolumeTool.name) == nil)
+            try write(MCPSettings(enabled: true), to: file)
+            #expect(live.current.settings.adjust)
+            #expect(live.tierGuard(for: SetSystemVolumeTool.name) != nil)
+
+            try FileManager.default.removeItem(at: file)
+            #expect(!live.authorizationSettings.enabled)
+            #expect(live.tierGuard(for: SetSystemVolumeTool.name) != nil)
+        }
+    }
+
+    private func withSettings(_ settings: MCPSettings, _ body: (MCPLiveContext, URL) throws -> Void) throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = directory.appending(path: "settings.json")
+        try write(settings, to: file)
+        try body(MCPLiveContext(.fromDisk(settingsURL: file)), file)
+    }
+
+    private func write(_ settings: MCPSettings, to file: URL) throws {
+        let data = try JSONEncoder().encode(["settings": ["mcp": settings]])
+        try data.write(to: file, options: .atomic)
     }
 }

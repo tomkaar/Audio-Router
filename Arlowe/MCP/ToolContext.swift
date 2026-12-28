@@ -38,4 +38,8 @@ struct MCPToolContext: Sendable {
     static func fromDisk(settingsURL: URL = MCPToolContext.defaultSettingsURL) -> MCPToolContext {
         MCPToolContext(settingsURL: settingsURL, settings: MCPSettings.read(from: settingsURL))
     }
+
+    func reloadingSettings() -> MCPToolContext {
+        MCPToolContext(settingsURL: settingsURL, settings: MCPSettings.read(from: settingsURL), appClient: appClient)
+    }
 }

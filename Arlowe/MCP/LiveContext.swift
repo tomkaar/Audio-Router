@@ -1,10 +1,8 @@
 import Foundation
 import MCP
 
-/// A thread-safe holder for the current `MCPToolContext` (Phase 16.10). The server reads this on every tool call
-/// and the file-watcher writes to it when settings.json changes. Reference semantics so the one context survives
-/// across `tools/list_changed` reconciliations — closures captured by the MCP SDK hold on to this instance and
-/// always see the latest settings.
+/// A thread-safe holder for the tool list's settings snapshot and the app client. The watcher updates the
+/// snapshot to reconcile registrations. Tool authorization reads the settings file directly.
 final class MCPLiveContext: @unchecked Sendable {
     private let lock = NSLock()
     private var _current: MCPToolContext
@@ -25,12 +23,15 @@ final class MCPLiveContext: @unchecked Sendable {
         return old
     }
 
-    /// A per-call tier check (CWE-367 defence). Returns a `.notAllowed` tool result if `name`'s required
-    /// tier (or the MCP master switch) is currently off, else nil. Tool handlers consult this before doing
-    /// any work so a tier revoked between `tools/list` and the actual call cannot slip through — even if the
-    /// reconciler hasn't yet removed the registration.
+    /// Missing or invalid settings have all tiers and the master switch off.
+    var authorizationSettings: MCPSettings { MCPSettings.read(from: current.settingsURL) }
+
+    /// Check the current permissions before work, even while a settings update is waiting for reconciliation.
     func tierGuard(for name: String) -> CallTool.Result? {
-        let settings = current.settings
+        Self.tierGuard(for: name, settings: authorizationSettings)
+    }
+
+    static func tierGuard(for name: String, settings: MCPSettings) -> CallTool.Result? {
         if !settings.enabled {
             return MCPToolResult.failure(
                 .notAllowed,
@@ -44,7 +45,7 @@ final class MCPLiveContext: @unchecked Sendable {
         case "observe": settings.observe
         case "adjust": settings.adjust
         case "route": settings.route
-        default: true
+        default: false
         }
         guard !allowed else { return nil }
         return MCPToolResult.failure(

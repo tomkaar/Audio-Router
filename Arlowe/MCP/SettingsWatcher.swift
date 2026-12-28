@@ -12,16 +12,13 @@ import Foundation
 struct MCPSettingsWatcher: Sendable {
     let url: URL
 
-    /// Start watching. The returned stream yields `.changed` every time the file is written or replaced; it
-    /// finishes when the task hosting it is cancelled. Reading the current settings is the subscriber's job: this
-    /// stream is a tick, not a payload.
+    /// The first event arrives once the directory watch is registered. Later events signal that settings should
+    /// be read again. If the watcher cannot open the directory, the stream finishes.
     func stream() -> AsyncStream<Event> {
-        AsyncStream { continuation in
+        AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
             let state = WatcherState(url: url, continuation: continuation)
-            state.start()
-            // Hold the state alive for the lifetime of the stream: the dispatch sources only capture `self`
-            // weakly, and continuation.onTermination is the only hook that matches the stream's lifetime.
             continuation.onTermination = { _ in state.stop() }
+            state.start()
         }
     }
 
@@ -35,7 +32,6 @@ private final class WatcherState: @unchecked Sendable {
     let continuation: AsyncStream<MCPSettingsWatcher.Event>.Continuation
     private let queue = DispatchQueue(label: "arlowe.mcp.settings-watcher")
     private var source: DispatchSourceFileSystemObject?
-    private var fd: Int32 = -1
     private var stopped = false
     private let lock = NSLock()
 
@@ -54,7 +50,6 @@ private final class WatcherState: @unchecked Sendable {
         stopped = true
         source?.cancel()
         source = nil
-        if fd >= 0 { close(fd); fd = -1 }
     }
 
     /// Opens the settings-file's parent directory and installs a DispatchSource listening for `.write` (fires on
@@ -62,19 +57,19 @@ private final class WatcherState: @unchecked Sendable {
     /// watcher doesn't try to tell them whether the file still exists.
     private func reattach() {
         lock.lock()
-        if stopped { lock.unlock(); return }
+        guard !stopped else {
+            lock.unlock()
+            return
+        }
         source?.cancel()
         source = nil
-        if fd >= 0 { close(fd); fd = -1 }
-        lock.unlock()
 
         let dirPath = url.deletingLastPathComponent().path
-        fd = open(dirPath, O_EVTONLY)
+        let fd = open(dirPath, O_EVTONLY | O_CLOEXEC)
         MCPLog.debug("settings watcher attach: open(\(dirPath)) → fd \(fd)")
         guard fd >= 0 else {
-            // Parent dir doesn't exist yet — wait for it to show up.
-            MCPLog.debug("settings watcher: parent dir missing, retry in 500ms")
-            queue.asyncAfter(deadline: .now() + .milliseconds(500)) { [weak self] in self?.reattach() }
+            lock.unlock()
+            continuation.finish()
             return
         }
         let s = DispatchSource.makeFileSystemObjectSource(
@@ -82,21 +77,20 @@ private final class WatcherState: @unchecked Sendable {
             eventMask: [.write, .delete, .rename, .revoke],
             queue: queue
         )
+        s.setRegistrationHandler { [continuation] in
+            continuation.yield(.changed)
+        }
         s.setEventHandler { [weak self] in
             guard let self else { return }
-            MCPLog.debug("settings watcher: event fired (raw=\(s.data.rawValue))")
-            self.continuation.yield(.changed)
-            // If the parent dir itself vanishes (unlikely), reattach from scratch.
-            if !s.data.intersection([.delete, .rename, .revoke]).isEmpty {
-                self.queue.asyncAfter(deadline: .now() + .milliseconds(50)) { [weak self] in self?.reattach() }
+            if s.data.intersection([.delete, .rename, .revoke]).isEmpty {
+                self.continuation.yield(.changed)
+            } else {
+                self.reattach()
             }
         }
-        s.setCancelHandler { [weak self] in
-            guard let self else { return }
-            self.lock.lock(); defer { self.lock.unlock() }
-            if self.fd >= 0 { close(self.fd); self.fd = -1 }
-        }
+        s.setCancelHandler { close(fd) }
         source = s
         s.resume()
+        lock.unlock()
     }
 }
