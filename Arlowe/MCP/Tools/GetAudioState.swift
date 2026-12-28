@@ -67,6 +67,73 @@ enum GetAudioStateTool {
         annotations: [.readOnly, .idempotent]
     )
 
+    static let doc = MCPToolDoc(
+        title: "Get audio state",
+        category: "Overview",
+        argumentExample: .object([:]),
+        outputSchema: [
+            "type": "object",
+            "properties": [
+                "defaultOutput": [
+                    "type": "object",
+                    "description": "The current system default output. Absent when there is none.",
+                    "properties": [
+                        "deviceUID": ["type": "string"],
+                        "name": ["type": "string"],
+                    ],
+                    "required": ["deviceUID", "name"],
+                ],
+                "systemVolume": [
+                    "type": "object",
+                    "description": "The system slider's current value. Absent fields mean the device can't report them.",
+                    "properties": [
+                        "volume": ["type": "number"],
+                        "muted": ["type": "boolean"],
+                    ],
+                ],
+                "activeAudioDevice": [
+                    "type": "object",
+                    "description": "The device the volume keys control instead of the default. Absent when not set.",
+                    "properties": [
+                        "deviceUID": ["type": "string"],
+                        "name": ["type": "string"],
+                        "isConnected": ["type": "boolean"],
+                    ],
+                    "required": ["deviceUID", "isConnected"],
+                ],
+                "playingApps": [
+                    "type": "array",
+                    "description": "Apps currently producing audio, with the device they're hitting.",
+                    "items": ["type": "object"],
+                ],
+            ],
+            "required": ["playingApps"],
+        ],
+        outputExample: [
+            "defaultOutput": ["deviceUID": "BuiltInSpeakerDevice", "name": "MacBook Pro Speakers"],
+            "systemVolume": ["volume": 0.6, "muted": false],
+            "activeAudioDevice": .null,
+            "playingApps": [
+                ["bundleId": "com.spotify.client", "name": "Spotify", "output": "AirPods"],
+            ],
+        ],
+        errors: [
+            .init(.arloweNotRunning,
+                  title: "Arlowe not running",
+                  description: "The Arlowe Audio Router helper isn't running, so there's no state to report. Ask the user to open it."),
+        ],
+        usageExamples: [
+            .init(
+                prompt: "What's currently playing?",
+                behaviour: "The MCP client calls this tool and reads `playingApps[]` for the running apps, plus `defaultOutput.name` to name the device each is hitting."
+            ),
+            .init(
+                prompt: "Which speaker am I using?",
+                behaviour: "The MCP client calls this tool and returns `defaultOutput.name` (or `activeAudioDevice.name` when the volume keys are taken by another device)."
+            ),
+        ]
+    )
+
     static func register(on server: Server, live: MCPLiveContext) async -> Server.ToolRegistration {
         return await server.addTool(tool) { _, _ in
             if let revoked = live.tierGuard(for: name) { return revoked }

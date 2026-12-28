@@ -1,0 +1,10 @@
+{
+  "title": "Route",
+  "pages": [
+    "index",
+    "set_application_output",
+    "clear_application_output",
+    "set_default_output",
+    "set_default_input"
+  ]
+}

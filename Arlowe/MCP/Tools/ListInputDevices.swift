@@ -52,6 +52,59 @@ enum ListInputDevicesTool {
         annotations: [.readOnly, .idempotent]
     )
 
+    static let doc = MCPToolDoc(
+        title: "List input devices",
+        category: "Inputs",
+        argumentExample: .object([:]),
+        outputSchema: [
+            "type": "object",
+            "properties": [
+                "devices": [
+                    "type": "array",
+                    "description": "Input devices (microphones) macOS knows about. Hidden inputs are included.",
+                    "items": [
+                        "type": "object",
+                        "properties": [
+                            "deviceUID": ["type": "string"],
+                            "name": ["type": "string"],
+                            "transport": ["type": "string"],
+                            "isDefault": ["type": "boolean"],
+                            "volume": ["type": "number", "description": "0–1 input gain. Absent if the input has no gain control."],
+                            "muted": ["type": "boolean", "description": "Absent if the input can't mute."],
+                            "isHidden": ["type": "boolean"],
+                        ],
+                        "required": ["deviceUID", "name", "transport", "isDefault", "isHidden"],
+                    ],
+                ],
+            ],
+            "required": ["devices"],
+        ],
+        outputExample: [
+            "devices": [
+                [
+                    "deviceUID": "BuiltInMicrophoneDevice",
+                    "name": "MacBook Pro Microphone",
+                    "transport": "built-in",
+                    "isDefault": true,
+                    "volume": 0.5,
+                    "muted": false,
+                    "isHidden": false,
+                ],
+            ],
+        ],
+        errors: [
+            .init(.arloweNotRunning,
+                  title: "Arlowe not running",
+                  description: "The Arlowe Audio Router helper isn't running, so the input list can't be read."),
+        ],
+        usageExamples: [
+            .init(
+                prompt: "What microphones can I use?",
+                behaviour: "The MCP client calls this tool and lists each input's `name`, flagging the current default."
+            ),
+        ]
+    )
+
     static func register(on server: Server, live: MCPLiveContext) async -> Server.ToolRegistration {
         return await server.addTool(tool) { _, _ in
             if let revoked = live.tierGuard(for: name) { return revoked }

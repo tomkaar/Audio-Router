@@ -57,6 +57,51 @@ enum SetApplicationMuteTool {
         annotations: [.idempotent, .nonDestructive]
     )
 
+    static let doc = MCPToolDoc(
+        title: "Set application mute",
+        category: "Apps",
+        argumentExample: [
+            "bundleId": "com.spotify.client",
+            "muted": true,
+        ],
+        outputSchema: [
+            "type": "object",
+            "properties": [
+                "bundleId": ["type": "string", "description": "The app's bundle id."],
+                "name": ["type": "string", "description": "The app's display name."],
+                "muted": ["type": "boolean", "description": "The rule's new mute state."],
+                "volume": ["type": "number", "description": "The rule's volume, 0–1. Unchanged by this call."],
+                "deviceName": ["type": "string", "description": "The main destination's device name."],
+            ],
+            "required": ["bundleId", "muted", "volume"],
+        ],
+        outputExample: [
+            "bundleId": "com.spotify.client",
+            "name": "Spotify",
+            "muted": true,
+            "volume": 0.5,
+            "deviceName": "AirPods",
+        ],
+        errors: [
+            .init(.needsRule,
+                  title: "No rule for app",
+                  description: "The app has no Arlowe rule to mute. Route it first and retry."),
+            .init(.arloweNotRunning,
+                  title: "Arlowe not running",
+                  description: "The Arlowe Audio Router helper isn't running. Ask the user to open it."),
+        ],
+        usageExamples: [
+            .init(
+                prompt: "Mute Discord.",
+                behaviour: "The MCP client calls this tool with `muted: true`, silencing Discord's rule without changing its volume value."
+            ),
+            .init(
+                prompt: "Unmute Spotify.",
+                behaviour: "The MCP client calls this tool with `muted: false`, restoring Spotify to the volume it had before it was muted."
+            ),
+        ]
+    )
+
     static func register(on server: Server, live: MCPLiveContext) async -> Server.ToolRegistration {
         return await server.addTool(tool, arguments: Arguments.self) { args, _ in
             if let revoked = live.tierGuard(for: name) { return revoked }

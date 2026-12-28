@@ -59,6 +59,54 @@ enum SetApplicationVolumeTool {
         annotations: [.idempotent, .nonDestructive]
     )
 
+    static let doc = MCPToolDoc(
+        title: "Set application volume",
+        category: "Apps",
+        argumentExample: [
+            "bundleId": "com.spotify.client",
+            "volume": 0.5,
+        ],
+        outputSchema: [
+            "type": "object",
+            "properties": [
+                "bundleId": ["type": "string", "description": "The app's bundle id."],
+                "name": ["type": "string", "description": "The app's display name (as remembered in the rule)."],
+                "volume": ["type": "number", "description": "The rule's new volume, 0–1."],
+                "muted": ["type": "boolean", "description": "Whether the rule is silenced. Unchanged by this call."],
+                "deviceName": ["type": "string", "description": "The main destination's device, as the panel labels it."],
+            ],
+            "required": ["bundleId", "volume", "muted"],
+        ],
+        outputExample: [
+            "bundleId": "com.spotify.client",
+            "name": "Spotify",
+            "volume": 0.5,
+            "muted": false,
+            "deviceName": "AirPods",
+        ],
+        errors: [
+            .init(.needsRule,
+                  title: "No rule for app",
+                  description: "The app has no Arlowe rule, so it plays untapped on the system default and there is no rule volume to change. Route it first (`set_application_output` or the panel's Route an App) and retry."),
+            .init(.invalidVolume,
+                  title: "Invalid volume",
+                  description: "The `volume` argument was outside 0–1. Scale percentages to the 0–1 range first (50% → 0.5)."),
+            .init(.arloweNotRunning,
+                  title: "Arlowe not running",
+                  description: "The Arlowe Audio Router helper isn't running, so no change can be made. Ask the user to open Arlowe and retry."),
+        ],
+        usageExamples: [
+            .init(
+                prompt: "Set Spotify's volume to 50%.",
+                behaviour: "The MCP client scales 50% to 0.5 and calls this tool, adjusting Spotify's rule independently of the system volume."
+            ),
+            .init(
+                prompt: "Make Discord quieter.",
+                behaviour: "The MCP client reads Discord's current rule volume via `get_application`, picks a lower value (e.g. 0.3), and calls this tool with it."
+            ),
+        ]
+    )
+
     static func register(on server: Server, live: MCPLiveContext) async -> Server.ToolRegistration {
         return await server.addTool(tool, arguments: Arguments.self) { args, _ in
             if let revoked = live.tierGuard(for: name) { return revoked }

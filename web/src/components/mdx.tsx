@@ -4,6 +4,7 @@ import { Tab, Tabs } from 'fumadocs-ui/components/tabs';
 import type { MDXComponents } from 'mdx/types';
 import { CliCommand, ExampleRequest, ExampleResponse } from '@/components/cli-command';
 import { ExampleInvocation, MCPTool } from '@/components/mcp-tool';
+import { MCPToolPage } from '@/components/mcp-tool-page';
 import { ArchitectureDiagram } from '@/components/mdx/architecture-diagram';
 import { DocsGenerationDiagram } from '@/components/mdx/docs-generation-diagram';
 import { Mermaid } from '@/components/mdx/mermaid';
@@ -22,6 +23,7 @@ export function getMDXComponents(components?: MDXComponents) {
     ExampleRequest,
     ExampleResponse,
     MCPTool,
+    MCPToolPage,
     ExampleInvocation,
     OpenApiDownload,
     Mermaid,

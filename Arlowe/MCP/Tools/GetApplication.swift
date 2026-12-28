@@ -73,6 +73,67 @@ enum GetApplicationTool {
         annotations: [.readOnly, .idempotent]
     )
 
+    static let doc = MCPToolDoc(
+        title: "Get application",
+        category: "Apps",
+        argumentExample: [
+            "bundleId": "com.spotify.client",
+        ],
+        outputSchema: [
+            "type": "object",
+            "properties": [
+                "bundleId": ["type": "string"],
+                "name": ["type": "string"],
+                "isPlaying": ["type": "boolean"],
+                "rule": [
+                    "type": "object",
+                    "description": "The Arlowe rule for this app. Absent when there is no rule.",
+                    "properties": [
+                        "deviceUID": ["type": "string"],
+                        "deviceName": ["type": "string"],
+                        "followsSystemDefault": ["type": "boolean"],
+                        "volume": ["type": "number"],
+                        "muted": ["type": "boolean"],
+                        "status": ["type": "string"],
+                    ],
+                    "required": ["followsSystemDefault", "volume", "muted", "status"],
+                ],
+            ],
+            "required": ["bundleId", "name", "isPlaying"],
+        ],
+        outputExample: [
+            "bundleId": "com.spotify.client",
+            "name": "Spotify",
+            "isPlaying": true,
+            "rule": [
+                "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1",
+                "deviceName": "AirPods",
+                "followsSystemDefault": false,
+                "volume": 0.5,
+                "muted": false,
+                "status": "active",
+            ],
+        ],
+        errors: [
+            .init(.unknownApp,
+                  title: "Unknown app",
+                  description: "No app with that bundle id has a running audio process and no rule exists for it either. Call `list_applications` to see current bundle ids."),
+            .init(.arloweNotRunning,
+                  title: "Arlowe not running",
+                  description: "The Arlowe Audio Router helper isn't running."),
+        ],
+        usageExamples: [
+            .init(
+                prompt: "Is Spotify routed anywhere?",
+                behaviour: "The MCP client calls this tool with Spotify's bundle id; the response's `rule.deviceName` is the current destination (or `rule` is absent if there's no rule)."
+            ),
+            .init(
+                prompt: "What volume is Discord set to in Arlowe?",
+                behaviour: "The MCP client calls this tool with Discord's bundle id and reads `rule.volume` (0–1) and `rule.muted`."
+            ),
+        ]
+    )
+
     static func register(on server: Server, live: MCPLiveContext) async -> Server.ToolRegistration {
         return await server.addTool(tool, arguments: Arguments.self) { args, _ in
             if let revoked = live.tierGuard(for: name) { return revoked }

@@ -1,0 +1,11 @@
+{
+  "title": "Observe",
+  "pages": [
+    "index",
+    "get_audio_state",
+    "list_applications",
+    "list_audio_devices",
+    "list_input_devices",
+    "get_application"
+  ]
+}

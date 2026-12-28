@@ -51,6 +51,47 @@ enum SetDefaultOutputTool {
         annotations: [.idempotent, .nonDestructive]
     )
 
+    static let doc = MCPToolDoc(
+        title: "Set default output",
+        category: "Devices",
+        argumentExample: [
+            "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1",
+        ],
+        outputSchema: [
+            "type": "object",
+            "properties": [
+                "deviceUID": ["type": "string"],
+                "name": ["type": "string"],
+            ],
+            "required": ["deviceUID", "name"],
+        ],
+        outputExample: [
+            "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1",
+            "name": "EarPods",
+        ],
+        errors: [
+            .init(.unknownDevice,
+                  title: "Unknown device",
+                  description: "No output device with that UID is listed in `list_audio_devices`. Validate with that tool first."),
+            .init(.appRefused,
+                  title: "Default-change refused",
+                  description: "The App rejected the change — the device may have been unplugged between the check and the call. The hint carries the App's own code."),
+            .init(.arloweNotRunning,
+                  title: "Arlowe not running",
+                  description: "The Arlowe Audio Router helper isn't running."),
+        ],
+        usageExamples: [
+            .init(
+                prompt: "Switch my default output to the EarPods.",
+                behaviour: "The MCP client calls `list_audio_devices`, finds the EarPods UID, and calls this tool — the macOS system default (and any rule that follows it) moves with the change."
+            ),
+            .init(
+                prompt: "Play everything on the desk speakers.",
+                behaviour: "The MCP client finds the desk speakers' UID and calls this tool with it, making them the default for all apps that follow the system default."
+            ),
+        ]
+    )
+
     static func register(on server: Server, live: MCPLiveContext) async -> Server.ToolRegistration {
         return await server.addTool(tool, arguments: Arguments.self) { args, _ in
             if let revoked = live.tierGuard(for: name) { return revoked }

@@ -55,6 +55,42 @@ enum HideInputTool {
         annotations: [.idempotent, .nonDestructive]
     )
 
+    static let doc = MCPToolDoc(
+        title: "Hide input device",
+        category: "Inputs",
+        argumentExample: [
+            "deviceUID": "BuiltInMicrophoneDevice",
+        ],
+        outputSchema: [
+            "type": "object",
+            "properties": [
+                "deviceUID": ["type": "string"],
+                "deviceName": ["type": "string", "description": "The name to show for the hidden input, from Arlowe's memory."],
+                "isConnected": ["type": "boolean", "description": "True if the input is currently plugged in."],
+            ],
+            "required": ["deviceUID", "isConnected"],
+        ],
+        outputExample: [
+            "deviceUID": "BuiltInMicrophoneDevice",
+            "deviceName": "MacBook Pro Microphone",
+            "isConnected": true,
+        ],
+        errors: [
+            .init(.unknownDevice,
+                  title: "Unknown input device",
+                  description: "The UID isn't listed in `list_input_devices` and isn't already in `state.hiddenInputs`. Validate with `list_input_devices` or `get_audio_state` first."),
+            .init(.arloweNotRunning,
+                  title: "Arlowe not running",
+                  description: "The Arlowe Audio Router helper isn't running, so settings.json can't be updated."),
+        ],
+        usageExamples: [
+            .init(
+                prompt: "Hide the display's built-in mic — I never use it.",
+                behaviour: "The MCP client finds the input's UID via `list_input_devices` and calls this tool, writing it to the `hiddenInputs` list in settings.json."
+            ),
+        ]
+    )
+
     static func register(on server: Server, live: MCPLiveContext) async -> Server.ToolRegistration {
         return await server.addTool(tool, arguments: Arguments.self) { args, _ in
             if let revoked = live.tierGuard(for: name) { return revoked }

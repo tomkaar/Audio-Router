@@ -51,6 +51,43 @@ enum SetDefaultInputTool {
         annotations: [.idempotent, .nonDestructive]
     )
 
+    static let doc = MCPToolDoc(
+        title: "Set default input",
+        category: "Inputs",
+        argumentExample: [
+            "deviceUID": "BuiltInMicrophoneDevice",
+        ],
+        outputSchema: [
+            "type": "object",
+            "properties": [
+                "deviceUID": ["type": "string"],
+                "name": ["type": "string"],
+            ],
+            "required": ["deviceUID", "name"],
+        ],
+        outputExample: [
+            "deviceUID": "BuiltInMicrophoneDevice",
+            "name": "MacBook Pro Microphone",
+        ],
+        errors: [
+            .init(.unknownDevice,
+                  title: "Unknown input device",
+                  description: "No input device with that UID is listed in `list_input_devices`. Validate with that tool first."),
+            .init(.appRefused,
+                  title: "Default-change refused",
+                  description: "The App rejected the change — usually because the input was unplugged between the check and the call."),
+            .init(.arloweNotRunning,
+                  title: "Arlowe not running",
+                  description: "The Arlowe Audio Router helper isn't running."),
+        ],
+        usageExamples: [
+            .init(
+                prompt: "Switch my mic to the USB microphone.",
+                behaviour: "The MCP client finds the USB mic's UID via `list_input_devices` and calls this tool, moving the macOS default input."
+            ),
+        ]
+    )
+
     static func register(on server: Server, live: MCPLiveContext) async -> Server.ToolRegistration {
         return await server.addTool(tool, arguments: Arguments.self) { args, _ in
             if let revoked = live.tierGuard(for: name) { return revoked }

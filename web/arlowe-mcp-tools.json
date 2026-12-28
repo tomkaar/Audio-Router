@@ -5,6 +5,7 @@
       "readOnlyHint": true
     },
     "description": "List the Arlowe tools this client is currently allowed to call, and what the user has to turn on to grant more. Always safe to call. Call this when a tool call fails with 'arlowe_not_allowed' so you know what to ask the user for.",
+    "doc": null,
     "inputSchema": {
       "additionalProperties": false,
       "properties": {},
@@ -19,6 +20,108 @@
       "readOnlyHint": true
     },
     "description": "Compact snapshot of Arlowe's current audio state: the system default output, system volume, the active device used by the volume keys, and the apps currently playing with the device they're routed to. Safe to call any time observe is allowed.",
+    "doc": {
+      "argumentExample": {},
+      "category": "Overview",
+      "errors": [
+        {
+          "code": "arlowe_not_running",
+          "description": "The Arlowe Audio Router helper isn't running, so there's no state to report. Ask the user to open it.",
+          "title": "Arlowe not running"
+        }
+      ],
+      "outputExample": {
+        "activeAudioDevice": null,
+        "defaultOutput": {
+          "deviceUID": "BuiltInSpeakerDevice",
+          "name": "MacBook Pro Speakers"
+        },
+        "playingApps": [
+          {
+            "bundleId": "com.spotify.client",
+            "name": "Spotify",
+            "output": "AirPods"
+          }
+        ],
+        "systemVolume": {
+          "muted": false,
+          "volume": 0.6
+        }
+      },
+      "outputSchema": {
+        "properties": {
+          "activeAudioDevice": {
+            "description": "The device the volume keys control instead of the default. Absent when not set.",
+            "properties": {
+              "deviceUID": {
+                "type": "string"
+              },
+              "isConnected": {
+                "type": "boolean"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "deviceUID",
+              "isConnected"
+            ],
+            "type": "object"
+          },
+          "defaultOutput": {
+            "description": "The current system default output. Absent when there is none.",
+            "properties": {
+              "deviceUID": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "deviceUID",
+              "name"
+            ],
+            "type": "object"
+          },
+          "playingApps": {
+            "description": "Apps currently producing audio, with the device they're hitting.",
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "systemVolume": {
+            "description": "The system slider's current value. Absent fields mean the device can't report them.",
+            "properties": {
+              "muted": {
+                "type": "boolean"
+              },
+              "volume": {
+                "type": "number"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "playingApps"
+        ],
+        "type": "object"
+      },
+      "title": "Get audio state",
+      "usageExamples": [
+        {
+          "behaviour": "The MCP client calls this tool and reads `playingApps[]` for the running apps, plus `defaultOutput.name` to name the device each is hitting.",
+          "prompt": "What's currently playing?"
+        },
+        {
+          "behaviour": "The MCP client calls this tool and returns `defaultOutput.name` (or `activeAudioDevice.name` when the volume keys are taken by another device).",
+          "prompt": "Which speaker am I using?"
+        }
+      ]
+    },
     "inputSchema": {
       "additionalProperties": false,
       "properties": {},
@@ -33,6 +136,83 @@
       "readOnlyHint": true
     },
     "description": "List every app that currently has an audio process in Arlowe, with its bundle id, whether it's playing right now, and any rule Arlowe has for it. Use this to find the bundle id for a later adjust or route call.",
+    "doc": {
+      "argumentExample": {},
+      "category": "Apps",
+      "errors": [
+        {
+          "code": "arlowe_not_running",
+          "description": "The Arlowe Audio Router helper isn't running, so the app list can't be read.",
+          "title": "Arlowe not running"
+        }
+      ],
+      "outputExample": {
+        "applications": [
+          {
+            "bundleId": "com.spotify.client",
+            "isPlaying": true,
+            "name": "Spotify",
+            "ruleDeviceName": "AirPods",
+            "ruleStatus": "active"
+          },
+          {
+            "bundleId": "com.apple.Safari",
+            "isPlaying": false,
+            "name": "Safari"
+          }
+        ]
+      },
+      "outputSchema": {
+        "properties": {
+          "applications": {
+            "description": "Every app with an audio process right now, plus any Arlowe rule it has.",
+            "items": {
+              "properties": {
+                "bundleId": {
+                  "type": "string"
+                },
+                "isPlaying": {
+                  "type": "boolean"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "ruleDeviceName": {
+                  "description": "The destination name from the rule. Absent when the app has no rule.",
+                  "type": "string"
+                },
+                "ruleStatus": {
+                  "description": "One of `active`, `waiting-for-app`, `device-missing`, `no-permission`, `error`, `pending`. Absent when the app has no rule.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "bundleId",
+                "name",
+                "isPlaying"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "applications"
+        ],
+        "type": "object"
+      },
+      "title": "List applications",
+      "usageExamples": [
+        {
+          "behaviour": "The MCP client calls this tool and filters `applications[]` where `isPlaying` is true, then reports each app's name + its rule's destination (or the system default).",
+          "prompt": "What apps are playing audio right now?"
+        },
+        {
+          "behaviour": "The MCP client calls this tool and looks up the entry whose `name` matches Spotify — typical before an adjust or route call that needs a bundle id.",
+          "prompt": "What's Spotify's bundle id?"
+        }
+      ]
+    },
     "inputSchema": {
       "additionalProperties": false,
       "properties": {},
@@ -47,6 +227,98 @@
       "readOnlyHint": true
     },
     "description": "List the output devices currently visible to macOS, with their UIDs, transport, default/hidden flags, and per-device volume/mute. Hidden devices are included so an existing rule routed to one can still be reported.",
+    "doc": {
+      "argumentExample": {},
+      "category": "Devices",
+      "errors": [
+        {
+          "code": "arlowe_not_running",
+          "description": "The Arlowe Audio Router helper isn't running, so the device list can't be read.",
+          "title": "Arlowe not running"
+        }
+      ],
+      "outputExample": {
+        "devices": [
+          {
+            "deviceUID": "BuiltInSpeakerDevice",
+            "isDefault": true,
+            "isHidden": false,
+            "muted": false,
+            "name": "MacBook Pro Speakers",
+            "transport": "built-in",
+            "volume": 0.6
+          },
+          {
+            "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1",
+            "isDefault": false,
+            "isHidden": false,
+            "muted": false,
+            "name": "EarPods",
+            "transport": "usb",
+            "volume": 0.5
+          }
+        ]
+      },
+      "outputSchema": {
+        "properties": {
+          "devices": {
+            "description": "Output devices macOS knows about. Hidden devices are included with `isHidden: true`.",
+            "items": {
+              "properties": {
+                "deviceUID": {
+                  "type": "string"
+                },
+                "isDefault": {
+                  "type": "boolean"
+                },
+                "isHidden": {
+                  "type": "boolean"
+                },
+                "muted": {
+                  "description": "Absent if the device can't mute.",
+                  "type": "boolean"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "transport": {
+                  "description": "`built-in`, `usb`, `bluetooth`, `hdmi`, `airplay`, `thunderbolt`, `virtual`, `aggregate`, …",
+                  "type": "string"
+                },
+                "volume": {
+                  "description": "0–1, the device's own slider. Absent if the device has no volume control.",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "deviceUID",
+                "name",
+                "transport",
+                "isDefault",
+                "isHidden"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "devices"
+        ],
+        "type": "object"
+      },
+      "title": "List audio devices",
+      "usageExamples": [
+        {
+          "behaviour": "The MCP client calls this tool and lists each entry's `name` plus which one is the default.",
+          "prompt": "What output devices do I have?"
+        },
+        {
+          "behaviour": "The MCP client calls this tool and looks up the entry whose `name` matches, usually before a `set_device_volume` or `set_default_output` call.",
+          "prompt": "What's the UID of the EarPods?"
+        }
+      ]
+    },
     "inputSchema": {
       "additionalProperties": false,
       "properties": {},
@@ -60,7 +332,190 @@
       "idempotentHint": true,
       "readOnlyHint": true
     },
+    "description": "List the input devices (microphones) currently visible to macOS, with their UIDs, transport, default/hidden flags, and per-device gain/mute. Hidden inputs are included so the default input or an existing use that lands on one can still be reported.",
+    "doc": {
+      "argumentExample": {},
+      "category": "Inputs",
+      "errors": [
+        {
+          "code": "arlowe_not_running",
+          "description": "The Arlowe Audio Router helper isn't running, so the input list can't be read.",
+          "title": "Arlowe not running"
+        }
+      ],
+      "outputExample": {
+        "devices": [
+          {
+            "deviceUID": "BuiltInMicrophoneDevice",
+            "isDefault": true,
+            "isHidden": false,
+            "muted": false,
+            "name": "MacBook Pro Microphone",
+            "transport": "built-in",
+            "volume": 0.5
+          }
+        ]
+      },
+      "outputSchema": {
+        "properties": {
+          "devices": {
+            "description": "Input devices (microphones) macOS knows about. Hidden inputs are included.",
+            "items": {
+              "properties": {
+                "deviceUID": {
+                  "type": "string"
+                },
+                "isDefault": {
+                  "type": "boolean"
+                },
+                "isHidden": {
+                  "type": "boolean"
+                },
+                "muted": {
+                  "description": "Absent if the input can't mute.",
+                  "type": "boolean"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "transport": {
+                  "type": "string"
+                },
+                "volume": {
+                  "description": "0–1 input gain. Absent if the input has no gain control.",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "deviceUID",
+                "name",
+                "transport",
+                "isDefault",
+                "isHidden"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "devices"
+        ],
+        "type": "object"
+      },
+      "title": "List input devices",
+      "usageExamples": [
+        {
+          "behaviour": "The MCP client calls this tool and lists each input's `name`, flagging the current default.",
+          "prompt": "What microphones can I use?"
+        }
+      ]
+    },
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "name": "list_input_devices",
+    "tier": "observe"
+  },
+  {
+    "annotations": {
+      "idempotentHint": true,
+      "readOnlyHint": true
+    },
     "description": "Look up one app by its bundle id and return its name, whether it's playing right now, and its Arlowe rule (destination, volume, mute, status) if it has one. Fails with error code 'unknown_app' when the bundle id has no running process and no rule.",
+    "doc": {
+      "argumentExample": {
+        "bundleId": "com.spotify.client"
+      },
+      "category": "Apps",
+      "errors": [
+        {
+          "code": "unknown_app",
+          "description": "No app with that bundle id has a running audio process and no rule exists for it either. Call `list_applications` to see current bundle ids.",
+          "title": "Unknown app"
+        },
+        {
+          "code": "arlowe_not_running",
+          "description": "The Arlowe Audio Router helper isn't running.",
+          "title": "Arlowe not running"
+        }
+      ],
+      "outputExample": {
+        "bundleId": "com.spotify.client",
+        "isPlaying": true,
+        "name": "Spotify",
+        "rule": {
+          "deviceName": "AirPods",
+          "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1",
+          "followsSystemDefault": false,
+          "muted": false,
+          "status": "active",
+          "volume": 0.5
+        }
+      },
+      "outputSchema": {
+        "properties": {
+          "bundleId": {
+            "type": "string"
+          },
+          "isPlaying": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "rule": {
+            "description": "The Arlowe rule for this app. Absent when there is no rule.",
+            "properties": {
+              "deviceName": {
+                "type": "string"
+              },
+              "deviceUID": {
+                "type": "string"
+              },
+              "followsSystemDefault": {
+                "type": "boolean"
+              },
+              "muted": {
+                "type": "boolean"
+              },
+              "status": {
+                "type": "string"
+              },
+              "volume": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "followsSystemDefault",
+              "volume",
+              "muted",
+              "status"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "bundleId",
+          "name",
+          "isPlaying"
+        ],
+        "type": "object"
+      },
+      "title": "Get application",
+      "usageExamples": [
+        {
+          "behaviour": "The MCP client calls this tool with Spotify's bundle id; the response's `rule.deviceName` is the current destination (or `rule` is absent if there's no rule).",
+          "prompt": "Is Spotify routed anywhere?"
+        },
+        {
+          "behaviour": "The MCP client calls this tool with Discord's bundle id and reads `rule.volume` (0–1) and `rule.muted`.",
+          "prompt": "What volume is Discord set to in Arlowe?"
+        }
+      ]
+    },
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -83,6 +538,78 @@
       "idempotentHint": true
     },
     "description": "Set the Arlowe rule's volume for one app, 0–1. Requires a rule to exist. Perceptual (0.5 sounds about half as loud). Does not unmute. Fails with `needs_rule` when the app has no rule and `invalid_volume` when out of range.",
+    "doc": {
+      "argumentExample": {
+        "bundleId": "com.spotify.client",
+        "volume": 0.5
+      },
+      "category": "Apps",
+      "errors": [
+        {
+          "code": "needs_rule",
+          "description": "The app has no Arlowe rule, so it plays untapped on the system default and there is no rule volume to change. Route it first (`set_application_output` or the panel's Route an App) and retry.",
+          "title": "No rule for app"
+        },
+        {
+          "code": "invalid_volume",
+          "description": "The `volume` argument was outside 0–1. Scale percentages to the 0–1 range first (50% → 0.5).",
+          "title": "Invalid volume"
+        },
+        {
+          "code": "arlowe_not_running",
+          "description": "The Arlowe Audio Router helper isn't running, so no change can be made. Ask the user to open Arlowe and retry.",
+          "title": "Arlowe not running"
+        }
+      ],
+      "outputExample": {
+        "bundleId": "com.spotify.client",
+        "deviceName": "AirPods",
+        "muted": false,
+        "name": "Spotify",
+        "volume": 0.5
+      },
+      "outputSchema": {
+        "properties": {
+          "bundleId": {
+            "description": "The app's bundle id.",
+            "type": "string"
+          },
+          "deviceName": {
+            "description": "The main destination's device, as the panel labels it.",
+            "type": "string"
+          },
+          "muted": {
+            "description": "Whether the rule is silenced. Unchanged by this call.",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "The app's display name (as remembered in the rule).",
+            "type": "string"
+          },
+          "volume": {
+            "description": "The rule's new volume, 0–1.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "bundleId",
+          "volume",
+          "muted"
+        ],
+        "type": "object"
+      },
+      "title": "Set application volume",
+      "usageExamples": [
+        {
+          "behaviour": "The MCP client scales 50% to 0.5 and calls this tool, adjusting Spotify's rule independently of the system volume.",
+          "prompt": "Set Spotify's volume to 50%."
+        },
+        {
+          "behaviour": "The MCP client reads Discord's current rule volume via `get_application`, picks a lower value (e.g. 0.3), and calls this tool with it.",
+          "prompt": "Make Discord quieter."
+        }
+      ]
+    },
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -112,6 +639,73 @@
       "idempotentHint": true
     },
     "description": "Mute or unmute one app's rule. Independent of volume — unmuting brings the same level back. Fails with `needs_rule` when the app has no rule in Arlowe.",
+    "doc": {
+      "argumentExample": {
+        "bundleId": "com.spotify.client",
+        "muted": true
+      },
+      "category": "Apps",
+      "errors": [
+        {
+          "code": "needs_rule",
+          "description": "The app has no Arlowe rule to mute. Route it first and retry.",
+          "title": "No rule for app"
+        },
+        {
+          "code": "arlowe_not_running",
+          "description": "The Arlowe Audio Router helper isn't running. Ask the user to open it.",
+          "title": "Arlowe not running"
+        }
+      ],
+      "outputExample": {
+        "bundleId": "com.spotify.client",
+        "deviceName": "AirPods",
+        "muted": true,
+        "name": "Spotify",
+        "volume": 0.5
+      },
+      "outputSchema": {
+        "properties": {
+          "bundleId": {
+            "description": "The app's bundle id.",
+            "type": "string"
+          },
+          "deviceName": {
+            "description": "The main destination's device name.",
+            "type": "string"
+          },
+          "muted": {
+            "description": "The rule's new mute state.",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "The app's display name.",
+            "type": "string"
+          },
+          "volume": {
+            "description": "The rule's volume, 0–1. Unchanged by this call.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "bundleId",
+          "muted",
+          "volume"
+        ],
+        "type": "object"
+      },
+      "title": "Set application mute",
+      "usageExamples": [
+        {
+          "behaviour": "The MCP client calls this tool with `muted: true`, silencing Discord's rule without changing its volume value.",
+          "prompt": "Mute Discord."
+        },
+        {
+          "behaviour": "The MCP client calls this tool with `muted: false`, restoring Spotify to the volume it had before it was muted.",
+          "prompt": "Unmute Spotify."
+        }
+      ]
+    },
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -139,6 +733,65 @@
       "idempotentHint": true
     },
     "description": "Set the macOS system volume and/or mute on the default output. At least one of `volume` (0–1) or `muted` is required; both are independent. Fails with `invalid_volume` when neither is given or `volume` is out of range.",
+    "doc": {
+      "argumentExample": {
+        "volume": 0.3
+      },
+      "category": "System",
+      "errors": [
+        {
+          "code": "invalid_volume",
+          "description": "Either neither `volume` nor `muted` was given, or `volume` was outside 0–1. Pass at least one field; scale percentages to 0–1.",
+          "title": "Invalid volume"
+        },
+        {
+          "code": "arlowe_app_refused",
+          "description": "The App rejected the change — usually because the default output has no volume control (e.g. HDMI) or no mute. Inspect the hint for the App's own code.",
+          "title": "Device refused"
+        },
+        {
+          "code": "arlowe_not_running",
+          "description": "The Arlowe Audio Router helper isn't running. Ask the user to open it.",
+          "title": "Arlowe not running"
+        }
+      ],
+      "outputExample": {
+        "deviceName": "MacBook Pro Speakers",
+        "muted": false,
+        "volume": 0.3
+      },
+      "outputSchema": {
+        "properties": {
+          "deviceName": {
+            "description": "The default output device the change applied to.",
+            "type": "string"
+          },
+          "muted": {
+            "description": "The new mute state. Absent if the device can't mute.",
+            "type": "boolean"
+          },
+          "volume": {
+            "description": "The new system volume, 0–1. Absent if the device has no volume control.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "deviceName"
+        ],
+        "type": "object"
+      },
+      "title": "Set system volume",
+      "usageExamples": [
+        {
+          "behaviour": "The MCP client scales to 0.3 and calls this tool, moving the macOS system slider on whichever device is currently the default output.",
+          "prompt": "Turn the volume down to 30%."
+        },
+        {
+          "behaviour": "The MCP client calls this tool with `muted: true`, silencing the default output without changing its volume value.",
+          "prompt": "Mute my Mac."
+        }
+      ]
+    },
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -162,6 +815,72 @@
       "idempotentHint": true
     },
     "description": "Set an output device's own volume and/or mute, as Control Center does for it. Validates the deviceUID against list_audio_devices before sending the change. Fails with `unknown_device` or `invalid_volume`.",
+    "doc": {
+      "argumentExample": {
+        "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1",
+        "volume": 0.5
+      },
+      "category": "Devices",
+      "errors": [
+        {
+          "code": "unknown_device",
+          "description": "No output device with the given UID is listed in `list_audio_devices`. Validate with that tool first — the UID must match exactly, including case and punctuation.",
+          "title": "Unknown device"
+        },
+        {
+          "code": "invalid_volume",
+          "description": "Either `volume` was outside 0–1, or neither `volume` nor `muted` was given. Pass at least one; scale percentages to 0–1.",
+          "title": "Invalid volume"
+        },
+        {
+          "code": "arlowe_app_refused",
+          "description": "The device rejected the change — often because it has no volume control (e.g. HDMI) or can't mute. The hint carries the App's own code.",
+          "title": "Device refused"
+        }
+      ],
+      "outputExample": {
+        "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1",
+        "muted": false,
+        "name": "EarPods",
+        "volume": 0.5
+      },
+      "outputSchema": {
+        "properties": {
+          "deviceUID": {
+            "description": "The output device's UID.",
+            "type": "string"
+          },
+          "muted": {
+            "description": "The new mute state. Absent if the device can't mute.",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "The display name.",
+            "type": "string"
+          },
+          "volume": {
+            "description": "The new volume, 0–1. Absent if the device has no volume control.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "deviceUID",
+          "name"
+        ],
+        "type": "object"
+      },
+      "title": "Set device volume",
+      "usageExamples": [
+        {
+          "behaviour": "The MCP client calls `list_audio_devices`, finds the EarPods UID, then calls this tool with `volume: 0.5` — independently of the system volume or the EarPods' default-ness.",
+          "prompt": "Turn my EarPods down to half volume."
+        },
+        {
+          "behaviour": "The MCP client looks up the desk speakers' UID and calls this tool with `muted: true` — a per-device mute that doesn't change the system default.",
+          "prompt": "Mute the desk speakers."
+        }
+      ]
+    },
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -191,7 +910,403 @@
       "destructiveHint": false,
       "idempotentHint": true
     },
+    "description": "Set an input device's own gain and/or mute, as System Settings ▸ Sound ▸ Input does. Validates the deviceUID against list_input_devices before sending the change. Setting `volume` never unmutes the input. Fails with `unknown_device` or `invalid_volume`.",
+    "doc": {
+      "argumentExample": {
+        "deviceUID": "BuiltInMicrophoneDevice",
+        "volume": 0.6
+      },
+      "category": "Inputs",
+      "errors": [
+        {
+          "code": "unknown_device",
+          "description": "No input device with the given UID is listed in `list_input_devices`. Confirm with that tool first.",
+          "title": "Unknown input device"
+        },
+        {
+          "code": "invalid_volume",
+          "description": "Either `volume` was outside 0–1, or neither `volume` nor `muted` was given. Pass at least one; scale percentages to 0–1.",
+          "title": "Invalid volume"
+        },
+        {
+          "code": "arlowe_app_refused",
+          "description": "The input rejected the change — usually because it has no settable gain or mute. The hint carries the App's own code.",
+          "title": "Input refused"
+        }
+      ],
+      "outputExample": {
+        "deviceUID": "BuiltInMicrophoneDevice",
+        "muted": false,
+        "name": "MacBook Pro Microphone",
+        "volume": 0.6
+      },
+      "outputSchema": {
+        "properties": {
+          "deviceUID": {
+            "type": "string"
+          },
+          "muted": {
+            "description": "The new mute state. Absent if the input can't mute.",
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "volume": {
+            "description": "The new gain, 0–1. Absent if the input has no gain control.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "deviceUID",
+          "name"
+        ],
+        "type": "object"
+      },
+      "title": "Set input gain",
+      "usageExamples": [
+        {
+          "behaviour": "The MCP client calls `list_input_devices`, finds the default input, and calls this tool with `volume: 0.6`.",
+          "prompt": "Turn my microphone up to 60%."
+        },
+        {
+          "behaviour": "The MCP client calls this tool with `muted: true` on the current default input — the familiar \"push to mute\" gesture.",
+          "prompt": "Mute the mic."
+        }
+      ]
+    },
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "deviceUID": {
+          "description": "The input device's UID from list_input_devices.",
+          "type": "string"
+        },
+        "muted": {
+          "type": "boolean"
+        },
+        "volume": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "deviceUID"
+      ],
+      "type": "object"
+    },
+    "name": "set_input_volume",
+    "tier": "adjust"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "description": "Hide an input device (microphone) from the panel's pickers. Only the input side is hidden: a device with a speaker too stays among the outputs. The default input stays visible while it's the default. Validates the deviceUID against list_input_devices and the hidden-inputs list.",
+    "doc": {
+      "argumentExample": {
+        "deviceUID": "BuiltInMicrophoneDevice"
+      },
+      "category": "Inputs",
+      "errors": [
+        {
+          "code": "unknown_device",
+          "description": "The UID isn't listed in `list_input_devices` and isn't already in `state.hiddenInputs`. Validate with `list_input_devices` or `get_audio_state` first.",
+          "title": "Unknown input device"
+        },
+        {
+          "code": "arlowe_not_running",
+          "description": "The Arlowe Audio Router helper isn't running, so settings.json can't be updated.",
+          "title": "Arlowe not running"
+        }
+      ],
+      "outputExample": {
+        "deviceName": "MacBook Pro Microphone",
+        "deviceUID": "BuiltInMicrophoneDevice",
+        "isConnected": true
+      },
+      "outputSchema": {
+        "properties": {
+          "deviceName": {
+            "description": "The name to show for the hidden input, from Arlowe's memory.",
+            "type": "string"
+          },
+          "deviceUID": {
+            "type": "string"
+          },
+          "isConnected": {
+            "description": "True if the input is currently plugged in.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "deviceUID",
+          "isConnected"
+        ],
+        "type": "object"
+      },
+      "title": "Hide input device",
+      "usageExamples": [
+        {
+          "behaviour": "The MCP client finds the input's UID via `list_input_devices` and calls this tool, writing it to the `hiddenInputs` list in settings.json.",
+          "prompt": "Hide the display's built-in mic — I never use it."
+        }
+      ]
+    },
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "deviceUID": {
+          "description": "An input device UID from list_input_devices.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "deviceUID"
+      ],
+      "type": "object"
+    },
+    "name": "hide_input",
+    "tier": "adjust"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "description": "Show a hidden input device in the panel's pickers again. Works for a hidden input that's unplugged too, by the name Arlowe remembers. Validates the deviceUID against the current hidden-inputs list: fails with `unknown_device` for a UID that isn't hidden.",
+    "doc": {
+      "argumentExample": {
+        "deviceUID": "BuiltInMicrophoneDevice"
+      },
+      "category": "Inputs",
+      "errors": [
+        {
+          "code": "unknown_device",
+          "description": "The UID isn't in `state.hiddenInputs`. Only inputs listed there can be shown again. Call `get_audio_state` to see the current list.",
+          "title": "Not hidden"
+        },
+        {
+          "code": "arlowe_not_running",
+          "description": "The Arlowe Audio Router helper isn't running, so settings.json can't be updated.",
+          "title": "Arlowe not running"
+        }
+      ],
+      "outputExample": {
+        "deviceName": "MacBook Pro Microphone",
+        "deviceUID": "BuiltInMicrophoneDevice"
+      },
+      "outputSchema": {
+        "properties": {
+          "deviceName": {
+            "description": "The name the input was hidden under, so the caller can confirm it.",
+            "type": "string"
+          },
+          "deviceUID": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "deviceUID"
+        ],
+        "type": "object"
+      },
+      "title": "Show input device",
+      "usageExamples": [
+        {
+          "behaviour": "The MCP client checks `get_audio_state` for the matching entry in `hiddenInputs`, then calls this tool with its UID.",
+          "prompt": "Un-hide the display's microphone — I want to use it again."
+        }
+      ]
+    },
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "deviceUID": {
+          "description": "A hidden input's UID (see `hiddenInputs` in get_audio_state).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "deviceUID"
+      ],
+      "type": "object"
+    },
+    "name": "show_input",
+    "tier": "adjust"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "description": "Give a connected audio device a custom name (output or input — a device with both sides has one name for both, so renaming either side renames the other). Omit `name` (or pass null) to reset to macOS's name. Validates the deviceUID against list_audio_devices and list_input_devices; the App enforces a 100-character maximum on the new name.",
+    "doc": {
+      "argumentExample": {
+        "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1",
+        "name": "Desk EarPods"
+      },
+      "category": "Devices",
+      "errors": [
+        {
+          "code": "unknown_device",
+          "description": "No connected audio device (output or input) with that UID. Validate against `list_audio_devices` or `list_input_devices` before renaming — the App's rename endpoint requires a currently-connected device.",
+          "title": "Unknown device"
+        },
+        {
+          "code": "arlowe_app_refused",
+          "description": "The App rejected the name — typically because it was longer than 100 characters (`invalid_name` in the hint). Shorten it and retry.",
+          "title": "Name rejected"
+        },
+        {
+          "code": "arlowe_not_running",
+          "description": "The Arlowe Audio Router helper isn't running, so settings.json can't be updated.",
+          "title": "Arlowe not running"
+        }
+      ],
+      "outputExample": {
+        "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1",
+        "name": "Desk EarPods",
+        "systemName": "EarPods"
+      },
+      "outputSchema": {
+        "properties": {
+          "deviceUID": {
+            "type": "string"
+          },
+          "name": {
+            "description": "The display name after the change (the custom one, or the macOS name after a reset).",
+            "type": "string"
+          },
+          "systemName": {
+            "description": "macOS's own name for the device, kept for a Reset action.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "deviceUID",
+          "name",
+          "systemName"
+        ],
+        "type": "object"
+      },
+      "title": "Rename device",
+      "usageExamples": [
+        {
+          "behaviour": "The MCP client finds the Jabra's UID in `list_audio_devices` and calls this tool with `name: \"Desk speakers\"`. A combo device with both sides gets the same name on both.",
+          "prompt": "Rename the Jabra speaker to \"Desk speakers\"."
+        },
+        {
+          "behaviour": "The MCP client calls this tool with the EarPods' UID and omits `name` (passes `null`), resetting the device to macOS's own name.",
+          "prompt": "Give the EarPods back their macOS name."
+        }
+      ]
+    },
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "deviceUID": {
+          "description": "A device UID from list_audio_devices or list_input_devices.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The new name, up to 100 characters. Omit or null to reset to macOS's name.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "deviceUID"
+      ],
+      "type": "object"
+    },
+    "name": "rename_device",
+    "tier": "adjust"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
     "description": "Route one app's audio to a specific output device. Creates the rule if missing, replaces the main destination if present. Pass `\"default\"` as deviceUID to make the rule follow the system default output. Fails with `unknown_device` for an unrecognised UID.",
+    "doc": {
+      "argumentExample": {
+        "bundleId": "com.spotify.client",
+        "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1"
+      },
+      "category": "Apps",
+      "errors": [
+        {
+          "code": "unknown_device",
+          "description": "No output device with that UID is listed in `list_audio_devices`. Validate with that tool first, or pass the literal `\"default\"` to follow the system default output.",
+          "title": "Unknown device"
+        },
+        {
+          "code": "arlowe_app_refused",
+          "description": "The App couldn't set up the rule — e.g. the device became unavailable between `list_audio_devices` and this call, or audio capture permission was revoked. The hint carries the App's own code.",
+          "title": "Routing failed"
+        },
+        {
+          "code": "arlowe_not_running",
+          "description": "The Arlowe Audio Router helper isn't running.",
+          "title": "Arlowe not running"
+        }
+      ],
+      "outputExample": {
+        "bundleId": "com.spotify.client",
+        "deviceName": "AirPods",
+        "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1",
+        "followsSystemDefault": false,
+        "name": "Spotify",
+        "status": "active"
+      },
+      "outputSchema": {
+        "properties": {
+          "bundleId": {
+            "type": "string"
+          },
+          "deviceName": {
+            "description": "The destination's display name.",
+            "type": "string"
+          },
+          "deviceUID": {
+            "description": "The destination device's UID. Absent when the rule follows the system default.",
+            "type": "string"
+          },
+          "followsSystemDefault": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "description": "`active`, `waiting-for-app`, `device-missing`, `pending`, …",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bundleId",
+          "followsSystemDefault",
+          "status"
+        ],
+        "type": "object"
+      },
+      "title": "Route application output",
+      "usageExamples": [
+        {
+          "behaviour": "The MCP client calls `list_audio_devices`, finds the EarPods UID, and calls this tool with it. Creates a rule if Spotify didn't have one; otherwise updates the main destination.",
+          "prompt": "Send Spotify to my EarPods."
+        },
+        {
+          "behaviour": "The MCP client calls this tool with `deviceUID: \"default\"`, switching the rule to `followsSystemDefault: true`.",
+          "prompt": "Make Discord follow the system default output again."
+        }
+      ]
+    },
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -219,6 +1334,46 @@
       "idempotentHint": true
     },
     "description": "Remove one app's rule so it plays on the system default output. Succeeds even when the app had no rule (idempotent). The response includes `hadRule` so callers can tell the two cases apart.",
+    "doc": {
+      "argumentExample": {
+        "bundleId": "com.spotify.client"
+      },
+      "category": "Apps",
+      "errors": [
+        {
+          "code": "arlowe_not_running",
+          "description": "The Arlowe Audio Router helper isn't running.",
+          "title": "Arlowe not running"
+        }
+      ],
+      "outputExample": {
+        "bundleId": "com.spotify.client",
+        "hadRule": true
+      },
+      "outputSchema": {
+        "properties": {
+          "bundleId": {
+            "type": "string"
+          },
+          "hadRule": {
+            "description": "True when a rule existed and was removed; false when the call was a no-op.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "bundleId",
+          "hadRule"
+        ],
+        "type": "object"
+      },
+      "title": "Clear application output",
+      "usageExamples": [
+        {
+          "behaviour": "The MCP client calls this tool with Spotify's bundle id; the rule is removed and Spotify plays on the system default output again. `hadRule` tells the caller whether something was actually removed.",
+          "prompt": "Stop routing Spotify."
+        }
+      ]
+    },
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -241,6 +1396,59 @@
       "idempotentHint": true
     },
     "description": "Change the macOS system default output device, as System Settings ▸ Sound ▸ Output does. Validates the deviceUID against list_audio_devices first. Rules that follow the system default move with this change.",
+    "doc": {
+      "argumentExample": {
+        "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1"
+      },
+      "category": "Devices",
+      "errors": [
+        {
+          "code": "unknown_device",
+          "description": "No output device with that UID is listed in `list_audio_devices`. Validate with that tool first.",
+          "title": "Unknown device"
+        },
+        {
+          "code": "arlowe_app_refused",
+          "description": "The App rejected the change — the device may have been unplugged between the check and the call. The hint carries the App's own code.",
+          "title": "Default-change refused"
+        },
+        {
+          "code": "arlowe_not_running",
+          "description": "The Arlowe Audio Router helper isn't running.",
+          "title": "Arlowe not running"
+        }
+      ],
+      "outputExample": {
+        "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1",
+        "name": "EarPods"
+      },
+      "outputSchema": {
+        "properties": {
+          "deviceUID": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "deviceUID",
+          "name"
+        ],
+        "type": "object"
+      },
+      "title": "Set default output",
+      "usageExamples": [
+        {
+          "behaviour": "The MCP client calls `list_audio_devices`, finds the EarPods UID, and calls this tool — the macOS system default (and any rule that follows it) moves with the change.",
+          "prompt": "Switch my default output to the EarPods."
+        },
+        {
+          "behaviour": "The MCP client finds the desk speakers' UID and calls this tool with it, making them the default for all apps that follow the system default.",
+          "prompt": "Play everything on the desk speakers."
+        }
+      ]
+    },
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -255,6 +1463,77 @@
       "type": "object"
     },
     "name": "set_default_output",
+    "tier": "route"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "description": "Change the macOS system default input device, as System Settings ▸ Sound ▸ Input does. Validates the deviceUID against list_input_devices first.",
+    "doc": {
+      "argumentExample": {
+        "deviceUID": "BuiltInMicrophoneDevice"
+      },
+      "category": "Inputs",
+      "errors": [
+        {
+          "code": "unknown_device",
+          "description": "No input device with that UID is listed in `list_input_devices`. Validate with that tool first.",
+          "title": "Unknown input device"
+        },
+        {
+          "code": "arlowe_app_refused",
+          "description": "The App rejected the change — usually because the input was unplugged between the check and the call.",
+          "title": "Default-change refused"
+        },
+        {
+          "code": "arlowe_not_running",
+          "description": "The Arlowe Audio Router helper isn't running.",
+          "title": "Arlowe not running"
+        }
+      ],
+      "outputExample": {
+        "deviceUID": "BuiltInMicrophoneDevice",
+        "name": "MacBook Pro Microphone"
+      },
+      "outputSchema": {
+        "properties": {
+          "deviceUID": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "deviceUID",
+          "name"
+        ],
+        "type": "object"
+      },
+      "title": "Set default input",
+      "usageExamples": [
+        {
+          "behaviour": "The MCP client finds the USB mic's UID via `list_input_devices` and calls this tool, moving the macOS default input.",
+          "prompt": "Switch my mic to the USB microphone."
+        }
+      ]
+    },
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "deviceUID": {
+          "description": "An input device UID from list_input_devices.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "deviceUID"
+      ],
+      "type": "object"
+    },
+    "name": "set_default_input",
     "tier": "route"
   }
 ]

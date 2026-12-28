@@ -52,6 +52,64 @@ enum ListApplicationsTool {
         annotations: [.readOnly, .idempotent]
     )
 
+    static let doc = MCPToolDoc(
+        title: "List applications",
+        category: "Apps",
+        argumentExample: .object([:]),
+        outputSchema: [
+            "type": "object",
+            "properties": [
+                "applications": [
+                    "type": "array",
+                    "description": "Every app with an audio process right now, plus any Arlowe rule it has.",
+                    "items": [
+                        "type": "object",
+                        "properties": [
+                            "bundleId": ["type": "string"],
+                            "name": ["type": "string"],
+                            "isPlaying": ["type": "boolean"],
+                            "ruleDeviceName": ["type": "string", "description": "The destination name from the rule. Absent when the app has no rule."],
+                            "ruleStatus": ["type": "string", "description": "One of `active`, `waiting-for-app`, `device-missing`, `no-permission`, `error`, `pending`. Absent when the app has no rule."],
+                        ],
+                        "required": ["bundleId", "name", "isPlaying"],
+                    ],
+                ],
+            ],
+            "required": ["applications"],
+        ],
+        outputExample: [
+            "applications": [
+                [
+                    "bundleId": "com.spotify.client",
+                    "name": "Spotify",
+                    "isPlaying": true,
+                    "ruleDeviceName": "AirPods",
+                    "ruleStatus": "active",
+                ],
+                [
+                    "bundleId": "com.apple.Safari",
+                    "name": "Safari",
+                    "isPlaying": false,
+                ],
+            ],
+        ],
+        errors: [
+            .init(.arloweNotRunning,
+                  title: "Arlowe not running",
+                  description: "The Arlowe Audio Router helper isn't running, so the app list can't be read."),
+        ],
+        usageExamples: [
+            .init(
+                prompt: "What apps are playing audio right now?",
+                behaviour: "The MCP client calls this tool and filters `applications[]` where `isPlaying` is true, then reports each app's name + its rule's destination (or the system default)."
+            ),
+            .init(
+                prompt: "What's Spotify's bundle id?",
+                behaviour: "The MCP client calls this tool and looks up the entry whose `name` matches Spotify — typical before an adjust or route call that needs a bundle id."
+            ),
+        ]
+    )
+
     static func register(on server: Server, live: MCPLiveContext) async -> Server.ToolRegistration {
         return await server.addTool(tool) { _, _ in
             if let revoked = live.tierGuard(for: name) { return revoked }

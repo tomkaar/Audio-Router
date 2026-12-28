@@ -43,6 +43,37 @@ enum ClearApplicationOutputTool {
         annotations: [.idempotent, .nonDestructive]
     )
 
+    static let doc = MCPToolDoc(
+        title: "Clear application output",
+        category: "Apps",
+        argumentExample: [
+            "bundleId": "com.spotify.client",
+        ],
+        outputSchema: [
+            "type": "object",
+            "properties": [
+                "bundleId": ["type": "string"],
+                "hadRule": ["type": "boolean", "description": "True when a rule existed and was removed; false when the call was a no-op."],
+            ],
+            "required": ["bundleId", "hadRule"],
+        ],
+        outputExample: [
+            "bundleId": "com.spotify.client",
+            "hadRule": true,
+        ],
+        errors: [
+            .init(.arloweNotRunning,
+                  title: "Arlowe not running",
+                  description: "The Arlowe Audio Router helper isn't running."),
+        ],
+        usageExamples: [
+            .init(
+                prompt: "Stop routing Spotify.",
+                behaviour: "The MCP client calls this tool with Spotify's bundle id; the rule is removed and Spotify plays on the system default output again. `hadRule` tells the caller whether something was actually removed."
+            ),
+        ]
+    )
+
     static func register(on server: Server, live: MCPLiveContext) async -> Server.ToolRegistration {
         return await server.addTool(tool, arguments: Arguments.self) { args, _ in
             if let revoked = live.tierGuard(for: name) { return revoked }

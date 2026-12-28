@@ -77,6 +77,50 @@ enum RenameDeviceTool {
         annotations: [.idempotent, .nonDestructive]
     )
 
+    static let doc = MCPToolDoc(
+        title: "Rename device",
+        category: "Devices",
+        argumentExample: [
+            "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1",
+            "name": "Desk EarPods",
+        ],
+        outputSchema: [
+            "type": "object",
+            "properties": [
+                "deviceUID": ["type": "string"],
+                "name": ["type": "string", "description": "The display name after the change (the custom one, or the macOS name after a reset)."],
+                "systemName": ["type": "string", "description": "macOS's own name for the device, kept for a Reset action."],
+            ],
+            "required": ["deviceUID", "name", "systemName"],
+        ],
+        outputExample: [
+            "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1",
+            "name": "Desk EarPods",
+            "systemName": "EarPods",
+        ],
+        errors: [
+            .init(.unknownDevice,
+                  title: "Unknown device",
+                  description: "No connected audio device (output or input) with that UID. Validate against `list_audio_devices` or `list_input_devices` before renaming — the App's rename endpoint requires a currently-connected device."),
+            .init(.appRefused,
+                  title: "Name rejected",
+                  description: "The App rejected the name — typically because it was longer than 100 characters (`invalid_name` in the hint). Shorten it and retry."),
+            .init(.arloweNotRunning,
+                  title: "Arlowe not running",
+                  description: "The Arlowe Audio Router helper isn't running, so settings.json can't be updated."),
+        ],
+        usageExamples: [
+            .init(
+                prompt: "Rename the Jabra speaker to \"Desk speakers\".",
+                behaviour: "The MCP client finds the Jabra's UID in `list_audio_devices` and calls this tool with `name: \"Desk speakers\"`. A combo device with both sides gets the same name on both."
+            ),
+            .init(
+                prompt: "Give the EarPods back their macOS name.",
+                behaviour: "The MCP client calls this tool with the EarPods' UID and omits `name` (passes `null`), resetting the device to macOS's own name."
+            ),
+        ]
+    )
+
     static func register(on server: Server, live: MCPLiveContext) async -> Server.ToolRegistration {
         return await server.addTool(tool, arguments: Arguments.self) { args, _ in
             if let revoked = live.tierGuard(for: name) { return revoked }

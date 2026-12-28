@@ -1,0 +1,27 @@
+---
+title: Observe
+description: Read-only snapshots of what's playing, what devices exist, and what rules are in place.
+icon: Eye
+---
+
+Advertised only when `arlowe mcp allow observe` is on. Every tool here is `readOnly` and `idempotent` — safe to call any time and repeatable without side effects.
+
+## Tools
+
+<Cards>
+  <Card href="/docs/mcp/tools/observe/get_audio_state" title="Get audio state">
+    Compact snapshot of the default output, system volume, active device, and playing apps.
+  </Card>
+  <Card href="/docs/mcp/tools/observe/list_applications" title="List applications">
+    Every app with an audio process right now, plus any Arlowe rule.
+  </Card>
+  <Card href="/docs/mcp/tools/observe/list_audio_devices" title="List audio devices">
+    Output devices macOS knows about, with per-device volume + hidden flag.
+  </Card>
+  <Card href="/docs/mcp/tools/observe/list_input_devices" title="List input devices">
+    Input devices (microphones) macOS knows about.
+  </Card>
+  <Card href="/docs/mcp/tools/observe/get_application" title="Get application">
+    One app by bundle id, with its rule's destination, volume, and status.
+  </Card>
+</Cards>

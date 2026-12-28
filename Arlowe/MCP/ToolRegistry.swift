@@ -75,6 +75,33 @@ enum MCPToolRegistry {
         SetDefaultInputTool.name,
     ]
 
+    /// The rich documentation metadata for one tool (`static let doc: MCPToolDoc`), when the tool defines
+    /// one. Returns nil for a tool without a `doc` yet — `arlowe mcp dump-tools` then emits `doc: null` for
+    /// it, and the docs generator keeps it on the shared tier page until a per-tool doc is written.
+    /// Keep this switch in sync with `toolDefinition(for:)`.
+    static func doc(for name: String) -> MCPToolDoc? {
+        switch name {
+        case GetAudioStateTool.name: return GetAudioStateTool.doc
+        case ListApplicationsTool.name: return ListApplicationsTool.doc
+        case ListAudioDevicesTool.name: return ListAudioDevicesTool.doc
+        case ListInputDevicesTool.name: return ListInputDevicesTool.doc
+        case GetApplicationTool.name: return GetApplicationTool.doc
+        case SetApplicationVolumeTool.name: return SetApplicationVolumeTool.doc
+        case SetApplicationMuteTool.name: return SetApplicationMuteTool.doc
+        case SetSystemVolumeTool.name: return SetSystemVolumeTool.doc
+        case SetDeviceVolumeTool.name: return SetDeviceVolumeTool.doc
+        case SetInputVolumeTool.name: return SetInputVolumeTool.doc
+        case HideInputTool.name: return HideInputTool.doc
+        case ShowInputTool.name: return ShowInputTool.doc
+        case RenameDeviceTool.name: return RenameDeviceTool.doc
+        case SetApplicationOutputTool.name: return SetApplicationOutputTool.doc
+        case ClearApplicationOutputTool.name: return ClearApplicationOutputTool.doc
+        case SetDefaultOutputTool.name: return SetDefaultOutputTool.doc
+        case SetDefaultInputTool.name: return SetDefaultInputTool.doc
+        default: return nil
+        }
+    }
+
     /// The tool definition (name/description/inputSchema/annotations) for one tool, from its `static let tool` —
     /// no server required. Used by the docs snapshot. Returns nil for an unknown name.
     static func toolDefinition(for name: String) -> Tool? {

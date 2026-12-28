@@ -13,13 +13,42 @@ export type MCPToolAnnotations = {
   openWorldHint?: boolean
 }
 
-/// One entry from arlowe-mcp-tools.json — a Tool as the MCP SDK serialises it, plus `tier`.
+/// One entry from arlowe-mcp-tools.json — a Tool as the MCP SDK serialises it, plus `tier` and the
+/// optional `doc` block (rich metadata authored on the Swift side via `MCPToolDoc`). Tools without
+/// a `doc` yet get `doc: null` and the docs site keeps them on the shared tier page.
 export type MCPToolEntry = {
   name: string
   tier: MCPToolTier
   description?: string
   inputSchema: JSONSchema
   annotations?: MCPToolAnnotations
+  doc: MCPToolDoc | null
+}
+
+/// Arbitrary JSON (same shape as MCP's `Value`). Used for example argument/response payloads.
+export type JSONValue = string | number | boolean | null | JSONValue[] | { [key: string]: JSONValue }
+
+/// Rich per-tool documentation from Arlowe/MCP/ToolDoc.swift. Fields that may be omitted in the
+/// Swift struct are optional here too; `errors` and `usageExamples` default to empty lists.
+export type MCPToolDoc = {
+  title: string
+  category: string
+  argumentExample: JSONValue | null
+  outputSchema: JSONSchema | null
+  outputExample: JSONValue | null
+  errors: MCPToolErrorDoc[]
+  usageExamples: MCPToolUsageExample[]
+}
+
+export type MCPToolErrorDoc = {
+  code: string
+  title: string
+  description: string
+}
+
+export type MCPToolUsageExample = {
+  prompt: string
+  behaviour: string
 }
 
 /// A minimal JSON Schema shape — only what the dump emits for arlowe's tools. Extend as needed.

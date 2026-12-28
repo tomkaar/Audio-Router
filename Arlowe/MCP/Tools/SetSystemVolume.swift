@@ -58,6 +58,49 @@ enum SetSystemVolumeTool {
         annotations: [.idempotent, .nonDestructive]
     )
 
+    static let doc = MCPToolDoc(
+        title: "Set system volume",
+        category: "System",
+        argumentExample: [
+            "volume": 0.3,
+        ],
+        outputSchema: [
+            "type": "object",
+            "properties": [
+                "deviceName": ["type": "string", "description": "The default output device the change applied to."],
+                "volume": ["type": "number", "description": "The new system volume, 0–1. Absent if the device has no volume control."],
+                "muted": ["type": "boolean", "description": "The new mute state. Absent if the device can't mute."],
+            ],
+            "required": ["deviceName"],
+        ],
+        outputExample: [
+            "deviceName": "MacBook Pro Speakers",
+            "volume": 0.3,
+            "muted": false,
+        ],
+        errors: [
+            .init(.invalidVolume,
+                  title: "Invalid volume",
+                  description: "Either neither `volume` nor `muted` was given, or `volume` was outside 0–1. Pass at least one field; scale percentages to 0–1."),
+            .init(.appRefused,
+                  title: "Device refused",
+                  description: "The App rejected the change — usually because the default output has no volume control (e.g. HDMI) or no mute. Inspect the hint for the App's own code."),
+            .init(.arloweNotRunning,
+                  title: "Arlowe not running",
+                  description: "The Arlowe Audio Router helper isn't running. Ask the user to open it."),
+        ],
+        usageExamples: [
+            .init(
+                prompt: "Turn the volume down to 30%.",
+                behaviour: "The MCP client scales to 0.3 and calls this tool, moving the macOS system slider on whichever device is currently the default output."
+            ),
+            .init(
+                prompt: "Mute my Mac.",
+                behaviour: "The MCP client calls this tool with `muted: true`, silencing the default output without changing its volume value."
+            ),
+        ]
+    )
+
     static func register(on server: Server, live: MCPLiveContext) async -> Server.ToolRegistration {
         return await server.addTool(tool, arguments: Arguments.self) { args, _ in
             if let revoked = live.tierGuard(for: name) { return revoked }

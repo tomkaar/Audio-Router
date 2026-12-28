@@ -1,0 +1,14 @@
+{
+  "title": "Adjust",
+  "pages": [
+    "index",
+    "set_application_volume",
+    "set_application_mute",
+    "set_system_volume",
+    "set_device_volume",
+    "set_input_volume",
+    "hide_input",
+    "show_input",
+    "rename_device"
+  ]
+}

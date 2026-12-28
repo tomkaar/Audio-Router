@@ -1,0 +1,38 @@
+---
+title: Adjust
+description: Change volumes, mutes, hidden-input lists and device names on apps, the system and devices.
+icon: Sliders
+---
+
+Advertised only when `arlowe mcp allow adjust` is on. Every tool here is `idempotent` and `non-destructive` — the change can be reversed by calling the tool again with the previous value.
+
+## Tools
+
+The pages in this section cover one tool each, with the arguments it accepts, the structured result it returns, the errors it can raise, and the natural-language prompts that typically trigger it.
+
+<Cards>
+  <Card href="/docs/mcp/tools/adjust/set_application_volume" title="Set application volume">
+    Change one app's rule volume, 0–1. Requires a rule to exist.
+  </Card>
+  <Card href="/docs/mcp/tools/adjust/set_application_mute" title="Set application mute">
+    Mute or unmute one app's rule without touching its volume.
+  </Card>
+  <Card href="/docs/mcp/tools/adjust/set_system_volume" title="Set system volume">
+    The macOS slider for the default output — volume and/or mute.
+  </Card>
+  <Card href="/docs/mcp/tools/adjust/set_device_volume" title="Set device volume">
+    A specific output device's own volume or mute, as Control Center does.
+  </Card>
+  <Card href="/docs/mcp/tools/adjust/set_input_volume" title="Set input gain">
+    A specific input device's gain or mute, as System Settings ▸ Sound ▸ Input does.
+  </Card>
+  <Card href="/docs/mcp/tools/adjust/hide_input" title="Hide input device">
+    Leave an input device out of the panel's pickers.
+  </Card>
+  <Card href="/docs/mcp/tools/adjust/show_input" title="Show input device">
+    Bring a hidden input device back into the pickers.
+  </Card>
+  <Card href="/docs/mcp/tools/adjust/rename_device" title="Rename device">
+    Give an audio device a custom name, or reset it to macOS's.
+  </Card>
+</Cards>

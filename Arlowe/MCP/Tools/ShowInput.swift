@@ -50,6 +50,40 @@ enum ShowInputTool {
         annotations: [.idempotent, .nonDestructive]
     )
 
+    static let doc = MCPToolDoc(
+        title: "Show input device",
+        category: "Inputs",
+        argumentExample: [
+            "deviceUID": "BuiltInMicrophoneDevice",
+        ],
+        outputSchema: [
+            "type": "object",
+            "properties": [
+                "deviceUID": ["type": "string"],
+                "deviceName": ["type": "string", "description": "The name the input was hidden under, so the caller can confirm it."],
+            ],
+            "required": ["deviceUID"],
+        ],
+        outputExample: [
+            "deviceUID": "BuiltInMicrophoneDevice",
+            "deviceName": "MacBook Pro Microphone",
+        ],
+        errors: [
+            .init(.unknownDevice,
+                  title: "Not hidden",
+                  description: "The UID isn't in `state.hiddenInputs`. Only inputs listed there can be shown again. Call `get_audio_state` to see the current list."),
+            .init(.arloweNotRunning,
+                  title: "Arlowe not running",
+                  description: "The Arlowe Audio Router helper isn't running, so settings.json can't be updated."),
+        ],
+        usageExamples: [
+            .init(
+                prompt: "Un-hide the display's microphone — I want to use it again.",
+                behaviour: "The MCP client checks `get_audio_state` for the matching entry in `hiddenInputs`, then calls this tool with its UID."
+            ),
+        ]
+    )
+
     static func register(on server: Server, live: MCPLiveContext) async -> Server.ToolRegistration {
         return await server.addTool(tool, arguments: Arguments.self) { args, _ in
             if let revoked = live.tierGuard(for: name) { return revoked }

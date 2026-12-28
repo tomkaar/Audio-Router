@@ -73,6 +73,56 @@ enum SetApplicationOutputTool {
         annotations: [.idempotent, .nonDestructive]
     )
 
+    static let doc = MCPToolDoc(
+        title: "Route application output",
+        category: "Apps",
+        argumentExample: [
+            "bundleId": "com.spotify.client",
+            "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1",
+        ],
+        outputSchema: [
+            "type": "object",
+            "properties": [
+                "bundleId": ["type": "string"],
+                "name": ["type": "string"],
+                "deviceUID": ["type": "string", "description": "The destination device's UID. Absent when the rule follows the system default."],
+                "deviceName": ["type": "string", "description": "The destination's display name."],
+                "followsSystemDefault": ["type": "boolean"],
+                "status": ["type": "string", "description": "`active`, `waiting-for-app`, `device-missing`, `pending`, …"],
+            ],
+            "required": ["bundleId", "followsSystemDefault", "status"],
+        ],
+        outputExample: [
+            "bundleId": "com.spotify.client",
+            "name": "Spotify",
+            "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1",
+            "deviceName": "AirPods",
+            "followsSystemDefault": false,
+            "status": "active",
+        ],
+        errors: [
+            .init(.unknownDevice,
+                  title: "Unknown device",
+                  description: "No output device with that UID is listed in `list_audio_devices`. Validate with that tool first, or pass the literal `\"default\"` to follow the system default output."),
+            .init(.appRefused,
+                  title: "Routing failed",
+                  description: "The App couldn't set up the rule — e.g. the device became unavailable between `list_audio_devices` and this call, or audio capture permission was revoked. The hint carries the App's own code."),
+            .init(.arloweNotRunning,
+                  title: "Arlowe not running",
+                  description: "The Arlowe Audio Router helper isn't running."),
+        ],
+        usageExamples: [
+            .init(
+                prompt: "Send Spotify to my EarPods.",
+                behaviour: "The MCP client calls `list_audio_devices`, finds the EarPods UID, and calls this tool with it. Creates a rule if Spotify didn't have one; otherwise updates the main destination."
+            ),
+            .init(
+                prompt: "Make Discord follow the system default output again.",
+                behaviour: "The MCP client calls this tool with `deviceUID: \"default\"`, switching the rule to `followsSystemDefault: true`."
+            ),
+        ]
+    )
+
     static func register(on server: Server, live: MCPLiveContext) async -> Server.ToolRegistration {
         return await server.addTool(tool, arguments: Arguments.self) { args, _ in
             if let revoked = live.tierGuard(for: name) { return revoked }
