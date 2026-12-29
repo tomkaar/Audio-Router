@@ -82,11 +82,11 @@ export function MCPToolPage({ name }: MCPToolPageProps) {
   ]
 
   return (
-    <div className="not-prose space-y-10">
+    <div className="not-prose space-y-10 min-w-0">
       <PageHeader entry={entry} doc={doc} />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <div className="space-y-8">
+        <div className="space-y-8 min-w-0">
           <Section title="Input" intro="Arguments accepted by this tool.">
             {inputParams.length === 0 ? (
               <EmptyNote>This tool takes no arguments.</EmptyNote>
@@ -112,7 +112,7 @@ export function MCPToolPage({ name }: MCPToolPageProps) {
           </Section>
         </div>
 
-        <div className="space-y-6">
+        <div className="space-y-6 min-w-0">
           <RequestCard jsonRpc={requestJsonRpc} toolCall={requestToolCall} />
           <ResponseCard variants={responseVariants} />
         </div>
@@ -156,9 +156,9 @@ function PageHeader({ entry, doc }: { entry: MCPToolEntry; doc: MCPToolDoc }) {
         <span className="rounded-md bg-fd-primary/10 px-1.5 py-0.5 text-fd-primary">MCP Tool</span>
         <span className="text-fd-muted-foreground">{doc.category}</span>
       </div>
-      <h1 className="text-3xl font-semibold tracking-tight">{doc.title}</h1>
+      <h1 className="text-3xl font-semibold tracking-tight break-words">{doc.title}</h1>
       <div className="flex flex-wrap items-center gap-3">
-        <code className="rounded bg-fd-muted px-1.5 py-0.5 font-mono text-sm">{entry.name}</code>
+        <code className="rounded bg-fd-muted px-1.5 py-0.5 font-mono text-sm break-all">{entry.name}</code>
       </div>
       {entry.description && <p className="text-fd-muted-foreground">{entry.description}</p>}
       {chips.length > 0 && (
@@ -231,7 +231,7 @@ function ParamRow({ param, example }: { param: MCPToolParameter; example?: JSONV
         </p>
       )}
       {example !== undefined && (
-        <p className="mt-1 font-mono text-xs text-fd-muted-foreground">
+        <p className="mt-1 font-mono text-xs text-fd-muted-foreground break-all">
           Example: <code>{formatInline(example)}</code>
         </p>
       )}
@@ -241,16 +241,20 @@ function ParamRow({ param, example }: { param: MCPToolParameter; example?: JSONV
 
 function RequestCard({ jsonRpc, toolCall }: { jsonRpc: string; toolCall: string }) {
   return (
-    <div className="space-y-2">
+    <div className="space-y-2 min-w-0">
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold">Request</h3>
       </div>
       <Tabs items={["JSON-RPC", "Tool call"]}>
         <Tab value="JSON-RPC">
-          <DynamicCodeBlock lang="json" code={jsonRpc} />
+          <div className="min-w-0 overflow-x-auto">
+            <DynamicCodeBlock lang="json" code={jsonRpc} />
+          </div>
         </Tab>
         <Tab value="Tool call">
-          <DynamicCodeBlock lang="json" code={toolCall} />
+          <div className="min-w-0 overflow-x-auto">
+            <DynamicCodeBlock lang="json" code={toolCall} />
+          </div>
         </Tab>
       </Tabs>
     </div>
@@ -264,12 +268,12 @@ function ResponseCard({ variants }: { variants: ResponseVariant[] }) {
   const current = variants[selected] ?? variants[0]
   if (!current) return null
   return (
-    <div className="space-y-2">
+    <div className="space-y-2 min-w-0">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-sm font-semibold">Response</h3>
         {variants.length > 1 && (
           <select
-            className="rounded-md border bg-fd-background px-2 py-1 text-xs"
+            className="rounded-md border bg-fd-background px-2 py-1 text-xs max-w-[50%] truncate"
             value={selected}
             onChange={(e) => setSelected(Number(e.target.value))}
           >
@@ -288,7 +292,9 @@ function ResponseCard({ variants }: { variants: ResponseVariant[] }) {
           <span className="text-green-500">isError: false</span>
         )}
       </p>
-      <DynamicCodeBlock lang="json" code={current.code} />
+      <div className="min-w-0 overflow-x-auto">
+        <DynamicCodeBlock lang="json" code={current.code} />
+      </div>
     </div>
   )
 }
