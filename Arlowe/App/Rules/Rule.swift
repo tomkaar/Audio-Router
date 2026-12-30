@@ -94,6 +94,11 @@ struct Rule: Codable, Hashable, Sendable, Identifiable {
         return true
     }
 
+    /// Mutes or unmutes every destination. Each keeps its own volume.
+    mutating func setMuted(_ muted: Bool) {
+        for index in destinations.indices { destinations[index].muted = muted }
+    }
+
     /// Removes the destination for `output`. Removing the main one makes the next one main. The last one can't be
     /// removed: a rule without destinations means "no rule", so the caller removes the whole rule instead.
     /// - Returns: true if it was removed; false if there was none for `output`, or it's the only one.

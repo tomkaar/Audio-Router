@@ -1,7 +1,7 @@
 import Foundation
 
-/// Changes to a rule's destinations (the devices an app plays on), shared by the API routes and the menu bar panel so
-/// both follow the same rules: an added device must be connected and starts at full volume, a level change works
+/// Changes to a rule and its destinations (the devices an app plays on), shared by the API routes and the menu bar panel
+/// so both follow the same rules: an added device must be connected and starts at full volume, a level change works
 /// while a device is unplugged, and removing the last device removes the rule (a rule without destinations is no
 /// rule). Every change is saved, then reconciled at once, so a caller sees the new destination's real status.
 extension AppModel {
@@ -9,6 +9,27 @@ extension AppModel {
     /// client may spell one differently than the app reported it).
     func existingRuleKey(for bundleID: String) -> String? {
         store.rules.keys.first { $0.caseInsensitiveCompare(bundleID) == .orderedSame }
+    }
+
+    /// Mutes or unmutes the app on every device it plays on, in one change: it's silent everywhere or nowhere, never
+    /// halfway. Its volumes stay as they are. (One device only: `setDestination`.)
+    /// - Parameter createRule: for an app without a rule, make one that follows the system default, so there is
+    ///   something to mute. Off: `ruleNotFound`.
+    /// - Returns: the rule as saved.
+    @discardableResult
+    func setAppMuted(_ muted: Bool, bundleID: String, createRule: Bool = false) throws(RuleChangeError) -> Rule {
+        var rule: Rule
+        if let key = existingRuleKey(for: bundleID), let existing = store.rules[key] {
+            rule = existing
+            rule.setMuted(muted)
+        } else if createRule {
+            rule = Rule(bundleID: bundleID, output: .systemDefault,
+                        appName: processes.app(withBundleID: bundleID)?.name, muted: muted)
+        } else {
+            throw .ruleNotFound(bundleID)
+        }
+        try save { try store.upsert(rule) }
+        return rule
     }
 
     /// Also plays the app on `output`, or changes its level there. What's nil keeps its value; a new destination

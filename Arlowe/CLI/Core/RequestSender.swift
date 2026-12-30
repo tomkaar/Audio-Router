@@ -9,6 +9,7 @@ struct RequestSender {
         RequestSender { (request) throws(APIClient.Failure) in
             switch request.action {
             case .putRule(_, let body): try client.put(request.path, body: body)
+            case .putAppMute(_, let body): try client.put(request.path, body: body)
             case .putDestination(_, _, let body): try client.put(request.path, body: body)
             case .putDeviceVolume(_, let body): try client.put(request.path, body: body)
             case .putDefaultOutput(let body): try client.put(request.path, body: body)

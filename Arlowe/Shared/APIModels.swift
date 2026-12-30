@@ -225,6 +225,14 @@ enum API {
         let muted: Bool?
     }
 
+    /// Body of `PUT /v1/rules/{bundleId}/mute`: the app on every device it plays on.
+    struct PutAppMute: Codable, Equatable, Sendable {
+        let muted: Bool
+        /// An app without a rule: true makes one that follows the system default, so there's something to mute.
+        /// Left out or false: `rule_not_found`.
+        let createRule: Bool?
+    }
+
     /// Body of `PUT /v1/rules/{bundleId}`. Every field is optional: what's left out keeps its current value. A new
     /// rule needs an output: `deviceUID` or `followsSystemDefault: true` (not both).
     struct PutRule: Codable, Equatable, Sendable {

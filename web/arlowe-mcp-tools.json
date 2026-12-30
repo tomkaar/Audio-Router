@@ -638,7 +638,7 @@
       "destructiveHint": false,
       "idempotentHint": true
     },
-    "description": "Mute or unmute one app's rule. Independent of volume — unmuting brings the same level back. Fails with `needs_rule` when the app has no rule in Arlowe.",
+    "description": "Mute or unmute one app, on every device it plays on. Independent of volume — unmuting brings the same level back. Fails with `needs_rule` when the app has no rule in Arlowe.",
     "doc": {
       "argumentExample": {
         "bundleId": "com.spotify.client",
@@ -697,7 +697,7 @@
       "title": "Set application mute",
       "usageExamples": [
         {
-          "behaviour": "The MCP client calls this tool with `muted: true`, silencing Discord's rule without changing its volume value.",
+          "behaviour": "The MCP client calls this tool with `muted: true`, silencing Discord on every device it plays on without changing its volume.",
           "prompt": "Mute Discord."
         },
         {

@@ -227,6 +227,48 @@ struct APIRoutesTests {
         #expect(try call("DELETE", destinationPath("com.example.app", speakers.uid)).status == .noContent)
     }
 
+    // MARK: PUT /v1/rules/{bundleId}/mute
+
+    @Test func muteSilencesEveryDeviceAndKeepsTheVolumes() throws {
+        try model.store.upsert(Rule(bundleID: "com.example.app", deviceUID: speakers.uid, volume: 0.3,
+                                    extraDestinations: [.init(output: .device(uid: "Elsewhere"), volume: 0.6)]))
+
+        // Any spelling of the bundle ID, like the other rule routes.
+        let muted = try decode(API.Rule.self, call("PUT", "/v1/rules/COM.example.app/mute", body: #"{"muted":true}"#))
+        #expect(muted.bundleId == "com.example.app")
+        #expect(muted.muted)
+        #expect(muted.destinations.map(\.muted) == [true, true])
+        #expect(muted.destinations.map(\.volume) == [0.3, 0.6])
+        #expect(backend.running.first?.volume == 0)  // reconciled already
+        #expect(RulesStore(fileURL: model.store.fileURL).rules["com.example.app"]?.destinations.map(\.muted) == [true, true])
+
+        let unmuted = try decode(API.Rule.self, call("PUT", "/v1/rules/com.example.app/mute", body: #"{"muted":false}"#))
+        #expect(unmuted.destinations.map(\.muted) == [false, false])
+        #expect(unmuted.destinations.map(\.volume) == [0.3, 0.6])
+    }
+
+    @Test func muteCreatesARuleOnlyWhenAsked() throws {
+        let path = "/v1/rules/com.example.new/mute"
+        for body in [#"{"muted":true}"#, #"{"muted":true,"createRule":false}"#] {
+            let refused = try call("PUT", path, body: body)
+            #expect(refused.status == .notFound)
+            #expect(errorCode(refused) == "rule_not_found")
+        }
+        #expect(model.store.rules.isEmpty)
+
+        let rule = try decode(API.Rule.self, call("PUT", path, body: #"{"muted":true,"createRule":true}"#))
+        #expect(rule.followsSystemDefault)
+        #expect(rule.muted)
+        #expect(rule.volume == 1)
+        #expect(model.store.rules.count == 1)
+    }
+
+    @Test func muteErrors() throws {
+        #expect(errorCode(try call("PUT", "/v1/rules/com.example.app/mute", body: "{}")) == "invalid_body")
+        #expect(errorCode(try call("PUT", "/v1/rules/bad%20id/mute", body: #"{"muted":true}"#)) == "invalid_bundle_id")
+        #expect(try call("DELETE", "/v1/rules/com.example.app/mute").status == .methodNotAllowed)
+    }
+
     // MARK: PUT
 
     @Test func putCreatesARuleAndAnswersWithItsFreshStatus() throws {

@@ -109,6 +109,36 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "500": { $ref: "#/components/responses/Error" }
 
+  /v1/rules/{bundleId}/mute:
+    parameters:
+      - $ref: "#/components/parameters/BundleId"
+    put:
+      tags: [rules]
+      operationId: putAppMute
+      summary: Mute or unmute an app everywhere
+      description: |
+        Mute or unmute the app on every device it plays on, in one change. Volumes stay as they are, so unmuting
+        brings the same levels back. For one device only, use
+        `PUT /v1/rules/{bundleId}/destinations/{device}`.
+
+        An app without a rule gives `404`, unless `createRule` is `true`: then it gets a rule that follows the
+        system default output.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PutAppMute" }
+            example: { muted: true }
+      responses:
+        "200":
+          description: The whole rule, after the change.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Rule" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+
   /v1/rules/{bundleId}/destinations/{device}:
     parameters:
       - $ref: "#/components/parameters/BundleId"
@@ -629,6 +659,13 @@ components:
         appName: { type: string, description: Remembered for when the app isn't running. }
         volume: { $ref: "#/components/schemas/Volume" }
         muted: { type: boolean }
+
+    PutAppMute:
+      type: object
+      required: [muted]
+      properties:
+        muted: { type: boolean }
+        createRule: { type: boolean, description: "Make a rule that follows the system default if the app has none. Default: `false`." }
 
     PutVolume:
       type: object

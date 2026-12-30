@@ -265,6 +265,19 @@ function putRule(bundleId: string, body: string | undefined): MockResponse {
   return ok(ruleFrom(existing?.bundleId ?? bundleId, appName, [main, ...others]))
 }
 
+function putAppMute(bundleId: string, body: string | undefined): MockResponse {
+  const put = parseBody(body, '{"muted": true}', { muted: "boolean", createRule: "boolean" })
+  if (isResponse(put)) return put
+  if (typeof put.muted !== "boolean") return fail(400, "invalid_body", 'Expected a JSON body like {"muted": true}')
+  const muted = put.muted
+  const rule = rules.find((r) => r.bundleId.toLowerCase() === bundleId.toLowerCase())
+  if (rule) return ok(ruleFrom(rule.bundleId, rule.appName, rule.destinations.map((d) => ({ ...d, muted }))))
+  if (put.createRule !== true)
+    return fail(404, "rule_not_found", `No rule for ${bundleId}: route it first with PUT /v1/rules/${bundleId}`)
+  const app = apps.find((a) => a.bundleId.toLowerCase() === bundleId.toLowerCase())
+  return ok(ruleFrom(bundleId, app?.name, [destinationFor({ followsSystemDefault: true }, { volume: 1, muted }, !!app)]))
+}
+
 function putDestination(bundleId: string, device: string, body: string | undefined): MockResponse {
   const put = parseBody(body, VOLUME_EXAMPLE, VOLUME_FIELDS)
   if (isResponse(put)) return put
@@ -440,13 +453,14 @@ export function handleMockRequest(method: string, path: string, body?: string): 
       return ok({ ...sampleState.settings, ...flat, mcp })
     }
 
-    case resource === "rules" && (segments.length === 3 || (segments.length === 5 && sub === "destinations")): {
+    case resource === "rules" && (segments.length === 3 || (segments.length === 4 && sub === "mute") || (segments.length === 5 && sub === "destinations")): {
       if (!BUNDLE_ID.test(id)) return fail(400, "invalid_bundle_id", `"${id}" is not a bundle ID (letters, digits, '.', '-', '_')`)
       if (segments.length === 3) {
         if (method === "PUT") return putRule(id, body)
         if (method === "DELETE") return empty(204)
         return methodNotAllowed(["PUT", "DELETE"])
       }
+      if (sub === "mute") return method === "PUT" ? putAppMute(id, body) : methodNotAllowed(["PUT"])
       if (!extra) return fail(400, "invalid_device", 'Give a device UID, or "default"')
       if (method === "PUT") return putDestination(id, extra, body)
       if (method === "DELETE") return empty(204)

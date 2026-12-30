@@ -145,6 +145,20 @@ struct MCPAdjustToolsTests {
         #expect(!result.isError)
         #expect(text(of: result.content[0]).contains("muted"))
         #expect(fake.calls.count == 1)
+        // The app's own "mute everywhere", not the rule's main device only.
+        #expect(fake.calls.first?.path == "/v1/rules/a/mute")
+        let sent = try JSONDecoder().decode(API.PutAppMute.self, from: try #require(fake.calls.first?.body))
+        #expect(sent == API.PutAppMute(muted: true, createRule: nil))
+    }
+
+    /// Muting never creates a rule here: that would be routing, which has its own permission.
+    @Test func setApplicationMuteNeedsARule() async {
+        let fake = FakePut()
+        let ctx = Self.context(state: Self.state(), fake: fake)
+        let result = await SetApplicationMuteTool.run(context: ctx, arguments: .init(bundleId: "a", muted: true))
+        #expect(result.isError)
+        #expect(text(of: result.content[0]).contains(MCPToolResult.ErrorCode.needsRule.rawValue))
+        #expect(fake.calls.isEmpty)
     }
 
     // MARK: - set_system_volume

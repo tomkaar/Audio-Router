@@ -13,19 +13,22 @@ struct LevelPlanTests {
 
     @Test func anUnroutedAppGetsARuleThatFollowsTheDefault() throws {
         let plan = try LevelPlan.plan(.mute, app: unrouted, destination: nil)
-        #expect(plan.requests.map(\.action) == [.putRule(bundleId: "com.spotify.client", API.PutRule(deviceUID: nil, followsSystemDefault: true,
-                                                                     appName: "Spotify", volume: nil, muted: true))])
-        #expect(plan.requests[0].path == "/v1/rules/com.spotify.client")
+        #expect(plan.requests.map(\.action) == [.putAppMute(bundleId: "com.spotify.client", API.PutAppMute(muted: true, createRule: true))])
         #expect(plan.message == "Spotify muted (now routed: follows the system default).")
+
+        let volume = try LevelPlan.plan(.volume(0.5), app: unrouted, destination: nil)
+        #expect(volume.requests.map(\.action) == [.putRule(bundleId: "com.spotify.client", API.PutRule(deviceUID: nil, followsSystemDefault: true,
+                                                                       appName: "Spotify", volume: 0.5, muted: false))])
+        #expect(volume.requests[0].path == "/v1/rules/com.spotify.client")
     }
 
-    @Test func muteGoesToEveryDestination() throws {
+    @Test func muteIsOneRequestForEveryDestination() throws {
         let plan = try LevelPlan.plan(.mute, app: app([pods, followsDefault]), destination: nil)
         #expect(plan.requests.map(\.action) == [
-            .putDestination(bundleId: "com.spotify.client", device: "pods", API.PutDestination(volume: nil, muted: true)),
-            .putDestination(bundleId: "com.spotify.client", device: "default", API.PutDestination(volume: nil, muted: true)),
+            .putAppMute(bundleId: "com.spotify.client", API.PutAppMute(muted: true, createRule: true)),
         ])
-        #expect(plan.requests[1].path == "/v1/rules/com.spotify.client/destinations/default")
+        #expect(plan.requests[0].method == "PUT")
+        #expect(plan.requests[0].path == "/v1/rules/com.spotify.client/mute")
         #expect(plan.message == "Spotify muted on AirPods Pro and default (MacBook Pro Speakers).")
     }
 
@@ -45,7 +48,10 @@ struct LevelPlanTests {
 
     @Test func oneDeviceWithDevice() throws {
         let plan = try LevelPlan.plan(.unmute, app: app([pods, desk]), destination: desk)
+        #expect(plan.requests.map(\.action) == [.putDestination(bundleId: "com.spotify.client", device: "desk", API.PutDestination(volume: nil, muted: false))])
         #expect(plan.requests.map(\.label) == ["Desk Speakers"])
+        let onDefault = try LevelPlan.plan(.mute, app: app([pods, followsDefault]), destination: followsDefault)
+        #expect(onDefault.requests.map(\.path) == ["/v1/rules/com.spotify.client/destinations/default"])
         #expect(plan.message == "Spotify unmuted on Desk Speakers.")
     }
 }

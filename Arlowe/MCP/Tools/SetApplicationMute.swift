@@ -1,7 +1,7 @@
 import Foundation
 import MCP
 
-/// `set_application_mute`: mute or unmute one app's rule (Phase 16.8). Same rule-required constraint as
+/// `set_application_mute`: mute or unmute one app, on every device it plays on (Phase 16.8). Same rule-required constraint as
 /// `set_application_volume`; without a rule the app plays untapped on the default output and there is nothing
 /// Arlowe can silence.
 enum SetApplicationMuteTool {
@@ -28,8 +28,8 @@ enum SetApplicationMuteTool {
                 summary: "'\(arguments.bundleId)' has no rule in Arlowe to mute."
             )
             let rule: API.Rule = try await context.appClient.putAndDecode(
-                "/v1/rules/\(percentEncode(arguments.bundleId))",
-                body: API.PutRule(deviceUID: nil, followsSystemDefault: nil, appName: nil, volume: nil, muted: arguments.muted)
+                "/v1/rules/\(percentEncode(arguments.bundleId))/mute",
+                body: API.PutAppMute(muted: arguments.muted, createRule: nil)
             )
             let payload = Payload(bundleId: rule.bundleId, name: rule.appName, muted: rule.muted, volume: rule.volume, deviceName: rule.deviceName)
             let label = rule.muted ? "muted" : "unmuted"
@@ -40,7 +40,8 @@ enum SetApplicationMuteTool {
     static let tool = Tool(
         name: name,
         description: """
-            Mute or unmute one app's rule. Independent of volume — unmuting brings the same level back. \
+            Mute or unmute one app, on every device it plays on. Independent of volume — unmuting brings the \
+            same level back. \
             Fails with `needs_rule` when the app has no rule in Arlowe.
             """,
         inputSchema: [
@@ -91,7 +92,7 @@ enum SetApplicationMuteTool {
         usageExamples: [
             .init(
                 prompt: "Mute Discord.",
-                behaviour: "The MCP client calls this tool with `muted: true`, silencing Discord's rule without changing its volume value."
+                behaviour: "The MCP client calls this tool with `muted: true`, silencing Discord on every device it plays on without changing its volume."
             ),
             .init(
                 prompt: "Unmute Spotify.",

@@ -7,6 +7,8 @@ import Foundation
 ///   PUT    /v1/rules/{bundleId}    route an app or change its rule:
 ///                                  body {"deviceUID"? | "followsSystemDefault"?, "appName"?, "volume"?, "muted"?}
 ///   DELETE /v1/rules/{bundleId}    stop routing it (the app follows the system default again)
+///   PUT    /v1/rules/{bundleId}/mute
+///                                  mute or unmute the app on every device it plays on: body {"muted", "createRule"?}
 ///   PUT    /v1/rules/{bundleId}/destinations/{deviceUID | default}
 ///                                  also play the app on that device, or change its level there: body {"volume"?, "muted"?}
 ///   DELETE /v1/rules/{bundleId}/destinations/{deviceUID | default}
@@ -73,6 +75,9 @@ extension APIServer {
             Route("/v1/rules/{bundleID}",
                   put: { req, cap in try self.putRule(bundleID: cap("bundleID"), body: req.body) },
                   delete: { _, cap in try self.deleteRule(bundleID: cap("bundleID")) }),
+            Route("/v1/rules/{bundleID}/mute", put: { req, cap in
+                try self.putAppMute(bundleID: cap("bundleID"), body: req.body)
+            }),
             Route("/v1/rules/{bundleID}/destinations/{device}",
                   put: { req, cap in
                       try self.putDestination(bundleID: cap("bundleID"), device: cap("device"), body: req.body)
@@ -336,6 +341,19 @@ extension APIServer {
             throw APIError.from(error, bundleID: bundleID)
         }
         return HTTPResponse(status: .noContent)
+    }
+
+    // PUT /v1/rules/{bundleId}/mute: every device the app plays on, in one change.
+    private func putAppMute(bundleID: String, body: Data) throws(APIError) -> HTTPResponse {
+        guard Self.isValidBundleID(bundleID) else { throw .invalidBundleID(bundleID) }
+        let put: API.PutAppMute = try Self.decodeBody(body, example: #"{"muted": true}"#)
+        let rule: Rule
+        do {
+            rule = try model.setAppMuted(put.muted, bundleID: bundleID, createRule: put.createRule ?? false)
+        } catch {
+            throw APIError.from(error, bundleID: bundleID)
+        }
+        return try Self.respond(json: ruleForAPI(rule))
     }
 
     // PUT /v1/rules/{bundleId}/destinations/{device}: also plays the app on `output`, or changes its level there.
