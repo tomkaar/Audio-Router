@@ -1,26 +1,12 @@
 ---
 title: How It Works
 icon: Workflow
-description: Process taps, the router, system players, the arlowe command, and the limitations.
+description: How an app's audio is moved, what the router decides, how system players are read, and the limitations.
 ---
 
-## Control
+[Architecture](/docs/architecture) shows the parts and how a request travels between them. This page is about what the parts do: how one app's audio ends up on another device, and what happens when something changes.
 
-Raycast, the `arlowe` command or a script talks to Arlowe Audio Router over a local socket. The rules are saved in `settings.json`, and the router turns them into routes.
-
-<Mermaid
-  chart={`flowchart LR
-    raycast["Raycast extension,<br/>arlowe command<br/>or a script"] -->|"HTTP/JSON over<br/>ctl.sock"| app["Arlowe Audio Router<br/>(menu bar)"]
-    app -.->|"GET /v1/events:<br/>the whole state after every change"| raycast
-    app <--> store["RulesStore"]
-    store <--> json[("settings.json")]
-    app --> router["Router"]
-    router -->|"starts and stops"| routes["a route per app<br/>and device"]`}
-/>
-
-The app is the one place that decides anything. Clients subscribe to `GET /v1/events` and get the whole state again after every change, so the panel, Raycast and the terminal never disagree.
-
-## Audio
+## Moving an App's Audio
 
 <Mermaid
   chart={`flowchart LR
@@ -31,22 +17,69 @@ The app is the one place that decides anything. Clients subscribe to `GET /v1/ev
     other["Apps without a rule<br/>(Safari)"] --> default["Default output<br/>(speakers)"]`}
 />
 
-For each device a routed app plays on, Arlowe Audio Router creates:
+A **route** takes one app's audio to one device. An app that plays on two devices has two routes, independent of each other. Starting one takes four steps:
 
-1. a **process tap** on the app, which takes its audio and mutes it everywhere else;
-2. a private **aggregate device** around the output device;
-3. an **IOProc** that copies the tapped audio into that device in real time, at the app's volume there.
+1. **Tap.** A process tap takes the app's audio and mutes it everywhere else. That's what moves the sound instead of doubling it.
+2. **Wrap.** A private aggregate device puts the tap and the output device together, on the output device's clock.
+3. **Copy.** An IOProc, a function macOS calls for every short buffer of sound, copies the tapped audio to the device at the app's volume there.
+4. **Play.** The aggregate device starts, and the app is heard on the new device.
 
-Apps without a rule never go through Arlowe Audio Router.
+Stopping is the same in reverse. Apps without a rule never go through Arlowe Audio Router.
 
-- **Bundle-ID taps** (macOS 26): a tap names the app by bundle ID and follows it across quits and relaunches, so a rule works before the app is even running.
-- **Helper processes:** helpers with the app's own ID prefix, like `com.google.Chrome.helper`, join the app's tap and are remembered in `settings.json`. Shared helpers that play for an app, like Safari's `com.apple.WebKit.GPU`, get a tap of their own.
-- **The router** works out which taps should exist from the rules, connected devices, running apps and permission, compares that with what runs, and starts or stops the difference.
-- **Volume changes** ramp the running route's level; they never rebuild the tap.
-- **Crash-safe:** taps and aggregate devices are private to the app, so macOS removes them if it quits unexpectedly, even with `kill -9`, and apps play normally again.
-- **Volume keys:** while a device is set to take them, an event tap catches F10, F11 and F12 and changes that device instead.
+### Volume
 
-The source is commented for learning: start at [`AppModel.swift`](https://github.com/tomkaar/Audio-Router/blob/main/Arlowe/Modules/Sources/ArloweCore/Model/AppModel.swift), then [`Router.swift`](https://github.com/tomkaar/Audio-Router/blob/main/Arlowe/Modules/Sources/ArloweCore/Routing/Router.swift) and [`RouteSession.swift`](https://github.com/tomkaar/Audio-Router/blob/main/Arlowe/Modules/Sources/ArloweAudio/Routing/RouteSession.swift).
+Each route has a volume of its own. A change fades in over one buffer, about 10 milliseconds, so it doesn't click and never restarts the route. The scale follows how we hear: 50% sounds about half as loud.
+
+### Helper Processes
+
+Many apps play sound from a helper process instead of the app itself:
+
+- **The app's own helpers**, like `com.google.Chrome.helper`, share the app's tap. They're remembered in `settings.json`, so they're included from the start next time.
+- **Shared helpers**, like Safari's `com.apple.WebKit.GPU`, can play for any app. macOS knows which app each one works for, and it gets a tap of its own, at the same volume.
+
+## What the Router Decides
+
+The router compares the routes that should exist with the ones that run, and starts or stops only the difference. It looks at five things:
+
+- the rules;
+- the connected devices;
+- the default output;
+- the apps that use audio;
+- the System Audio Recording permission.
+
+It runs again when any of them changes. It doesn't matter which one it was: the same situation always gives the same routes.
+
+Each device in a rule ends up with one of these statuses:
+
+| Status | Meaning |
+|---|---|
+| `active` | The route runs, and so does the app |
+| `waiting-for-app` | The route is ready, and catches the app when it starts |
+| `device-missing` | The device isn't connected. The route starts when it's back |
+| `same-device` | Another device in the rule is the same one, so the app plays there once |
+| `no-permission` | Nothing is tapped. A tap without permission would silence the app |
+| `error` | The route couldn't start |
+
+In practice:
+
+- **Rules work before the app runs.** A tap names the app by its bundle ID, and follows it when it quits and starts again.
+- **A missing device doesn't move the sound.** If the rule has another device, the app keeps playing there. Only when none is connected does the app play as if it had no rule.
+- **Following the default** is an ordinary route to whichever device is the default. When the default changes, the route stops and starts on the new one.
+
+## Volume Keys
+
+The volume keys belong to macOS until you [choose a device for them](/docs/volume-keys). Then Arlowe Audio Router listens for F10, F11 and F12, which needs the Accessibility permission, and changes that device instead.
+
+If the device is unplugged, or can't do what the key asks, macOS gets the key as usual.
+
+## Quitting and Crashing
+
+Taps and aggregate devices are private to the app, so nothing stays behind:
+
+- **When it quits**, it gives the volume keys back, stops every route and waits until they're gone.
+- **If it crashes**, even with `kill -9`, macOS removes them.
+
+Either way, apps play normally again.
 
 ## System Players
 
@@ -65,28 +98,45 @@ The `perl` that comes with macOS has such an ID, and it can load a library. So w
     remote -.-> players`}
 />
 
-1. **Reading:** the bridge listens for MediaRemote's notifications, reads every player again after a change, and prints a line if something is different. Cover art is a line of its own, sent only when it changes. Nothing is polled.
-2. **Commands** go back as lines, each for one player by its process ID, so pausing Safari never pauses Spotify. The bridge also passes on which commands an app takes, and how far its skip buttons go.
-3. **Starting and stopping:** it runs only while the panel is open. It ends when its standard input closes, which macOS also does if the app crashes, so no `perl` process is left behind.
-4. **Failing:** a bridge that ends by itself is started again. After three quick failures in a row the app gives up until the panel opens again, and says so under **System Players**.
+1. **Read.** The bridge listens for MediaRemote's notifications, reads every player again after a change, and prints a line if something is different. Cover art is a line of its own, sent only when it changes. Nothing is polled.
+2. **Control.** Commands go back as lines, each for one player by its process ID, so pausing Safari never pauses Spotify. The bridge also passes on which commands an app takes, and how far its skip buttons go.
+3. **Start and stop.** The bridge runs only while the panel is open. It ends when its standard input closes, which macOS also does if the app crashes, so no `perl` process is left behind.
+4. **Recover.** A bridge that ends by itself is started again after 2 seconds. After three quick failures in a row the app gives up until the panel opens again, and says so under **System Players**.
 
 The code is in [`MediaRemoteBridge/`](https://github.com/tomkaar/Audio-Router/tree/main/Arlowe/MediaRemoteBridge) and [`SystemPlayers.swift`](https://github.com/tomkaar/Audio-Router/blob/main/Arlowe/App/Media/SystemPlayers.swift).
 
 ## The `arlowe` Command
 
-The command is a second program built from the same project, shipped inside the app as `Contents/Helpers/arlowe-cli`. It's only a client: it never touches CoreAudio and never writes `settings.json`. The [MCP commands](/docs/cli/commands/mcp) read their own settings from that file; everything else goes through the API.
+The command is a second program, shipped inside the app as `Contents/Helpers/arlowe-cli`. Say you type `arlowe apps volume spot 40`:
 
-1. **Shared code, not a copy.** The API's types and the socket client are compiled into both the app and the command, so both read and write the same JSON.
-2. **One request at a time.** The command reads the state, resolves the names you typed, and sends the one request the change needs. The app does the rest: a `route` from several devices to another one is a single change there, so it can't stop halfway.
-3. **Starting the app.** If the socket isn't there, every command but `status` opens the app it's inside and waits up to 5 seconds.
-4. **Tab completion** is Swift Argument Parser's script for each shell. For names, the script runs the command again, which reads the state with a 0.3-second limit; it never starts the app.
+1. **Read.** The command asks the app for its state. If the app isn't running, it opens the copy it's inside and waits up to 5 seconds. `arlowe status` only tells you that it isn't running.
+2. **Resolve.** It finds the one app or device you mean: an exact ID first, then an exact name, then the start of either. If several match, it lists them and changes nothing.
+3. **Send.** It sends the one request the change needs. The app does the rest, so a change can't stop halfway.
+4. **Report.** It prints what changed.
+
+Two things work differently:
+
+- **Tab completion** runs the command again to get the names. It gives up after 0.3 seconds and never starts the app.
+- **The MCP server's switches** are read straight from `settings.json` by `arlowe mcp serve` and `arlowe mcp status`. Changing them goes through the app like everything else.
 
 ## Limitations
 
 - **Raycast** runs the extension in development mode.
 - **System players** rely on a private macOS framework and on `perl` being allowed to use it. A macOS update may end that: the players disappear, and nothing else changes. If macOS then answers "nothing is playing" instead of failing, the panel can't tell the difference and shows no warning.
-- **Two private macOS functions** are used for routing: the permission check and finding which app a helper process plays for. If a future macOS removes them, the permission shows as `unknown` and Safari's helper can't be matched to Safari.
+- **Private macOS functions** are used in two places for routing: the permission check, and finding which app a helper process plays for. If a future macOS removes them, the permission shows as `unknown` and Safari's helper can't be matched to Safari.
 - **Bluetooth** plays about 0.2 seconds behind wired devices, so one app on both in one room echoes.
 - **A rule in Error** is retried on the next change, not on a timer.
-- **Switching a rule's device**, or the default under a rule that follows it, rebuilds its tap: a gap of a few milliseconds, with no crossfade.
-- **While a rule can't play** (device missing, no permission), its app plays at full volume.
+- **Switching a rule's device**, or the default under a rule that follows it, restarts the route: a short gap, with no crossfade.
+- **While a rule can't play** on any device, its app plays on the default output at full volume.
+
+## Reading the Source
+
+The source is commented for learning. A good order:
+
+| File | What |
+|---|---|
+| [`AppModel.swift`](https://github.com/tomkaar/Audio-Router/blob/main/Arlowe/Modules/Sources/ArloweCore/Model/AppModel.swift) | Starts everything, and runs the router when something changes |
+| [`RoutePlan.swift`](https://github.com/tomkaar/Audio-Router/blob/main/Arlowe/Modules/Sources/ArloweCore/Routing/RoutePlan.swift) | Which routes should exist |
+| [`Router.swift`](https://github.com/tomkaar/Audio-Router/blob/main/Arlowe/Modules/Sources/ArloweCore/Routing/Router.swift) | Starts and stops the difference |
+| [`RouteSession.swift`](https://github.com/tomkaar/Audio-Router/blob/main/Arlowe/Modules/Sources/ArloweAudio/Routing/RouteSession.swift) | One route: the tap, the aggregate device and the IOProc |
+| [`SystemPlayers.swift`](https://github.com/tomkaar/Audio-Router/blob/main/Arlowe/App/Media/SystemPlayers.swift) | Runs the system players' bridge |
