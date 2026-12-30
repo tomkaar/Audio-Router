@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import ArloweCore
 import Observation
 
 /// The Accessibility permission (System Settings ▸ Privacy & Security ▸ Accessibility), which an event tap that

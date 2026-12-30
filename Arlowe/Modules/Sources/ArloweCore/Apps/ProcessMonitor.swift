@@ -11,7 +11,7 @@ import Foundation
 /// A protocol, like `DeviceMonitor`: the app runs on `CoreAudioProcessMonitor`, tests on a fake that starts and stops
 /// apps. Every property must be observable (`@Observable`), for the same reason as there.
 @MainActor
-protocol ProcessMonitor: AnyObject {
+public protocol ProcessMonitor: AnyObject {
     /// Every app that has at least one audio process, sorted by name. Never Arlowe Audio Router itself.
     var apps: [AudioApp] { get }
     /// Set when the processes couldn't be read, or changes to them can't be followed.
@@ -23,10 +23,10 @@ protocol ProcessMonitor: AnyObject {
 }
 
 extension ProcessMonitor {
-    var playingApps: [AudioApp] { apps.filter(\.isPlaying) }
+    public var playingApps: [AudioApp] { apps.filter(\.isPlaying) }
 
     /// The app with this bundle ID, if it currently has audio processes. Case-insensitive, like bundle IDs.
-    func app(withBundleID bundleID: String) -> AudioApp? {
+    public func app(withBundleID bundleID: String) -> AudioApp? {
         apps.first { $0.bundleID.caseInsensitiveCompare(bundleID) == .orderedSame }
     }
 }

@@ -4,25 +4,25 @@
 /// The Router (step 2.6) turns a rule into taps: a bundle tap for `tapBundleIDs`, plus an object tap for any
 /// shared-helper processes attributed to the app (Safari's WebKit GPU process). See the spike notes (docs/spike-notes.md, in git history before 2026-12-23).
 /// Since phase 11 that happens once per destination: each device gets its own, independent route (spike 11.1).
-struct Rule: Codable, Hashable, Sendable, Identifiable {
+public struct Rule: Codable, Hashable, Sendable, Identifiable {
     /// The app's bundle ID, e.g. "com.google.Chrome". Also the rule's identity.
-    let bundleID: String
+    public let bundleID: String
     /// Where the app plays, each with its own level. The first is the rule's **main** destination: the one `output`,
     /// `volume` and `muted` read and write, and the one an older helper (or a client that only knows one device)
     /// sees. Never empty, and no output appears twice (`set` and `remove` keep it that way).
-    private(set) var destinations: [Destination]
+    public private(set) var destinations: [Destination]
     /// Display name, remembered so the UI can show it while the app isn't running.
-    var appName: String?
+    public var appName: String?
     /// The app's own helper bundle IDs, learned from ProcessMonitor (e.g. "com.google.Chrome.helper"). Stored so the
     /// next launch taps them from the start. Kept sorted and unique, never containing `bundleID` itself.
-    private(set) var helperBundleIDs: [String]
+    public private(set) var helperBundleIDs: [String]
 
-    var id: String { bundleID }
+    public var id: String { bundleID }
 
     /// Everything the bundle tap should match. One tap can hold several bundle IDs (verified in step 2.2).
     var tapBundleIDs: [String] { [bundleID] + helperBundleIDs }
 
-    init(bundleID: String, output: Output, appName: String? = nil, helperBundleIDs: [String] = [], volume: Double = 1,
+    public init(bundleID: String, output: Output, appName: String? = nil, helperBundleIDs: [String] = [], volume: Double = 1,
          muted: Bool = false, extraDestinations: [Destination] = []) {
         self.bundleID = bundleID
         self.destinations = Self.normalized([Destination(output: output, volume: volume, muted: muted)] + extraDestinations)
@@ -31,7 +31,7 @@ struct Rule: Codable, Hashable, Sendable, Identifiable {
     }
 
     /// A rule for a fixed device: the common case, so it keeps its own short form.
-    init(bundleID: String, deviceUID: String, appName: String? = nil, helperBundleIDs: [String] = [], volume: Double = 1,
+    public init(bundleID: String, deviceUID: String, appName: String? = nil, helperBundleIDs: [String] = [], volume: Double = 1,
          muted: Bool = false, extraDestinations: [Destination] = []) {
         self.init(bundleID: bundleID, output: .device(uid: deviceUID), appName: appName,
                   helperBundleIDs: helperBundleIDs, volume: volume, muted: muted, extraDestinations: extraDestinations)
@@ -44,7 +44,7 @@ struct Rule: Codable, Hashable, Sendable, Identifiable {
 
     /// Where the main destination goes. Setting it to an output that's already an extra destination removes that
     /// extra (an output appears only once); the main destination keeps its own volume and mute.
-    var output: Output {
+    public var output: Output {
         get { destinations[0].output }
         set {
             destinations[0].output = newValue
@@ -54,13 +54,13 @@ struct Rule: Codable, Hashable, Sendable, Identifiable {
 
     /// The main destination's volume level 0…1 (1 = unchanged). Perceptual: 0.5 sounds about half as loud (see
     /// `VolumeControl`).
-    var volume: Double {
+    public var volume: Double {
         get { destinations[0].volume }
         set { destinations[0].volume = newValue }
     }
 
     /// The main destination is silenced, without forgetting `volume`.
-    var muted: Bool {
+    public var muted: Bool {
         get { destinations[0].muted }
         set { destinations[0].muted = newValue }
     }
@@ -69,14 +69,14 @@ struct Rule: Codable, Hashable, Sendable, Identifiable {
     var effectiveVolume: Double { destinations[0].effectiveVolume }
 
     /// The main destination's fixed device UID, e.g. "BuiltInSpeakerDevice"; nil when it follows the system default.
-    var deviceUID: String? { output.deviceUID }
+    public var deviceUID: String? { output.deviceUID }
 
     // MARK: Several destinations
 
     /// The destinations after the main one.
-    var extraDestinations: ArraySlice<Destination> { destinations.dropFirst() }
+    public var extraDestinations: ArraySlice<Destination> { destinations.dropFirst() }
 
-    func destination(for output: Output) -> Destination? {
+    public func destination(for output: Output) -> Destination? {
         destinations.first { $0.output == output }
     }
 
@@ -84,7 +84,7 @@ struct Rule: Codable, Hashable, Sendable, Identifiable {
     /// main destination's volume this way keeps it the main one).
     /// - Returns: true if anything changed.
     @discardableResult
-    mutating func set(_ destination: Destination) -> Bool {
+    public mutating func set(_ destination: Destination) -> Bool {
         if let index = destinations.firstIndex(where: { $0.output == destination.output }) {
             guard destinations[index] != destination else { return false }
             destinations[index] = destination
@@ -96,14 +96,14 @@ struct Rule: Codable, Hashable, Sendable, Identifiable {
 
     /// Makes `output` the only destination. One it already plays on keeps its own level; a new one takes over the main
     /// destination's, so moving an app to other headphones doesn't reset how loud it is.
-    mutating func playOnly(on output: Output) {
+    public mutating func playOnly(on output: Output) {
         let level = destination(for: output) ?? destinations[0]
         destinations = [Destination(output: output, volume: level.volume, muted: level.muted)]
     }
 
     /// Sets the volume of the destination for `output`, or of every one when nil. Always unmutes what it sets, like the
     /// volume keys: whoever picks a volume expects to hear it.
-    mutating func setVolume(_ volume: Double, on output: Output? = nil) {
+    public mutating func setVolume(_ volume: Double, on output: Output? = nil) {
         for index in destinations.indices where output == nil || destinations[index].output == output {
             destinations[index].volume = volume  // clamped to 0…1 by Destination
             destinations[index].muted = false
@@ -111,7 +111,7 @@ struct Rule: Codable, Hashable, Sendable, Identifiable {
     }
 
     /// Mutes or unmutes every destination. Each keeps its own volume.
-    mutating func setMuted(_ muted: Bool) {
+    public mutating func setMuted(_ muted: Bool) {
         for index in destinations.indices { destinations[index].muted = muted }
     }
 
@@ -119,7 +119,7 @@ struct Rule: Codable, Hashable, Sendable, Identifiable {
     /// removed: a rule without destinations means "no rule", so the caller removes the whole rule instead.
     /// - Returns: true if it was removed; false if there was none for `output`, or it's the only one.
     @discardableResult
-    mutating func remove(_ output: Output) -> Bool {
+    public mutating func remove(_ output: Output) -> Bool {
         guard destinations.count > 1, let index = destinations.firstIndex(where: { $0.output == output }) else {
             return false
         }
@@ -130,7 +130,7 @@ struct Rule: Codable, Hashable, Sendable, Identifiable {
     // MARK: Helpers
 
     /// Adds newly learned helper IDs. Returns true if anything changed (so the caller knows to save and re-tap).
-    mutating func addHelperBundleIDs(_ ids: some Sequence<String>) -> Bool {
+    public mutating func addHelperBundleIDs(_ ids: some Sequence<String>) -> Bool {
         let merged = Self.normalized(helperBundleIDs + ids, excluding: bundleID)
         guard merged != helperBundleIDs else { return false }
         helperBundleIDs = merged
@@ -166,7 +166,7 @@ struct Rule: Codable, Hashable, Sendable, Identifiable {
 
     /// Hand-written so older or hand-edited files load: `appName`, `helperBundleIDs`, `volume`, `muted` and
     /// `extraOutputs` may be missing.
-    init(from decoder: any Decoder) throws {
+    public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let main = try Destination(from: decoder)  // the flat fields, from the same object
         self.init(
@@ -180,7 +180,7 @@ struct Rule: Codable, Hashable, Sendable, Identifiable {
         )
     }
 
-    func encode(to encoder: any Encoder) throws {
+    public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(bundleID, forKey: .bundleID)
         try destinations[0].encode(to: encoder)  // flat, into the same object
@@ -194,7 +194,7 @@ struct Rule: Codable, Hashable, Sendable, Identifiable {
 
 extension Rule {
     /// Where a rule sends its app.
-    enum Output: Hashable, Sendable, CustomStringConvertible {
+    public enum Output: Hashable, Sendable, CustomStringConvertible {
         /// A fixed device. While it's unplugged the rule waits (status device-missing).
         case device(uid: String)
         /// Whatever is selected in System Settings ▸ Sound, following every change. Routing to the default looks
@@ -202,7 +202,7 @@ extension Rule {
         case systemDefault
 
         /// The device UID to route to right now; nil if there is none (no default output at all).
-        func resolvedUID(defaultOutputUID: String?) -> String? {
+        public func resolvedUID(defaultOutputUID: String?) -> String? {
             switch self {
             case .device(let uid): uid
             case .systemDefault: defaultOutputUID
@@ -210,11 +210,11 @@ extension Rule {
         }
 
         /// The fixed device's UID; nil for the system default.
-        var deviceUID: String? {
+        public var deviceUID: String? {
             if case .device(let uid) = self { uid } else { nil }
         }
 
-        var description: String {
+        public var description: String {
             switch self {
             case .device(let uid): uid
             case .systemDefault: "system default"
@@ -227,20 +227,20 @@ extension Rule {
     ///
     /// Note: `.systemDefault` and `.device(uid:)` of the device that's currently the default are different outputs
     /// here, but resolve to the same device. The Router plays such a pair once (step 11.3), not twice.
-    struct Destination: Codable, Hashable, Sendable {
-        var output: Output
+    public struct Destination: Codable, Hashable, Sendable {
+        public var output: Output
         /// Volume level 0…1 (1 = unchanged). Perceptual: 0.5 sounds about half as loud (see `VolumeControl`).
-        var volume: Double {
+        public var volume: Double {
             didSet { volume = Rule.clampedVolume(volume) }
         }
         /// Silenced, without forgetting `volume`: unmuting brings back the same level.
-        var muted: Bool
+        public var muted: Bool
 
         /// What the engine plays: the volume, or silence while muted. Muting is just another level to the Router, so
         /// it fades through the same ramp and never rebuilds the tap.
         var effectiveVolume: Double { muted ? 0 : volume }
 
-        init(output: Output, volume: Double = 1, muted: Bool = false) {
+        public init(output: Output, volume: Double = 1, muted: Bool = false) {
             self.output = output
             self.volume = Rule.clampedVolume(volume)  // `didSet` doesn't run during init
             self.muted = muted
@@ -252,7 +252,7 @@ extension Rule {
         }
 
         /// `volume` and `muted` may be missing (older files); the output may not.
-        init(from decoder: any Decoder) throws {
+        public init(from decoder: any Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
             let output: Output = if try container.decodeIfPresent(Bool.self, forKey: .followsSystemDefault) == true {
                 .systemDefault
@@ -264,7 +264,7 @@ extension Rule {
                       muted: try container.decodeIfPresent(Bool.self, forKey: .muted) ?? false)
         }
 
-        func encode(to encoder: any Encoder) throws {
+        public func encode(to encoder: any Encoder) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             switch output {
             case .device(let uid): try container.encode(uid, forKey: .deviceUID)

@@ -2,6 +2,7 @@ import ArloweContracts
 import Foundation
 import Testing
 @testable import Arlowe
+@testable import ArloweCore
 
 /// `APIServer` as the app uses it: started on a real (temporary) socket, telling the model how that went. The routes
 /// are covered in APIRoutesTests, the socket itself in SocketServerTests.

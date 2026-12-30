@@ -1,3 +1,4 @@
+import ArloweCore
 import Foundation
 
 /// Changes to a rule and its destinations (the devices an app plays on), shared by the API routes and the menu bar panel

@@ -1,7 +1,7 @@
 /// The icons a user can pick for an output device in the menu bar panel, instead of the one its transport gives it
 /// (USB → hi-fi speaker, Bluetooth → headphones, …): a USB DAC driving headphones, Bluetooth earbuds, a HomePod over
 /// AirPlay. The raw values are what settings.json stores.
-enum DeviceIcon: String, CaseIterable, Sendable {
+public enum DeviceIcon: String, CaseIterable, Sendable {
     case speaker
     case hifiSpeaker
     case stereoSpeakers
@@ -15,7 +15,7 @@ enum DeviceIcon: String, CaseIterable, Sendable {
     case airPlay
 
     /// The SF Symbol shown in the panel.
-    var symbol: String {
+    public var symbol: String {
         switch self {
         case .speaker: "speaker.wave.2"
         case .hifiSpeaker: "hifispeaker"
@@ -32,7 +32,7 @@ enum DeviceIcon: String, CaseIterable, Sendable {
     }
 
     /// Its name in the icon menu.
-    var title: String {
+    public var title: String {
         switch self {
         case .speaker: "Speaker"
         case .hifiSpeaker: "Hi-Fi Speaker"

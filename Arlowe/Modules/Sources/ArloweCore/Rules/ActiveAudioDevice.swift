@@ -4,9 +4,14 @@
 /// ```json
 /// "activeAudioDevice" : { "deviceName" : "EarPods", "deviceUID" : "AppleUSBAudioEngine:…" }
 /// ```
-struct ActiveAudioDevice: Codable, Hashable, Sendable {
+public struct ActiveAudioDevice: Codable, Hashable, Sendable {
     /// The device's UID: what identifies it across replugs and reboots (the AudioObjectID does not).
-    let deviceUID: String
+    public let deviceUID: String
     /// Remembered so Raycast and the menu can name the device while it's unplugged (like `Rule.appName`).
-    var deviceName: String?
+    public var deviceName: String?
+
+    public init(deviceUID: String, deviceName: String? = nil) {
+        self.deviceUID = deviceUID
+        self.deviceName = deviceName
+    }
 }

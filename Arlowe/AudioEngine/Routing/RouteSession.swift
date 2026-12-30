@@ -1,3 +1,4 @@
+import ArloweCore
 import CoreAudio
 import Foundation
 
@@ -22,23 +23,7 @@ import Foundation
 /// Not `@MainActor` on purpose: the IOProc closure is created in `start()`, and a closure created in a main-actor
 /// context would inherit that isolation, and Swift 6 would trap when the audio thread calls it.
 final class RouteSession {
-    /// What to tap.
-    enum Target: Hashable, Sendable, CustomStringConvertible {
-        /// By bundle ID (macOS 26). With process restore, the tap follows the app across relaunches (spike 1.5b).
-        /// Only matches processes whose *own* bundle ID is listed, so helpers need their own entries (1.5d).
-        case bundleIDs([String])
-        /// By HAL process object ID. Tied to those exact processes: gone when they quit.
-        case processObjects([AudioObjectID])
-
-        var description: String {
-            switch self {
-            case .bundleIDs(let ids): ids.joined(separator: "+")
-            case .processObjects(let objects): "objects-" + objects.map(String.init).joined(separator: "+")
-            }
-        }
-    }
-
-    let target: Target
+    let target: RouteTarget
     let outputUID: String
     let stats = IOStats()
     /// The volume level last set (0…1). The audio fades to it within one buffer.
@@ -60,7 +45,7 @@ final class RouteSession {
     }
 
     /// - Parameter volume: level 0…1 (see `VolumeControl`); the route starts at it, no fade-in.
-    init(target: Target, outputUID: String, volume: Double = 1) throws(RouteError) {
+    init(target: RouteTarget, outputUID: String, volume: Double = 1) throws(RouteError) {
         self.target = target
         self.outputUID = outputUID
         self.volume = volume
@@ -135,7 +120,7 @@ final class RouteSession {
 
         // 3. A new aggregate takes a moment to come alive. Starting it too early fails.
         guard aggregateID.waitUntilAlive(timeout: 2) else {
-            throw .failed(.waitForAggregate, status: kAudioHardwareNotRunningError)
+            throw .failed(at: .waitForAggregate, status: kAudioHardwareNotRunningError)
         }
 
         // 4. IOProc. The block captures only Sendable constants and `stats` (lock-free): never `self`, never
@@ -248,14 +233,9 @@ extension RouteSession {
 
 // MARK: - Errors
 
-/// Why a route couldn't start. The Router shows `description` as the rule's error status.
-enum RouteError: Error, Equatable, CustomStringConvertible {
-    /// The output device isn't connected (right now).
-    case outputDeviceNotFound(uid: String)
-    /// A HAL call failed at a given step.
-    case failed(Step, status: OSStatus)
-
-    enum Step: String, Sendable {
+extension RouteError {
+    /// The HAL calls that start a route.
+    enum Step: String {
         case createTap = "create process tap"
         case createAggregate = "create aggregate device"
         case waitForAggregate = "wait for aggregate device"
@@ -263,14 +243,11 @@ enum RouteError: Error, Equatable, CustomStringConvertible {
         case startDevice = "start aggregate device"
     }
 
-    var description: String {
-        switch self {
-        case .outputDeviceNotFound(let uid): "Output device not connected (\(uid))"
-        case .failed(let step, let status): "Couldn't \(step.rawValue): \(CoreAudioError.describe(status))"
-        }
+    static func failed(at step: Step, status: OSStatus) -> RouteError {
+        .failed("Couldn't \(step.rawValue): \(CoreAudioError.describe(status))")
     }
 
     static func check(_ step: Step, _ status: OSStatus) throws(RouteError) {
-        guard status == noErr else { throw .failed(step, status: status) }
+        guard status == noErr else { throw .failed(at: step, status: status) }
     }
 }

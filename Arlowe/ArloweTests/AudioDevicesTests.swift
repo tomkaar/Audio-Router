@@ -1,5 +1,6 @@
 import Testing
 @testable import Arlowe
+@testable import ArloweCore
 
 /// The devices as the app shows them: the monitor's, under the user's names.
 @MainActor

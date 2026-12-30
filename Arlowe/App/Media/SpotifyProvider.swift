@@ -1,3 +1,4 @@
+import ArloweCore
 import Foundation
 
 /// Spotify, through its AppleScript dictionary (Script Editor › File › Open Dictionary… › Spotify).

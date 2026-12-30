@@ -2,6 +2,7 @@ import ArloweContracts
 import Foundation
 import Testing
 @testable import Arlowe
+@testable import ArloweCore
 
 /// The routes, called the way the server calls them: raw HTTP text → parser → `APIServer.handle`. No socket (that's
 /// SocketServerTests); fakes instead of real devices, apps and taps; a temporary settings.json.

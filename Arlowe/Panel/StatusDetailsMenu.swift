@@ -1,4 +1,5 @@
 import AppKit
+import ArloweCore
 import SwiftUI
 
 /// The ⋯ menu in the status panel's header: everything the panel leaves out because it's for checking how Arlowe Audio Router

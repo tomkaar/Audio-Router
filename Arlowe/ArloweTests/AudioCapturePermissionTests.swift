@@ -1,5 +1,6 @@
 import Testing
 @testable import Arlowe
+@testable import ArloweCore
 
 struct AudioCapturePermissionTests {
     @Test(arguments: [

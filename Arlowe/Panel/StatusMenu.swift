@@ -1,4 +1,5 @@
 import AppKit
+import ArloweCore
 import SwiftUI
 
 /// The menu-bar panel (`MenuBarExtra` in `.window` style, like Control Center): output devices with their levels,

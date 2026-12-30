@@ -1,4 +1,5 @@
 import AppKit
+import ArloweCore
 import SwiftUI
 
 /// The panel's Input Devices section (phase 12), built like Output Devices: one row per microphone, the default input

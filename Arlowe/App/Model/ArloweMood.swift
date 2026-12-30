@@ -1,4 +1,5 @@
 import AppKit
+import ArloweCore
 import SwiftUI
 
 /// Arlowe, the character in the menu bar and the panel header, shows how the app is doing. One mood at a time: which one

@@ -1,5 +1,6 @@
 import Testing
 @testable import Arlowe
+@testable import ArloweCore
 
 struct AudioBackendTests {
     /// The real backend surfaces RouteSession's typed errors unchanged. Fails before any HAL resource is created.

@@ -1,48 +1,57 @@
 /// Everything the Router decides from, as one plain value. Built from the live monitors (step 2.8) or made up in tests.
-struct RouterInputs: Equatable, Sendable {
-    var permission: AudioCapturePermissionStatus
-    var rules: [Rule]
+public struct RouterInputs: Equatable, Sendable {
+    public var permission: AudioCapturePermissionStatus
+    public var rules: [Rule]
     /// UIDs of the output devices connected right now.
-    var deviceUIDs: Set<String>
+    public var deviceUIDs: Set<String>
     /// The system default output right now: where `.systemDefault` rules go.
-    var defaultOutputUID: String?
+    public var defaultOutputUID: String?
     /// Apps with audio processes right now (ProcessMonitor).
-    var apps: [AudioApp]
+    public var apps: [AudioApp]
+
+    public init(permission: AudioCapturePermissionStatus, rules: [Rule], deviceUIDs: Set<String>,
+                defaultOutputUID: String? = nil, apps: [AudioApp]) {
+        self.permission = permission
+        self.rules = rules
+        self.deviceUIDs = deviceUIDs
+        self.defaultOutputUID = defaultOutputUID
+        self.apps = apps
+    }
 }
 
 /// Names one route of one rule: which app, which of its destinations, which kind of tap. A destination has at most
 /// one route of each kind.
-struct RouteKey: Hashable, Comparable, Sendable, CustomStringConvertible {
-    enum Kind: Comparable, Sendable {
+public struct RouteKey: Hashable, Comparable, Sendable, CustomStringConvertible {
+    public enum Kind: Comparable, Sendable {
         /// The app plus its owned helpers, by bundle ID. Exists even while the app isn't running (spike 1.5c).
         case bundle
         /// Shared-helper process objects attributed to the app (Safari's WebKit GPU process), by object ID.
         case sharedHelpers
     }
 
-    let bundleID: String
+    public let bundleID: String
     /// Which of the rule's destinations (phase 11). The destination's *output*, not the device it resolves to right
     /// now: a destination that follows the default keeps its key when the default changes, and its route simply moves
     /// (stop, start), like any device change.
-    let output: Rule.Output
-    let kind: Kind
+    public let output: Rule.Output
+    public let kind: Kind
 
     /// Sorted by app, then destination, then kind, so logs and start order are stable.
-    static func < (lhs: RouteKey, rhs: RouteKey) -> Bool {
+    public static func < (lhs: RouteKey, rhs: RouteKey) -> Bool {
         (lhs.bundleID, lhs.output.description, lhs.kind) < (rhs.bundleID, rhs.output.description, rhs.kind)
     }
 
-    var description: String { "\(bundleID)/\(output)/\(kind)" }
+    public var description: String { "\(bundleID)/\(output)/\(kind)" }
 }
 
 /// What one route should look like: which processes, to which device. Two equal values = nothing to do.
-struct PlannedRoute: Hashable, Sendable {
-    let target: RouteSession.Target
-    let outputUID: String
+public struct PlannedRoute: Hashable, Sendable {
+    public let target: RouteTarget
+    public let outputUID: String
 }
 
 /// How a rule is doing, for the menu and the API.
-enum RuleStatus: Hashable, Sendable, CustomStringConvertible {
+public enum RuleStatus: Hashable, Sendable, CustomStringConvertible {
     /// Routed, and the app has audio processes.
     case active
     /// The tap is in place and catches the app as soon as it launches.
@@ -60,7 +69,7 @@ enum RuleStatus: Hashable, Sendable, CustomStringConvertible {
     case error(String)
 
     /// Stable code for the socket API (phase 3).
-    var code: String {
+    public var code: String {
         switch self {
         case .active: "active"
         case .waitingForApp: "waiting-for-app"
@@ -71,7 +80,7 @@ enum RuleStatus: Hashable, Sendable, CustomStringConvertible {
         }
     }
 
-    var description: String {
+    public var description: String {
         if case .error(let message) = self { return "error: \(message)" }
         return code
     }

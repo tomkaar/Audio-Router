@@ -1,6 +1,7 @@
 import CoreAudio
 import Testing
 @testable import Arlowe
+@testable import ArloweCore
 
 // MARK: - Fixtures
 
@@ -119,7 +120,7 @@ struct RouterTests {
     }
 
     @Test func aFailedStartIsAnErrorAndIsRetried() {
-        backend.failure = { _, _ in .failed(.createTap, status: 560947818) }
+        backend.failure = { _, _ in .failed(at: .createTap, status: 560947818) }
         router.reconcile(inputs([music]))
         #expect(backend.running.isEmpty)
         guard case .error(let message) = router.statuses["com.apple.Music"] else {

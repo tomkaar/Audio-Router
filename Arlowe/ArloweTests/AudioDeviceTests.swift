@@ -1,6 +1,7 @@
 import CoreAudio
 import Testing
 @testable import Arlowe
+@testable import ArloweCore
 
 struct AudioDeviceTests {
     // MARK: Filter (pure)

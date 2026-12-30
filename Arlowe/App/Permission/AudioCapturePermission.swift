@@ -1,4 +1,5 @@
 import AppKit
+import ArloweCore
 import Observation
 
 /// "System Audio Recording" permission (TCC service `kTCCServiceAudioCapture`), which process taps need.
@@ -9,25 +10,6 @@ import Observation
 ///                       in System Settings)
 /// They are loaded at runtime with dlopen/dlsym. If a future macOS removes them, status becomes `.unknown` and the
 /// first tap creation (step 1.4) triggers the prompt by itself instead.
-enum AudioCapturePermissionStatus: String, Sendable {
-    case granted
-    case denied
-    /// Never asked. The only state in which `request` actually shows a prompt.
-    case notDetermined
-    /// The private API isn't available, or returned something we don't recognise.
-    case unknown
-
-    /// Maps TCCAccessPreflight's result: 0 = granted, 1 = denied, 2 = not determined.
-    init(preflightResult: Int32?) {
-        switch preflightResult {
-        case 0: self = .granted
-        case 1: self = .denied
-        case 2: self = .notDetermined
-        default: self = .unknown
-        }
-    }
-}
-
 @MainActor
 @Observable
 final class AudioCapturePermission {
@@ -85,6 +67,18 @@ final class AudioCapturePermission {
     static func openPrivacySettings() {
         guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") else { return }
         NSWorkspace.shared.open(url)
+    }
+}
+
+extension AudioCapturePermissionStatus {
+    /// Maps TCCAccessPreflight's result: 0 = granted, 1 = denied, 2 = not determined.
+    init(preflightResult: Int32?) {
+        switch preflightResult {
+        case 0: self = .granted
+        case 1: self = .denied
+        case 2: self = .notDetermined
+        default: self = .unknown
+        }
     }
 }
 

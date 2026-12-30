@@ -11,26 +11,26 @@ import Observation
 /// - If what's saved can't be loaded, we start empty, with `loadError` set.
 @MainActor
 @Observable
-final class RulesStore {
+public final class RulesStore {
     /// Keyed by app bundle ID: at most one rule per app.
-    private(set) var rules: [String: Rule] = [:]
+    public private(set) var rules: [String: Rule] = [:]
     /// The device the volume keys control instead of the default output; nil = the keys do what macOS does.
-    private(set) var activeAudioDevice: ActiveAudioDevice?
+    public private(set) var activeAudioDevice: ActiveAudioDevice?
     /// Output devices left out of the device pickers, in the order they were hidden.
-    private(set) var hiddenDevices: [HiddenDevice] = []
+    public private(set) var hiddenDevices: [HiddenDevice] = []
     /// Input devices left out of the input lists, in the order they were hidden. Separate from `hiddenDevices`.
-    private(set) var hiddenInputs: [HiddenDevice] = []
+    public private(set) var hiddenInputs: [HiddenDevice] = []
     /// Icons and names the user picked for devices, and macOS's names remembered for them, in the order the devices
     /// were first added.
-    private(set) var deviceSettings: [DeviceSettings] = []
+    public private(set) var deviceSettings: [DeviceSettings] = []
     /// The user's preferences for the helper (see `Settings`).
-    private(set) var settings = Settings()
+    public private(set) var settings = Settings()
     /// Why the last load failed, if it did (shown in the menu).
-    private(set) var loadError: String?
+    public private(set) var loadError: String?
 
     @ObservationIgnored private let storage: any SettingsStorage
 
-    init(storage: any SettingsStorage) {
+    public init(storage: any SettingsStorage) {
         self.storage = storage
         do {
             publish(try storage.load())
@@ -46,7 +46,7 @@ final class RulesStore {
     // MARK: - Changes
 
     /// Adds or replaces the rule for `rule.bundleID`.
-    func upsert(_ rule: Rule) throws {
+    public func upsert(_ rule: Rule) throws {
         try commit { $0.rules[rule.bundleID] = rule }
         Log.rules.info("Rule saved: \(rule.bundleID, privacy: .public) → \(rule.output.description, privacy: .public), volume \(Int((rule.volume * 100).rounded()))%\(rule.muted ? ", muted" : "")")
     }
@@ -55,18 +55,18 @@ final class RulesStore {
     /// many times a second. Observers see it at once (the Router plays the new level, the event stream sends it).
     /// `save()` saves it when the drag ends; so does any other change in the meantime (each save covers
     /// everything). Quitting mid-drag loses only that drag.
-    func preview(_ rule: Rule) {
+    public func preview(_ rule: Rule) {
         rules[rule.bundleID] = rule
     }
 
     /// Saves everything as it is in memory: after `preview`.
-    func save() throws {
+    public func save() throws {
         try commit()
         Log.rules.info("Rules saved")
     }
 
     /// Removes the rule for `bundleID`. Removing a rule that doesn't exist is not an error.
-    func remove(bundleID: String) throws {
+    public func remove(bundleID: String) throws {
         guard rules[bundleID] != nil else { return }
         try commit { $0.rules[bundleID] = nil }
         Log.rules.info("Rule removed: \(bundleID, privacy: .public)")
@@ -75,14 +75,14 @@ final class RulesStore {
     /// Records helper bundle IDs learned for an app. Saves only if something actually changed.
     /// - Returns: true if the rule changed (the Router then rebuilds the bundle tap).
     @discardableResult
-    func addHelperBundleIDs(_ ids: [String], toRuleFor bundleID: String) throws -> Bool {
+    public func addHelperBundleIDs(_ ids: [String], toRuleFor bundleID: String) throws -> Bool {
         guard var rule = rules[bundleID], rule.addHelperBundleIDs(ids) else { return false }
         try upsert(rule)
         return true
     }
 
     /// Sets the device the volume keys control, or clears it with nil. Setting the same value again doesn't write.
-    func setActiveAudioDevice(_ device: ActiveAudioDevice?) throws {
+    public func setActiveAudioDevice(_ device: ActiveAudioDevice?) throws {
         guard device != activeAudioDevice else { return }
         try commit { $0.activeAudioDevice = device }
         if let device {
@@ -92,37 +92,37 @@ final class RulesStore {
         }
     }
 
-    func isHidden(deviceUID: String) -> Bool {
+    public func isHidden(deviceUID: String) -> Bool {
         hiddenDevices.contains { $0.deviceUID == deviceUID }
     }
 
     /// Hides a device, or updates the name it's remembered by. Hiding it again under the same name doesn't write.
-    func hide(_ device: HiddenDevice) throws {
+    public func hide(_ device: HiddenDevice) throws {
         guard let updated = Self.hiding(device, in: hiddenDevices) else { return }
         try commit { $0.hiddenDevices = updated }
         Log.rules.info("Device hidden: \(device.deviceUID, privacy: .public)")
     }
 
     /// Shows a device again. Showing one that isn't hidden is not an error and doesn't write.
-    func unhide(deviceUID: String) throws {
+    public func unhide(deviceUID: String) throws {
         guard isHidden(deviceUID: deviceUID) else { return }
         try commit { $0.hiddenDevices.removeAll { $0.deviceUID == deviceUID } }
         Log.rules.info("Device shown again: \(deviceUID, privacy: .public)")
     }
 
-    func isInputHidden(deviceUID: String) -> Bool {
+    public func isInputHidden(deviceUID: String) -> Bool {
         hiddenInputs.contains { $0.deviceUID == deviceUID }
     }
 
     /// Hides an input (its output side, if it has one, stays as it is). As `hide`.
-    func hideInput(_ device: HiddenDevice) throws {
+    public func hideInput(_ device: HiddenDevice) throws {
         guard let updated = Self.hiding(device, in: hiddenInputs) else { return }
         try commit { $0.hiddenInputs = updated }
         Log.rules.info("Input hidden: \(device.deviceUID, privacy: .public)")
     }
 
     /// Shows an input again. As `unhide`.
-    func unhideInput(deviceUID: String) throws {
+    public func unhideInput(deviceUID: String) throws {
         guard isInputHidden(deviceUID: deviceUID) else { return }
         try commit { $0.hiddenInputs.removeAll { $0.deviceUID == deviceUID } }
         Log.rules.info("Input shown again: \(deviceUID, privacy: .public)")
@@ -143,19 +143,19 @@ final class RulesStore {
     }
 
     /// The icon picked for a device; nil = its automatic one (none picked, or one this version doesn't know).
-    func icon(forDeviceUID uid: String) -> DeviceIcon? {
+    public func icon(forDeviceUID uid: String) -> DeviceIcon? {
         deviceSettings.first { $0.deviceUID == uid }?.icon.flatMap(DeviceIcon.init(rawValue:))
     }
 
     /// The name the user gave a device; nil = macOS's name.
-    func customName(forDeviceUID uid: String) -> String? {
+    public func customName(forDeviceUID uid: String) -> String? {
         deviceSettings.first { $0.deviceUID == uid }?.customName
     }
 
     /// macOS's name for a device, as last seen: from its `deviceSettings` entry, else from where it's hidden or the
     /// Active Audio Device. For naming a device while it's unplugged; nil if it was never remembered (callers fall back
     /// to the UID). Not the user's own name: that's `customName`.
-    func rememberedName(forDeviceUID uid: String) -> String? {
+    public func rememberedName(forDeviceUID uid: String) -> String? {
         let candidates = [deviceSettings.first { $0.deviceUID == uid }?.deviceName,
                           hiddenDevices.first { $0.deviceUID == uid }?.deviceName,
                           hiddenInputs.first { $0.deviceUID == uid }?.deviceName,
@@ -166,7 +166,7 @@ final class RulesStore {
     /// Remembers macOS's names for devices (connected ones: the caller knows their names), so they can be named while
     /// unplugged. A device that has no entry gets one holding only its name; one whose name changed in macOS gets the
     /// new one. All in one write, and none if nothing changed.
-    func rememberNames(_ names: [(deviceUID: String, deviceName: String)]) throws {
+    public func rememberNames(_ names: [(deviceUID: String, deviceName: String)]) throws {
         var updated = deviceSettings
         var remembered: [String] = []
         for (uid, name) in names {
@@ -181,7 +181,7 @@ final class RulesStore {
     }
 
     /// Picks a device's icon, or goes back to the automatic one with nil. Nothing changed: no write.
-    func setIcon(_ icon: DeviceIcon?, deviceUID: String, deviceName: String?) throws {
+    public func setIcon(_ icon: DeviceIcon?, deviceUID: String, deviceName: String?) throws {
         guard try changeDeviceSettings(deviceUID: deviceUID, deviceName: deviceName, { $0.icon = icon?.rawValue })
         else { return }
         Log.rules.info("Device icon: \(deviceUID, privacy: .public) → \(icon?.rawValue ?? "automatic", privacy: .public)")
@@ -189,7 +189,7 @@ final class RulesStore {
 
     /// Names a device, or goes back to macOS's name with nil. The name is trimmed; a blank one, or macOS's own name,
     /// is no name (the entry then holds only the icon, or goes). Nothing changed: no write.
-    func setName(_ name: String?, deviceUID: String, deviceName: String?) throws {
+    public func setName(_ name: String?, deviceUID: String, deviceName: String?) throws {
         var cleaned = DeviceSettings.cleanName(name)
         let changed = try changeDeviceSettings(deviceUID: deviceUID, deviceName: deviceName) { entry in
             if cleaned == entry.deviceName { cleaned = nil }
@@ -231,7 +231,7 @@ final class RulesStore {
     }
 
     /// Saves new settings. The same settings again don't write.
-    func setSettings(_ updated: Settings) throws {
+    public func setSettings(_ updated: Settings) throws {
         guard updated != settings else { return }
         try commit { $0.settings = updated }
         let summary = mcpSummary(updated.mcp)

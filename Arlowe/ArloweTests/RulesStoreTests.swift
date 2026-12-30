@@ -3,6 +3,7 @@ import ArloweContracts
 import Foundation
 import Testing
 @testable import Arlowe
+@testable import ArloweCore
 
 struct RuleTests {
     @Test func volumeDefaultsToFullAndIsClamped() {

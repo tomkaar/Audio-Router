@@ -1,5 +1,6 @@
 import Observation
 @testable import Arlowe
+@testable import ArloweCore
 
 /// Test double for `DeviceMonitor`: a pretend Mac with built-in speakers and microphone, and EarPods (one device, both
 /// directions). The speakers are the default output, the EarPods the default input. Tests change the lists to plug

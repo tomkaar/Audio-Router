@@ -1,3 +1,4 @@
+import ArloweCore
 import Foundation
 
 /// The socket API, one of the two ways into the app (the panel is the other): it translates HTTP requests into calls on

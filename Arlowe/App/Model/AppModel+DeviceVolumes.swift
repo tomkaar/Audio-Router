@@ -1,3 +1,4 @@
+import ArloweCore
 import Foundation
 
 /// Output devices: one volume-and-mute watcher per connected device (what the API's device list and the panel's

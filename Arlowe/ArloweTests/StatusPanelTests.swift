@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import Arlowe
+@testable import ArloweCore
 
 /// What the menu bar panel's controls do (`AppModel.setDeviceVolume`, `toggleDeviceMute`). Fake devices
 /// and volumes: a test must never change the real ones.

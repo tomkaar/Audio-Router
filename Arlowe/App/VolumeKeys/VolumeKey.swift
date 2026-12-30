@@ -1,3 +1,5 @@
+import ArloweCore
+
 /// The three volume keys (F10/F11/F12, or the speaker keys on the Touch Bar / external keyboards).
 enum VolumeKey: Sendable, CustomStringConvertible {
     case up, down, mute

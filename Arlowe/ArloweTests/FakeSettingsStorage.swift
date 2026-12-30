@@ -1,4 +1,5 @@
 @testable import Arlowe
+@testable import ArloweCore
 
 /// Test double for `SettingsStorage`: keeps what's saved in memory, and can be told to fail.
 @MainActor

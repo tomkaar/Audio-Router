@@ -2,6 +2,7 @@ import CoreAudio
 import Foundation
 import Testing
 @testable import Arlowe
+@testable import ArloweCore
 
 /// Owns a C `AudioBufferList` and its sample memory, built from Swift arrays, for feeding `AudioCopy` in tests.
 private final class TestBuffers {
@@ -121,7 +122,7 @@ struct RouteSessionTests {
     }
 
     @Test func errorDescriptionsNameTheStep() {
-        #expect(RouteError.failed(.createTap, status: kAudioHardwareBadObjectError).description
+        #expect(RouteError.failed(at: .createTap, status: kAudioHardwareBadObjectError).description
                 == "Couldn't create process tap: '!obj' (560947818)")
         #expect(RouteError.outputDeviceNotFound(uid: "x").description == "Output device not connected (x)")
     }

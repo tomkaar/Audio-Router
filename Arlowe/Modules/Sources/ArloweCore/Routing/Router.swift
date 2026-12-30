@@ -16,13 +16,13 @@ import Observation
 /// Bundle taps with process restore (spike 1.5b/c) simplify relaunch handling.
 @MainActor
 @Observable
-final class Router {
+public final class Router {
     /// Status per rule, keyed by the rule's bundle ID: a summary of its destinations (see `ruleStatus`).
-    private(set) var statuses: [String: RuleStatus] = [:]
+    public private(set) var statuses: [String: RuleStatus] = [:]
     /// Status per destination (phase 11), keyed by bundle ID, then the destination's output.
-    private(set) var destinationStatuses: [String: [Rule.Output: RuleStatus]] = [:]
+    public private(set) var destinationStatuses: [String: [Rule.Output: RuleStatus]] = [:]
     /// The routes running right now (what was planned *and* started successfully).
-    private(set) var running: [RouteKey: PlannedRoute] = [:]
+    public private(set) var running: [RouteKey: PlannedRoute] = [:]
 
     @ObservationIgnored private var sessions: [RouteKey: any ActiveRoute] = [:]
     @ObservationIgnored private let backend: any AudioBackend
@@ -30,15 +30,15 @@ final class Router {
 
     /// - Parameter learnHelpers: called with owned helper IDs the rule doesn't know yet. The app passes
     ///   `RulesStore.addHelperBundleIDs`; saving changes the rules, which triggers the next reconcile.
-    init(
-        backend: any AudioBackend = CoreAudioBackend(),
+    public init(
+        backend: any AudioBackend,
         learnHelpers: @escaping @MainActor (_ bundleID: String, _ helperIDs: [String]) -> Void = { _, _ in }
     ) {
         self.backend = backend
         self.learnHelpers = learnHelpers
     }
 
-    func reconcile(_ inputs: RouterInputs) {
+    public func reconcile(_ inputs: RouterInputs) {
         let plan = RoutePlan(inputs)
 
         for (bundleID, helperIDs) in plan.helpersToLearn.sorted(by: { $0.key < $1.key }) {
@@ -107,7 +107,7 @@ final class Router {
     }
 
     /// Stops every route, e.g. at quit. Statuses are left as they were.
-    func stopAll() {
+    public func stopAll() {
         for (key, session) in sessions {
             session.stop()
             Log.routing.info("Stopped \(key.description, privacy: .public)")

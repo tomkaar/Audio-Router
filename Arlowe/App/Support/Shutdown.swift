@@ -1,4 +1,5 @@
 import AppKit
+import ArloweCore
 
 /// Runs cleanup once when the app ends normally, and turns "please stop" signals into a normal end.
 ///

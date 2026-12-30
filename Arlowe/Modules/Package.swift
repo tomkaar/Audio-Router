@@ -8,10 +8,16 @@ let package = Package(
     platforms: [.macOS("26.0")],
     products: [
         .library(name: "ArloweContracts", targets: ["ArloweContracts"]),
+        .library(name: "ArloweCore", targets: ["ArloweCore"]),
     ],
     targets: [
         // What the app and its clients agree on: the API's JSON types, and the client that speaks it over the socket.
         // Depends on nothing else of Arlowe's.
         .target(name: "ArloweContracts"),
+        // What the app decides and remembers: the rules and settings, and which routes should run. It reaches devices,
+        // apps, taps and settings.json only through its own protocols (`DeviceMonitor`, `ProcessMonitor`,
+        // `DeviceVolumeControl`, `AudioBackend`, `SettingsStorage`), so there's no CoreAudio, UI, HTTP or file code
+        // here. From the contracts it uses the two setting types the API and settings.json share.
+        .target(name: "ArloweCore", dependencies: ["ArloweContracts"]),
     ]
 )

@@ -1,12 +1,13 @@
 import ArloweContracts
 import Observation
 @testable import Arlowe
+@testable import ArloweCore
 
 /// Test double for `AudioBackend`: records every route the Router starts and whether it was stopped, and can be told
 /// to fail. No HAL calls, so Router tests run anywhere, fast, without muting real apps.
 final class FakeBackend: AudioBackend {
     /// Return an error to make `startRoute` fail for that target/device (nil = succeed).
-    var failure: (RouteSession.Target, String) -> RouteError? = { _, _ in nil }
+    var failure: (RouteTarget, String) -> RouteError? = { _, _ in nil }
 
     /// Every route ever started, in order (stopped ones included).
     private(set) var started: [FakeRoute] = []
@@ -14,7 +15,7 @@ final class FakeBackend: AudioBackend {
     /// Routes started and not yet stopped.
     var running: [FakeRoute] { started.filter { !$0.isStopped } }
 
-    func startRoute(target: RouteSession.Target, outputUID: String, volume: Double) throws(RouteError) -> any ActiveRoute {
+    func startRoute(target: RouteTarget, outputUID: String, volume: Double) throws(RouteError) -> any ActiveRoute {
         if let error = failure(target, outputUID) { throw error }
         let route = FakeRoute(target: target, outputUID: outputUID, volume: volume)
         started.append(route)
@@ -23,7 +24,7 @@ final class FakeBackend: AudioBackend {
 }
 
 final class FakeRoute: ActiveRoute {
-    let target: RouteSession.Target
+    let target: RouteTarget
     let outputUID: String
     private(set) var isStopped = false
     private(set) var stopCount = 0
@@ -31,7 +32,7 @@ final class FakeRoute: ActiveRoute {
     private(set) var volumeHistory: [Double]
     var volume: Double { volumeHistory.last ?? 1 }
 
-    init(target: RouteSession.Target, outputUID: String, volume: Double = 1) {
+    init(target: RouteTarget, outputUID: String, volume: Double = 1) {
         self.target = target
         self.outputUID = outputUID
         self.volumeHistory = [volume]

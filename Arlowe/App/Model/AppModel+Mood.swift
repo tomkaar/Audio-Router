@@ -1,3 +1,5 @@
+import ArloweCore
+
 /// Which face Arlowe shows (see `ArloweMood`), for the menu bar icon and the panel header.
 ///
 /// Everything read here is observed (AppModel, both monitors, Router, the permission, the store and each

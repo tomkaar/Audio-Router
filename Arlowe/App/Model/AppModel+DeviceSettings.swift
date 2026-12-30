@@ -1,3 +1,4 @@
+import ArloweCore
 import Foundation
 
 /// Per-device user settings saved in settings.json: hide, icon, custom name, and the remembered name of every

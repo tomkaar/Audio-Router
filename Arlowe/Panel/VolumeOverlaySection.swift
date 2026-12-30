@@ -1,4 +1,5 @@
 import ArloweContracts
+import ArloweCore
 import SwiftUI
 
 /// Show or hide Arlowe's own volume overlay, and where it appears. Mirrors `MCPSection`'s accordion shape:
@@ -10,7 +11,7 @@ struct VolumeOverlaySection: View {
     let model: AppModel
     @State private var isCollapsed = Collapsible.isCollapsed(.volumeOverlay, default: true)
 
-    private var settings: Settings { model.store.settings }
+    private var settings: ArloweCore.Settings { model.store.settings }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -70,7 +71,7 @@ struct VolumeOverlaySection: View {
         .accessibilityValue(isCollapsed ? "collapsed" : "expanded")
     }
 
-    private func update(_ change: (inout Settings) -> Void) {
+    private func update(_ change: (inout ArloweCore.Settings) -> Void) {
         do {
             try model.changeSettings(change)
         } catch {

@@ -1,6 +1,7 @@
 import CoreAudio
 import Testing
 @testable import Arlowe
+@testable import ArloweCore
 
 private func device(_ uid: String, id: AudioDeviceID = 1) -> AudioDevice {
     AudioDevice(uid: uid, objectID: id, name: uid, transport: .usb, outputChannels: 2)

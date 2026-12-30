@@ -12,20 +12,20 @@ import ArloweContracts
 ///   "showSystemPlayers" : false
 /// }
 /// ```
-struct Settings: Codable, Hashable, Sendable {
+public struct Settings: Codable, Hashable, Sendable {
     /// Show Arlowe Audio Router's own volume overlay when it changes the active audio device with the volume keys. Off: no
     /// overlay at all for those keys (macOS shows none for keys Arlowe Audio Router takes).
-    var showVolumeHUD = true
+    public var showVolumeHUD = true
     /// Where on the screen that overlay shows.
-    var volumeHUDPosition = VolumeHUDPosition.topRight
+    public var volumeHUDPosition = VolumeHUDPosition.topRight
     /// MCP server opt-in flags (Phase 16). Nested so the CLI's `arlowe mcp serve` can disk-read just this sub-object
     /// without the full Settings grammar.
-    var mcp = MCPSettings()
+    public var mcp = MCPSettings()
     /// Show what other apps play too, read from macOS's own Now Playing (`SystemPlayers`). Off until the user agrees
     /// in the panel: it relies on something Apple doesn't support. For the same reason the socket API doesn't have it.
-    var showSystemPlayers = false
+    public var showSystemPlayers = false
 
-    init(showVolumeHUD: Bool = true,
+    public init(showVolumeHUD: Bool = true,
          volumeHUDPosition: VolumeHUDPosition = .topRight,
          mcp: MCPSettings = MCPSettings(),
          showSystemPlayers: Bool = false) {
@@ -37,7 +37,7 @@ struct Settings: Codable, Hashable, Sendable {
 
     /// Missing fields take their default (synthesized Codable would refuse a file without them). So does a position
     /// this version doesn't know (a typo, or a newer version's): one bad setting mustn't lose the whole file's rules.
-    init(from decoder: any Decoder) throws {
+    public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         showVolumeHUD = try container.decodeIfPresent(Bool.self, forKey: .showVolumeHUD) ?? true
         volumeHUDPosition = (try? container.decodeIfPresent(VolumeHUDPosition.self, forKey: .volumeHUDPosition))

@@ -1,6 +1,7 @@
 import CoreAudio
 import Testing
 @testable import Arlowe
+@testable import ArloweCore
 
 /// These run against this Mac's real HAL. They only rely on things every Mac has: the system object and a default
 /// output device.

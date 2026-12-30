@@ -17,17 +17,17 @@
 ///
 /// `icon` stays a plain string, not a `DeviceIcon`: a value this version doesn't know (a typo, or a newer version's
 /// icon) then can't make the whole file unreadable. It shows as the automatic icon, and stays in the file untouched.
-struct DeviceSettings: Codable, Hashable, Sendable {
+public struct DeviceSettings: Codable, Hashable, Sendable {
     /// The device's UID: what identifies it across replugs and reboots.
-    let deviceUID: String
+    public let deviceUID: String
     /// macOS's name for the device, remembered so the file says which device this is, also while it's unplugged.
-    var deviceName: String?
+    public var deviceName: String?
     /// A `DeviceIcon` raw value; nil = the automatic icon.
-    var icon: String?
+    public var icon: String?
     /// The name the user gave it; nil = macOS's name.
-    var name: String?
+    public var name: String?
 
-    init(deviceUID: String, deviceName: String? = nil, icon: String? = nil, name: String? = nil) {
+    public init(deviceUID: String, deviceName: String? = nil, icon: String? = nil, name: String? = nil) {
         self.deviceUID = deviceUID
         self.deviceName = deviceName
         self.icon = icon
@@ -35,10 +35,10 @@ struct DeviceSettings: Codable, Hashable, Sendable {
     }
 
     /// Nothing to keep: no icon, no name of the user's, and no macOS name remembered. The entry can go.
-    var isEmpty: Bool { icon == nil && name == nil && deviceName == nil }
+    public var isEmpty: Bool { icon == nil && name == nil && deviceName == nil }
 
     /// The user's name, trimmed; nil if there's none or it's blank (a hand-edited `"name" : ""`).
-    var customName: String? { Self.cleanName(name) }
+    public var customName: String? { Self.cleanName(name) }
 
     /// Trims a typed name; blank is no name.
     static func cleanName(_ name: String?) -> String? {

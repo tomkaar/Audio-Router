@@ -1,3 +1,4 @@
+import ArloweCore
 import SwiftUI
 
 /// Entry point. Arlowe Audio Router is a menu-bar-only agent (`LSUIElement` in Config/Info.plist), so its only scene is a

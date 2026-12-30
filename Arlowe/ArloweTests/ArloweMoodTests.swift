@@ -1,6 +1,7 @@
 import AppKit
 import Testing
 @testable import Arlowe
+@testable import ArloweCore
 
 /// The order in `ArloweMood.pick`: the first mood that applies wins.
 struct ArloweMoodTests {

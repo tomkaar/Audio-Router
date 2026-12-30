@@ -1,3 +1,4 @@
+import ArloweCore
 import Foundation
 
 /// Apple's Music app, through its AppleScript dictionary (Script Editor › File › Open Dictionary… › Music).

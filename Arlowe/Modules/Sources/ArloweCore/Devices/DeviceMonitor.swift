@@ -8,7 +8,7 @@
 /// Every property must be observable (`@Observable`): routing, the panel and the event stream (`GET /v1/events`) find
 /// out about changes by observing them.
 @MainActor
-protocol DeviceMonitor: AnyObject {
+public protocol DeviceMonitor: AnyObject {
     /// The connected output devices, with macOS's names.
     var outputs: [AudioDevice] { get }
     /// The connected input devices, with macOS's names. A device with a mic and a speaker (EarPods) is in both lists,
@@ -30,11 +30,11 @@ protocol DeviceMonitor: AnyObject {
 }
 
 /// Why the default output couldn't be set.
-enum DefaultOutputError: Error, Equatable, CustomStringConvertible {
+public enum DefaultOutputError: Error, Equatable, CustomStringConvertible {
     case notConnected(String)
     case failed(String)
 
-    var description: String {
+    public var description: String {
         switch self {
         case .notConnected(let uid): "No connected output device with UID \(uid)"
         case .failed(let message): message
@@ -43,11 +43,11 @@ enum DefaultOutputError: Error, Equatable, CustomStringConvertible {
 }
 
 /// Why the default input couldn't be set.
-enum DefaultInputError: Error, Equatable, CustomStringConvertible {
+public enum DefaultInputError: Error, Equatable, CustomStringConvertible {
     case notConnected(String)
     case failed(String)
 
-    var description: String {
+    public var description: String {
         switch self {
         case .notConnected(let uid): "No connected input device with UID \(uid)"
         case .failed(let message): message

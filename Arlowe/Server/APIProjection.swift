@@ -1,4 +1,5 @@
 import ArloweContracts
+import ArloweCore
 import Foundation
 
 /// The external view of `AppModel`: convert internal state to the API types the clients see (Raycast, the

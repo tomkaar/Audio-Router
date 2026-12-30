@@ -11,9 +11,14 @@
 ///
 /// Inputs are hidden separately (phase 12), in the top-level `hiddenInputs` list with the same entries: a device with
 /// a mic and a speaker can have either side hidden, and hiding a virtual mic (Zoom, Teams) leaves its output alone.
-struct HiddenDevice: Codable, Hashable, Sendable {
+public struct HiddenDevice: Codable, Hashable, Sendable {
     /// The device's UID: what identifies it across replugs and reboots.
-    let deviceUID: String
+    public let deviceUID: String
     /// Remembered so a hidden device can be named (and shown again) while it's unplugged.
-    var deviceName: String?
+    public var deviceName: String?
+
+    public init(deviceUID: String, deviceName: String? = nil) {
+        self.deviceUID = deviceUID
+        self.deviceName = deviceName
+    }
 }

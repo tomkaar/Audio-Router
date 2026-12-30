@@ -1,4 +1,5 @@
 import AppKit
+import ArloweCore
 import Observation
 
 /// What the player apps are playing, for the panel's "Currently Playing" section. Asks each provider (Spotify, Music)

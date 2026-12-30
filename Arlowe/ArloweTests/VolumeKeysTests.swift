@@ -3,6 +3,7 @@ import CoreGraphics
 import Foundation
 import Testing
 @testable import Arlowe
+@testable import ArloweCore
 
 /// `data1` as the keyboard sends it: key type in bits 16–31, state (0x0A down, 0x0B up) in 8–15, repeat in bit 0.
 private func data1(keyType: Int, down: Bool, repeating: Bool = false) -> Int {

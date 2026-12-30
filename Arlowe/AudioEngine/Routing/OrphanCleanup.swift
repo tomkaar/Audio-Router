@@ -1,3 +1,4 @@
+import ArloweCore
 import CoreAudio
 
 /// Launch-time sweep: destroys any `Arlowe-*` aggregate device this process can see.

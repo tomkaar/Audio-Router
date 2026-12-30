@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 import Testing
 @testable import Arlowe
+@testable import ArloweCore
 
 /// Which other apps' players the panel shows, and the setting that turns them on.
 @MainActor

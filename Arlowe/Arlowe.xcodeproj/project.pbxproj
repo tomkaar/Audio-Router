@@ -16,6 +16,7 @@
 		AA0000000000000000000073 /* ArloweContracts in Frameworks */ = {isa = PBXBuildFile; productRef = AA0000000000000000000076 /* ArloweContracts */; };
 		AA0000000000000000000074 /* ArloweContracts in Frameworks */ = {isa = PBXBuildFile; productRef = AA0000000000000000000077 /* ArloweContracts */; };
 		AA0000000000000000000075 /* ArloweContracts in Frameworks */ = {isa = PBXBuildFile; productRef = AA0000000000000000000078 /* ArloweContracts */; };
+		AA0000000000000000000079 /* ArloweCore in Frameworks */ = {isa = PBXBuildFile; productRef = AA000000000000000000007A /* ArloweCore */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -151,6 +152,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				AA0000000000000000000073 /* ArloweContracts in Frameworks */,
+				AA0000000000000000000079 /* ArloweCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -258,6 +260,7 @@
 			name = Arlowe;
 			packageProductDependencies = (
 				AA0000000000000000000076 /* ArloweContracts */,
+				AA000000000000000000007A /* ArloweCore */,
 			);
 			productName = Arlowe;
 			productReference = AA0000000000000000000009 /* Arlowe.app */;
@@ -861,6 +864,10 @@
 		AA0000000000000000000078 /* ArloweContracts */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = ArloweContracts;
+		};
+		AA000000000000000000007A /* ArloweCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ArloweCore;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

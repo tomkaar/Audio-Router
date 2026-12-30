@@ -1,4 +1,5 @@
 import ArloweContracts
+import ArloweCore
 import SwiftUI
 
 /// The MCP Server section of the status panel (Phase 16): a master Enable switch plus three sub-tier toggles

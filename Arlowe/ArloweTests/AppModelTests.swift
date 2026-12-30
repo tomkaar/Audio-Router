@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import Arlowe
+@testable import ArloweCore
 
 /// What the fake TCC preflight returns: 0 = granted, 1 = denied.
 @MainActor final class PreflightValue {

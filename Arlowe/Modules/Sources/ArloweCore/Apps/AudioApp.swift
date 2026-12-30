@@ -1,27 +1,42 @@
 import Darwin
 
 /// The app a process belongs to, as the user sees it: "Safari", `com.apple.Safari`.
-struct AppIdentity: Hashable, Sendable {
-    let bundleID: String
-    let name: String
+public struct AppIdentity: Hashable, Sendable {
+    public let bundleID: String
+    public let name: String
+
+    public init(bundleID: String, name: String) {
+        self.bundleID = bundleID
+        self.name = name
+    }
 }
 
 /// One HAL process object, already resolved to the app it belongs to. Built by `ProcessMonitor` from CoreAudio and
 /// the responsible-PID lookup; everything below works on plain values, so tests can make these up.
-struct AudioProcess: Hashable, Sendable {
+public struct AudioProcess: Hashable, Sendable {
     /// CoreAudio's `AudioObjectID`.
-    let objectID: UInt32
-    let pid: pid_t
+    public let objectID: UInt32
+    public let pid: pid_t
     /// The process's own bundle ID; nil for command-line tools.
-    let bundleID: String?
+    public let bundleID: String?
     /// Kernel process name, for display when there's no bundle ID.
-    let processName: String?
-    let isPlaying: Bool
+    public let processName: String?
+    public let isPlaying: Bool
     /// The responsible app (Safari for its WebKit GPU process), or nil if it couldn't be worked out.
-    let app: AppIdentity?
+    public let app: AppIdentity?
+
+    public init(objectID: UInt32, pid: pid_t, bundleID: String?, processName: String?, isPlaying: Bool,
+                app: AppIdentity?) {
+        self.objectID = objectID
+        self.pid = pid
+        self.bundleID = bundleID
+        self.processName = processName
+        self.isPlaying = isPlaying
+        self.app = app
+    }
 
     /// Short label for menus and logs: the bundle ID, else the process name, else the PID.
-    var label: String { bundleID ?? processName ?? "pid \(pid)" }
+    public var label: String { bundleID ?? processName ?? "pid \(pid)" }
 }
 
 /// An app with everything the HAL attributes to it: its own process and its helpers.
@@ -34,39 +49,39 @@ struct AudioProcess: Hashable, Sendable {
 ///   - **Shared helper**: anything else attributed to the app, e.g. `com.apple.WebKit.GPU` (Safari *and* Raycast
 ///     each have one) or a command-line tool with no bundle ID at all. A bundle tap would catch every app's copy (or
 ///     nothing), so these get an object tap on the exact process objects instead.
-struct AudioApp: Identifiable, Hashable, Sendable {
-    enum Role: Hashable, Sendable {
+public struct AudioApp: Identifiable, Hashable, Sendable {
+    public enum Role: Hashable, Sendable {
         case main, ownedHelper, sharedHelper
     }
 
-    struct Member: Hashable, Sendable {
-        let process: AudioProcess
-        let role: Role
+    public struct Member: Hashable, Sendable {
+        public let process: AudioProcess
+        public let role: Role
     }
 
-    let identity: AppIdentity
+    public let identity: AppIdentity
     /// Sorted by PID, so two snapshots of the same processes compare equal.
-    let members: [Member]
+    public let members: [Member]
 
-    var id: String { identity.bundleID }
-    var bundleID: String { identity.bundleID }
-    var name: String { identity.name }
+    public var id: String { identity.bundleID }
+    public var bundleID: String { identity.bundleID }
+    public var name: String { identity.name }
 
     /// Any of its processes (main or helper) is playing.
-    var isPlaying: Bool { members.contains { $0.process.isPlaying } }
+    public var isPlaying: Bool { members.contains { $0.process.isPlaying } }
 
     /// Bundle IDs to add to the app's bundle tap. Sorted, unique (Chrome runs many helpers with the same ID).
-    var ownedHelperBundleIDs: [String] {
+    public var ownedHelperBundleIDs: [String] {
         Array(Set(members.filter { $0.role == .ownedHelper }.compactMap(\.process.bundleID))).sorted()
     }
 
     /// Process objects for the app's object tap. Empty for most apps.
-    var sharedHelperObjectIDs: [UInt32] {
+    public var sharedHelperObjectIDs: [UInt32] {
         members.filter { $0.role == .sharedHelper }.map(\.process.objectID).sorted()
     }
 
     /// Helpers that are playing right now, for "Safari (via com.apple.WebKit.GPU)". Empty when the app plays itself.
-    var playingVia: [String] {
+    public var playingVia: [String] {
         Array(Set(members.filter { $0.role != .main && $0.process.isPlaying }.map(\.process.label))).sorted()
     }
 
@@ -78,7 +93,7 @@ struct AudioApp: Identifiable, Hashable, Sendable {
     /// - `excluding` drops processes whose own or app bundle ID is listed, i.e. Arlowe Audio Router itself. That covers both
     ///   our own process and, when run from Xcode, the case where Xcode is "responsible" for us.
     /// - Result sorted by name (then bundle ID), the order the menu and Raycast show.
-    static func group(_ processes: [AudioProcess], excluding excluded: Set<String> = []) -> [AudioApp] {
+    public static func group(_ processes: [AudioProcess], excluding excluded: Set<String> = []) -> [AudioApp] {
         let excludedKeys = Set(excluded.map { $0.lowercased() })
         var byApp: [String: (identity: AppIdentity, members: [Member])] = [:]
 
@@ -101,7 +116,7 @@ struct AudioApp: Identifiable, Hashable, Sendable {
     ///
     /// Bundle IDs are case-insensitive, and the namespace check needs the dot: `com.google.ChromeX` is *not*
     /// Chrome's helper, `com.google.Chrome.helper` is.
-    static func role(of processBundleID: String?, inApp appBundleID: String) -> Role {
+    public static func role(of processBundleID: String?, inApp appBundleID: String) -> Role {
         guard let own = processBundleID?.lowercased() else { return .sharedHelper }
         let app = appBundleID.lowercased()
         if own == app { return .main }

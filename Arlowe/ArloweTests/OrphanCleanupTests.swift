@@ -2,6 +2,7 @@ import CoreAudio
 import Foundation
 import Testing
 @testable import Arlowe
+@testable import ArloweCore
 
 struct OrphanCleanupTests {
     @Test func onlyOurAggregatesAreLeftovers() {

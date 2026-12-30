@@ -1,4 +1,5 @@
 import AppKit
+import ArloweCore
 import SwiftUI
 
 /// The panel's "Currently Playing" section: one small player per app that is playing or paused. Hidden when nothing is.
