@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   CI test scheme: builds Arlowe.app and runs the tests listed in Arlowe-CI.xctestplan
-  (ArloweCLITests in full, ArloweTests with the hardware-touching suites skipped).
-  The main `Arlowe` scheme stays as the dev scheme and runs every test.
+  (ArloweTests and ArloweCLITests, both in full: the same tests as the `Arlowe` scheme).
+  How to skip one that can't run on GitHub's machines: see .github/workflows/tests.yml.
 -->
 <Scheme
    LastUpgradeVersion = "2600"

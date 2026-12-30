@@ -1,13 +1,18 @@
 ---
 title: Building from Source
 icon: Hammer
-description: Build, test and release Arlowe Audio Router.
+description: Build, test and release Arlowe Audio Router, and find your way around the source.
 ---
+
+The repository holds the app with its `arlowe` command, the Raycast extension and this website. Each one builds on its own.
 
 ## Requirements
 
-- **macOS 26** and **Xcode 26**, with an Apple Development signing identity. A stable signature keeps the app's permissions across rebuilds.
-- **Node 23.6 or later** for the Raycast extension.
+- **The app:** macOS 26, Xcode 26 and an Apple Development signing identity. A stable signature keeps the app's permissions across rebuilds.
+- **The Raycast extension:** Raycast, and Node 23.6 or later.
+- **The website:** Node, with npm rather than pnpm or Yarn.
+
+The Xcode project is set to its author's signing team. To build it under your own Apple account, open `Arlowe/Arlowe.xcodeproj` and choose your team for every target, under **Signing & Capabilities**.
 
 ## Building the App
 
@@ -17,7 +22,14 @@ cd Audio-Router
 scripts/install.sh
 ```
 
-`install.sh` builds a Release, quits a running Arlowe Audio Router cleanly, installs `/Applications/Arlowe.app` and starts it. Run it again after pulling changes.
+The script does four things:
+
+1. **Build.** A Release build, with the `arlowe` command inside the app.
+2. **Quit.** A running Arlowe Audio Router is asked to quit, so its routes stop cleanly.
+3. **Install.** The app goes to `/Applications/Arlowe.app`, replacing the one there.
+4. **Start.** It opens the app and waits until the API answers.
+
+Run it again after pulling changes.
 
 Running from Xcode (⌘R) while the installed copy runs? Quit the installed one first: the second copy can't open the API socket.
 
@@ -25,55 +37,114 @@ Running from Xcode (⌘R) while the installed copy runs? Quit the installed one 
 
 ```bash
 cd raycast-extension
-npm install
+npm ci
 npm run dev
 ```
 
-This adds the extension to Raycast in development mode, rebuilt on every save. After changing the `preferences` in `package.json`, run `ray build` or `ray develop` to regenerate their types.
+This adds the extension to Raycast in development mode, rebuilt on every save. After changing the `preferences` in `package.json`, `npm run dev` or `npm run build` regenerates their types.
+
+The extension talks to the app, so build both from the same version.
+
+## Running the Website
+
+```bash
+cd web
+npm ci
+npm run dev
+```
+
+The site is then at `http://localhost:3000`. [Documentation](/docs/documentation) explains how the pages are made.
 
 ## Testing
 
+Run these from the repository's root:
+
 ```bash
 # The app and the arlowe command
-cd Arlowe && xcodebuild test -scheme Arlowe -destination 'platform=macOS' -derivedDataPath build
+(cd Arlowe && xcodebuild test -scheme Arlowe -destination 'platform=macOS' -derivedDataPath build)
 
 # The Raycast extension
-cd raycast-extension && npm test && npm run lint && npm run build
+(cd raycast-extension && npm test && npm run lint && npm run build)
+
+# The website
+(cd web && npm run typecheck && npm run build)
 ```
 
-The app's tests read the Mac's real output devices, but never change a real volume or tap a real app: the router runs against a fake. Two of them start the real MediaRemote bridge and check that it answers; they never send a player a command.
+The app's tests are safe to run while you listen to something:
+
+- **They read the Mac's real devices**, but never change a volume or the default device.
+- **They never tap a real app.** The router runs against a fake.
+- **Two of them start the real MediaRemote bridge** and check that it answers. They never send a player a command.
+
+The **Tests** workflow runs the app's and the extension's tests on every push to `main` and every pull request. It uses the scheme `Arlowe-CI` and builds without signing.
 
 ## Source Layout
 
+[Architecture](/docs/architecture) explains how the parts fit together.
+
+### The App and the Command
+
+Everything here is in `Arlowe/`, and built by `Arlowe.xcodeproj`:
+
 | Folder | What |
 |---|---|
-| `Arlowe/App/` | The menu bar app: starts everything and connects the parts to the real Mac (`AppModel+Live.swift`). `Media/`, `VolumeKeys/`, `HUD/`, `Permission/`, `Support/` |
-| `Arlowe/Panel/` | The menu bar panel. Uses `AppModel` directly, not the API. What only the panel needs, like the players and the update check, is in `PanelModel` |
-| `Arlowe/Server/` | The socket API: turns HTTP requests into calls on `AppModel`, and its state into JSON |
-| `Arlowe/Modules/` | A local Swift package for the parts that stand on their own. `ArloweContracts` is what the app **and** the command agree on: the API's types and the socket client. `ArloweCore` is what the app does, decides and remembers: `AppModel` (the actions every way into the app shares), the rules, the settings and the router, without any CoreAudio or UI. `ArloweAudio` is the CoreAudio side: reading devices and audio processes, and playing the routes (taps, aggregate devices) |
-| `Arlowe/MediaRemoteBridge/` | The library that reads [system players](/docs/how-it-works#system-players), loaded by `perl` and not by the app. Built as `MediaRemoteBridge.dylib` into the app's `Contents/Frameworks` |
-| `Arlowe/CLI/` | The `arlowe` command: one file per command, and the pure logic for names, plans and completion |
+| `App/` | Starts everything, and connects the core to the real Mac in `AppModel+Live.swift`: permissions, the key tap, the volume overlay, `settings.json` and the media players |
+| `Panel/` | The menu bar panel. What only the panel needs is in `PanelModel` |
+| `Server/` | The socket API: turns HTTP requests into calls on `AppModel`, and its state into JSON |
+| `Modules/` | A local Swift package with the three modules below |
+| `MediaRemoteBridge/` | The library that reads [system players](/docs/how-it-works#system-players), loaded by `perl` and not by the app. Built into the app as `Contents/Frameworks/MediaRemoteBridge.dylib` |
+| `CLI/` | The `arlowe` command: one file per command in `Commands/`, and the logic for names, plans and completion in `Core/` |
+| `MCP/` | The MCP server behind `arlowe mcp`: one file per tool in `Tools/`. Part of the command, not of the app |
+| `ArloweTests/` | Tests for the app and the modules |
+| `ArloweCLITests/` | Tests for the command and the MCP server |
+
+### Modules
+
+In `Arlowe/Modules/Sources/`:
+
+| Module | What |
+|---|---|
+| `ArloweContracts` | What the app and the command agree on: the API's JSON types and the socket client |
+| `ArloweCore` | What the app does, decides and remembers: `AppModel`, the rules and the router. No CoreAudio and no UI |
+| `ArloweAudio` | The CoreAudio side: devices, audio processes, volumes and the routes |
+
+### Everything Else
+
+| Folder | What |
+|---|---|
 | `raycast-extension/` | The Raycast extension |
 | `web/` | This site, and [`openapi.yaml`](https://github.com/tomkaar/Audio-Router/blob/main/web/openapi.yaml), the API's contract |
-| `scripts/` | `install.sh`, and `make-icons.swift`, which makes every icon from `assets/icon-app.svg` |
+| `scripts/` | `install.sh`, and `make-icons.swift`, which makes the app's, Raycast's and the menu bar's icons |
+| `assets/` | The SVGs the icons are made from |
+| `.github/workflows/` | Tests, releases and security scans |
 
 ## Changing the API
 
-The `arlowe` command is only a client: anything new it needs goes into the app's API first. Describe the change in `web/openapi.yaml`, and teach the playground's mock (`web/src/lib/arlowe-mock.ts`) to answer it.
+Every client goes through the same API, so a change starts in the app:
+
+1. **Act.** Add the action to `AppModel`, in `ArloweCore`.
+2. **Agree.** Add the JSON types to `ArloweContracts`, and the route to `Server/`.
+3. **Describe.** Update `web/openapi.yaml`, and teach the playground's mock, `web/src/lib/arlowe-mock.ts`, to answer it.
+4. **Use.** Add it to the clients: `CLI/`, `MCP/` and the Raycast extension.
+
+If a command or an MCP tool changed, [refresh its snapshot](/docs/documentation) too, so its reference page follows.
 
 ## Releases
 
-The **Release** workflow builds the release artifacts, tags the commit and publishes a GitHub release.
+The **Release** workflow builds the app and the Raycast extension, tags the commit and publishes a GitHub release with both.
 
-First freeze the API's OpenAPI file for the release, and commit it. The Socket API page offers it for download from then on:
+1. **Freeze the API file.** The Socket API page offers it for download from then on. Commit it:
 
-```bash
-cd web && npm run openapi:snapshot v0.2.0
-```
+   ```bash
+   cd web && npm run openapi:snapshot v0.6.0
+   ```
 
-Then run it from the Actions tab: **Release ▸ Run workflow**, with the same version. The workflow stops when the snapshot is missing. Tick *dry run* to only build: it then only warns.
+2. **Try it.** In the Actions tab, choose **Release ▸ Run workflow**, enter the same version and tick *dry run*. It only builds, and leaves the zips on the run's page.
+3. **Release.** Run it again without *dry run*. It stops if the snapshot is missing or the version already exists.
 
-Running apps notice a new release within a day. Keep tags as `vMAJOR.MINOR.PATCH`; a release marked *pre-release* isn't offered.
+Versions look like `v1.2.3`. Running apps notice a new release within a day, unless it's marked as a *pre-release*.
+
+### Signing
 
 How the app is signed depends on the certificate in the repository's secrets:
 

@@ -6,7 +6,9 @@ The Arlowe Audio Router website and documentation, served at [arlowe.app](https:
 npm install
 npm run dev          # localhost:3000
 npm run build
-npm run check        # lint + typecheck
+npm run typecheck    # TypeScript
+npm run lint         # ESLint
+npm run check        # formatting (Prettier); `npm run format` fixes it
 ```
 
 ## Where things live

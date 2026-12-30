@@ -75,9 +75,8 @@ jobs:
       - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode.app
 
-      # Builds Arlowe.app and runs the Arlowe-CI test plan: all of ArloweCLITests, and ArloweTests minus
-      # the hardware-touching suites listed in Arlowe-CI.xctestplan. xcbeautify (preinstalled on
-      # macos-15) turns xcodebuild's firehose into a readable log and a JUnit report for the step below.
+      # Builds Arlowe.app and runs the Arlowe-CI test plan: all of ArloweTests and
+      # ArloweCLITests. xcbeautify (preinstalled on the runner) turns xcodebuild's firehose into a readable log and a JUnit report for the step below.
       # CODE_SIGNING_ALLOWED=NO: the tests run unsigned; there is no developer identity on the runner.
       - name: Run tests
         run: |
