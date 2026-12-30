@@ -13,8 +13,7 @@ import Testing
     }
 
     /// A model whose bridge is a script with two players: Spotify, which has its own provider, and Podcasts.
-    private func makeModel() -> AppModel {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "SystemPlayersPanelTests-\(UUID().uuidString)")
+    private func makeModel(storage: FakeSettingsStorage = FakeSettingsStorage()) -> AppModel {
         let line = ["com.spotify.client", "com.apple.podcasts"].enumerated().map { index, bundleID in
             #"{"pid":\#(index + 1),"bundleID":"\#(bundleID)","trackID":"t","title":"T","artist":"","album":"","isPlaying":true,"canPrevious":true,"canNext":true,"canSeek":true}"#
         }.joined(separator: ",")
@@ -25,7 +24,7 @@ import Testing
             return process
         })
         return AppModel(permission: AudioCapturePermission(preflight: { 0 }),
-                        store: RulesStore(fileURL: folder.appending(path: "settings.json")),
+                        store: RulesStore(storage: storage),
                         devices: FakeDeviceMonitor(), processes: FakeProcessMonitor(),
                         backend: FakeBackend(), systemVolume: FakeDeviceVolume(),
                         activeDeviceVolume: FakeDeviceVolume(target: nil, current: nil),
@@ -82,11 +81,12 @@ import Testing
     }
 
     @Test func theSwitchStartsAndStopsIt() async throws {
-        let model = makeModel()
+        let storage = FakeSettingsStorage()
+        let model = makeModel(storage: storage)
         try model.setShowSystemPlayers(true)
         #expect(await waitUntil { model.systemPlayers.state == .running })
         #expect(model.shownSystemPlayers.map(\.bundleID) == ["com.apple.podcasts"])
-        #expect(RulesStore(fileURL: model.store.fileURL).settings.showSystemPlayers)  // on disk
+        #expect(storage.saved.settings.showSystemPlayers)
 
         // The panel closes and opens again.
         model.systemPlayers.stop()
@@ -96,7 +96,7 @@ import Testing
         try model.setShowSystemPlayers(false)
         #expect(model.systemPlayers.state == .stopped)
         #expect(model.shownSystemPlayers.isEmpty)
-        #expect(RulesStore(fileURL: model.store.fileURL).settings.showSystemPlayers == false)
+        #expect(storage.saved.settings.showSystemPlayers == false)
     }
 
     /// Raycast sends the settings it knows, again and again. That must not turn this one off, and can't turn it on.

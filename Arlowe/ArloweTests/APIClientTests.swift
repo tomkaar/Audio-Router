@@ -80,7 +80,7 @@ struct APIClientHelperTests {
     }
 
     @Test @MainActor func theSocketIsNextToSettingsJSONForServerAndClientAlike() {
-        let expected = RulesStore.defaultFileURL.deletingLastPathComponent().appending(path: "ctl.sock")
+        let expected = SettingsFile.defaultURL.deletingLastPathComponent().appending(path: "ctl.sock")
         #expect(API.defaultSocketURL == expected)
         #expect(SocketServer.defaultSocketURL == expected)
         #expect(APIClient().socketPath == expected.path)

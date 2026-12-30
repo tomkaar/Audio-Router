@@ -26,7 +26,7 @@ struct MCPToolContext: Sendable {
         self.appClient = appClient
     }
 
-    /// `~/Library/Application Support/Arlowe/settings.json`. Mirrors `RulesStore.defaultFileURL`, duplicated here so
+    /// `~/Library/Application Support/Arlowe/settings.json`. Mirrors `SettingsFile.defaultURL`, duplicated here so
     /// the MCP target has no dependency on App/.
     static var defaultSettingsURL: URL {
         URL.applicationSupportDirectory

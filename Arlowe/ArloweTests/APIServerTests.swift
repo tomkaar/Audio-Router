@@ -8,9 +8,8 @@ import Testing
 @MainActor
 struct APIServerTests {
     private func makeModel() -> AppModel {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "APIServerTests-\(UUID().uuidString)")
         return AppModel(permission: AudioCapturePermission(preflight: { 0 }),
-                        store: RulesStore(fileURL: folder.appending(path: "settings.json")),
+                        store: RulesStore(storage: FakeSettingsStorage()),
                         devices: FakeDeviceMonitor(), processes: FakeProcessMonitor(), backend: FakeBackend(),
                         accessibility: FakeAccessibility().permission(), keyTap: FakeVolumeKeyTap())
     }

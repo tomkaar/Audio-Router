@@ -10,10 +10,14 @@ struct ArloweApp: App {
     @State private var model: AppModel
     @State private var api: APIServer
     @State private var shutdown: Shutdown
+    /// For the panel's "Show settings.json".
+    private let settingsFile: URL
 
     init() {
         Log.app.info("Arlowe Audio Router \(AppEnvironment.version, privacy: .public) starting (tests: \(AppEnvironment.isRunningTests))")
-        let model = AppModel()
+        let settings = SettingsFile()
+        settingsFile = settings.url
+        let model = AppModel(store: RulesStore(storage: settings))
         _model = State(initialValue: model)
         let api = APIServer(model: model)
         _api = State(initialValue: api)
@@ -37,7 +41,7 @@ struct ArloweApp: App {
         // The label is a view, so it redraws by itself whenever what `arloweMood` reads changes (AppModel is
         // @Observable). It's an `NSImage` because the menu bar ignores SwiftUI sizing; see `ArloweMood.menuBarImage`.
         MenuBarExtra {
-            StatusMenu(model: model)
+            StatusMenu(model: model, settingsFile: settingsFile)
         } label: {
             Image(nsImage: model.arloweMood.menuBarImage)
                 .accessibilityLabel(model.arloweMood.accessibilityLabel)

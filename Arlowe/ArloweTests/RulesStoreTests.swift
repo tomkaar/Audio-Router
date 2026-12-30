@@ -173,7 +173,74 @@ struct RuleTests {
     }
 }
 
-/// Every test gets its own temporary folder, never the real Application Support.
+/// The store's own promises, on a storage in memory.
+@MainActor
+struct RulesStoreSavingTests {
+    let storage = FakeSettingsStorage()
+
+    /// Save first, then publish: a failed save leaves everything as it was, so what's shown is what's saved.
+    @Test func aFailedSaveChangesNothing() throws {
+        let store = RulesStore(storage: storage)
+        try store.upsert(Rule(bundleID: "com.apple.Music", deviceUID: "earpods"))
+        let before = storage.saved
+        storage.failsToSave = true
+
+        #expect(throws: FakeSettingsStorage.SaveFailure.self) {
+            try store.upsert(Rule(bundleID: "com.apple.Music", deviceUID: "speakers"))
+        }
+        #expect(throws: FakeSettingsStorage.SaveFailure.self) { try store.remove(bundleID: "com.apple.Music") }
+        #expect(throws: FakeSettingsStorage.SaveFailure.self) { try store.hide(HiddenDevice(deviceUID: "lg")) }
+        #expect(throws: FakeSettingsStorage.SaveFailure.self) { try store.setSettings(Settings(showVolumeHUD: false)) }
+
+        #expect(store.rules["com.apple.Music"]?.deviceUID == "earpods")
+        #expect(store.hiddenDevices.isEmpty)
+        #expect(store.settings == Settings())
+        #expect(storage.saved == before)
+    }
+
+    /// A drag saves nothing until it ends; any other change in the meantime saves it too.
+    @Test func aPreviewIsSavedWithTheNextSave() throws {
+        let store = RulesStore(storage: storage)
+        var rule = Rule(bundleID: "com.apple.Music", deviceUID: "earpods")
+        try store.upsert(rule)
+        rule.volume = 0.4
+        store.preview(rule)
+        #expect(store.rules["com.apple.Music"]?.volume == 0.4)
+        #expect(storage.saved.rules["com.apple.Music"]?.volume == 1)
+        try store.hide(HiddenDevice(deviceUID: "lg"))
+        #expect(storage.saved.rules["com.apple.Music"]?.volume == 0.4)
+    }
+
+    /// Only what changed notifies: hiding a device mustn't make the Router (which observes `rules`) reconcile.
+    @Test func aChangeNotifiesOnlyItsOwnObservers() throws {
+        final class Flag: @unchecked Sendable { var fired = false }
+        let store = RulesStore(storage: storage)
+        let (rules, hidden) = (Flag(), Flag())
+        withObservationTracking { _ = store.rules } onChange: { rules.fired = true }
+        withObservationTracking { _ = store.hiddenDevices } onChange: { hidden.fired = true }
+        try store.hide(HiddenDevice(deviceUID: "lg"))
+        #expect(hidden.fired)
+        #expect(!rules.fired)
+    }
+
+    @Test func aFailedLoadStartsEmptyAndSaysWhy() {
+        storage.loadError = SettingsLoadError(message: "Nope")
+        let store = RulesStore(storage: storage)
+        #expect(store.loadError == "Nope")
+        #expect(store.rules.isEmpty)
+        #expect(storage.saveCount == 0)
+    }
+}
+
+private extension RulesStore {
+    /// A store on a file, as in the app.
+    convenience init(fileURL: URL) {
+        self.init(storage: SettingsFile(url: fileURL))
+    }
+}
+
+/// The store on a real settings.json: what's written, and how files from before (or edited by hand) load. Every test
+/// gets its own temporary folder, never the real Application Support.
 @MainActor
 struct RulesStoreTests {
     private let folder = FileManager.default.temporaryDirectory.appending(path: "RulesStoreTests-\(UUID().uuidString)")
@@ -638,7 +705,78 @@ struct RulesStoreTests {
         #expect(store.rules.isEmpty)
         #expect(store.loadError != nil)
         #expect(!FileManager.default.fileExists(atPath: fileURL.path))
-        #expect(try String(contentsOf: store.corruptBackupURL, encoding: .utf8) == "{ this is not json")
+        #expect(try String(contentsOf: SettingsFile(url: fileURL).corruptBackupURL, encoding: .utf8) == "{ this is not json")
+    }
+
+    /// The exact file, with everything in it: loading and saving it changes nothing. People edit this file and back it
+    /// up, so its shape is a promise.
+    @Test func aFullFileIsWrittenBackExactlyAsItWas() throws {
+        let text = """
+        {
+          "activeAudioDevice" : {
+            "deviceName" : "EarPods",
+            "deviceUID" : "earpods"
+          },
+          "deviceSettings" : [
+            {
+              "deviceName" : "EarPods",
+              "deviceUID" : "earpods",
+              "icon" : "earbuds",
+              "name" : "Desk"
+            }
+          ],
+          "hiddenDevices" : [
+            {
+              "deviceName" : "LG ULTRAGEAR",
+              "deviceUID" : "lg"
+            }
+          ],
+          "hiddenInputs" : [
+            {
+              "deviceUID" : "zoom"
+            }
+          ],
+          "rules" : [
+            {
+              "appName" : "Music",
+              "bundleID" : "com.apple.Music",
+              "deviceUID" : "earpods",
+              "helperBundleIDs" : [
+
+              ],
+              "muted" : false,
+              "volume" : 0.5
+            },
+            {
+              "appName" : "Safari",
+              "bundleID" : "com.apple.Safari",
+              "followsSystemDefault" : true,
+              "helperBundleIDs" : [
+
+              ],
+              "muted" : false,
+              "volume" : 1
+            }
+          ],
+          "settings" : {
+            "mcp" : {
+              "adjust" : false,
+              "enabled" : true,
+              "observe" : true,
+              "route" : false
+            },
+            "showSystemPlayers" : false,
+            "showVolumeHUD" : false,
+            "volumeHUDPosition" : "topLeft"
+          },
+          "version" : 1
+        }
+        """
+        try write(text)
+        let store = RulesStore(fileURL: fileURL)
+        #expect(store.loadError == nil)
+        try store.save()
+        #expect(try String(contentsOf: fileURL, encoding: .utf8) == text)
     }
 
     @Test func fileIsReadableJSONWithAVersion() throws {

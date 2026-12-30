@@ -11,6 +11,8 @@ import SwiftUI
 /// (`StatusDetailsMenu`).
 struct StatusMenu: View {
     let model: AppModel
+    /// Where settings.json is, for showing it in Finder.
+    let settingsFile: URL
 
     private var deviceMonitor: AudioDevices { model.devices }
 
@@ -616,7 +618,7 @@ struct StatusMenu: View {
 
     /// Selects settings.json in Finder, or opens its folder if there's no file yet (created so there's somewhere to put it).
     private func revealRulesFile() {
-        let url = model.store.fileURL
+        let url = settingsFile
         if FileManager.default.fileExists(atPath: url.path) {
             NSWorkspace.shared.activateFileViewerSelecting([url])
         } else {

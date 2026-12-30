@@ -76,7 +76,7 @@ final class AppModel {
 
     init(
         permission: AudioCapturePermission = AudioCapturePermission(),
-        store: RulesStore = RulesStore(),
+        store: RulesStore = RulesStore(storage: SettingsFile()),
         devices: any DeviceMonitor = CoreAudioDeviceMonitor(),
         processes: any ProcessMonitor = CoreAudioProcessMonitor(),
         backend: any AudioBackend = CoreAudioBackend(),

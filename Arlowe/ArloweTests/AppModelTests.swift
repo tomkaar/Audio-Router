@@ -19,11 +19,10 @@ struct AppModelTests {
     let speakersUID = FakeDeviceMonitor.speakers.uid  // the default output
 
     init() {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "AppModelTests-\(UUID().uuidString)")
         let preflight = preflight
         model = AppModel(
             permission: AudioCapturePermission(preflight: { preflight.value }),
-            store: RulesStore(fileURL: folder.appending(path: "settings.json")),
+            store: RulesStore(storage: FakeSettingsStorage()),
             devices: monitor,
             processes: processes,
             backend: backend,

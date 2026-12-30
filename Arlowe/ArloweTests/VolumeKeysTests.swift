@@ -47,10 +47,9 @@ struct VolumeKeysModelTests {
     let earpods = DeviceVolume(deviceUID: "earpods", deviceName: "EarPods", volume: 0.5, muted: false)
 
     init() {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "VolumeKeysTests-\(UUID().uuidString)")
         model = AppModel(
             permission: AudioCapturePermission(preflight: { 0 }),
-            store: RulesStore(fileURL: folder.appending(path: "settings.json")),
+            store: RulesStore(storage: FakeSettingsStorage()),
             devices: FakeDeviceMonitor(),
             processes: FakeProcessMonitor(),
             backend: FakeBackend(),

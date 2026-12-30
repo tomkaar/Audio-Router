@@ -13,15 +13,15 @@ struct APIRoutesTests {
     let accessibility = FakeAccessibility()
     let keyTap = FakeVolumeKeyTap()
     let monitor = FakeDeviceMonitor()
+    let storage = FakeSettingsStorage()
     let model: AppModel
     let api: APIServer
     let speakers = FakeDeviceMonitor.speakers  // the default output
 
     init() throws {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "APIRoutesTests-\(UUID().uuidString)")
         model = AppModel(
             permission: AudioCapturePermission(preflight: { 0 }),
-            store: RulesStore(fileURL: folder.appending(path: "settings.json")),
+            store: RulesStore(storage: storage),
             devices: monitor,
             processes: FakeProcessMonitor(),
             backend: backend,
@@ -237,7 +237,7 @@ struct APIRoutesTests {
         #expect(rule.destinations.map(\.deviceUID) == [speakers.uid])
         #expect(rule.status == "waiting-for-app")  // reconciled already
         #expect(model.store.rules.count == 1)
-        let saved = try #require(RulesStore(fileURL: model.store.fileURL).rules["com.example.app"])
+        let saved = try #require(storage.saved.rules["com.example.app"])
         #expect(saved.destinations == [.init(output: .device(uid: speakers.uid), volume: 0.3, muted: true)])
         #expect(saved.helperBundleIDs == ["com.example.app.helper"])
         #expect(saved.appName == "Example")
@@ -295,7 +295,7 @@ struct APIRoutesTests {
         #expect(rule.volume == 0.5)
         #expect(!rule.muted)
         #expect(backend.running.first?.volume == 0.5)  // reconciled already
-        #expect(RulesStore(fileURL: model.store.fileURL).rules["com.example.app"]?.volume == 0.5)
+        #expect(storage.saved.rules["com.example.app"]?.volume == 0.5)
     }
 
     /// A split like 80/40 was chosen on purpose: the request has to say which device, or all.
@@ -354,7 +354,7 @@ struct APIRoutesTests {
         #expect(muted.destinations.map(\.muted) == [true, true])
         #expect(muted.destinations.map(\.volume) == [0.3, 0.6])
         #expect(backend.running.first?.volume == 0)  // reconciled already
-        #expect(RulesStore(fileURL: model.store.fileURL).rules["com.example.app"]?.destinations.map(\.muted) == [true, true])
+        #expect(storage.saved.rules["com.example.app"]?.destinations.map(\.muted) == [true, true])
 
         let unmuted = try decode(API.Rule.self, call("PUT", "/v1/rules/com.example.app/mute", body: #"{"muted":false}"#))
         #expect(unmuted.destinations.map(\.muted) == [false, false])

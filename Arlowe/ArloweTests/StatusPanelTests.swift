@@ -9,12 +9,12 @@ struct StatusPanelTests {
     let model: AppModel
     let speakers = FakeDeviceMonitor.speakers  // the default output
     let monitor = FakeDeviceMonitor()
+    let storage = FakeSettingsStorage()
 
     init() throws {
-        let folder = FileManager.default.temporaryDirectory.appending(path: "StatusPanelTests-\(UUID().uuidString)")
         model = AppModel(
             permission: AudioCapturePermission(preflight: { 0 }),
-            store: RulesStore(fileURL: folder.appending(path: "settings.json")),
+            store: RulesStore(storage: storage),
             devices: monitor,
             processes: FakeProcessMonitor(),
             backend: FakeBackend(),
@@ -76,7 +76,7 @@ struct StatusPanelTests {
     private var output: Rule.Output { .device(uid: speakers.uid) }
 
     private func savedRule() throws -> Rule? {
-        RulesStore(fileURL: model.store.fileURL).rules[music]  // what's on disk, read fresh
+        storage.saved.rules[music]  // what's on disk, read fresh
     }
 
     /// Dragging changes the level in memory (the Router plays it), and only letting go writes settings.json.
@@ -162,7 +162,7 @@ struct StatusPanelTests {
     @Test func volumeKeysCanControlADeviceAndGoBack() throws {
         try model.setActiveAudioDevice(uid: speakers.uid)
         #expect(model.store.activeAudioDevice == ActiveAudioDevice(deviceUID: speakers.uid, deviceName: speakers.name))
-        #expect(RulesStore(fileURL: model.store.fileURL).activeAudioDevice?.deviceUID == speakers.uid)  // saved
+        #expect(storage.saved.activeAudioDevice?.deviceUID == speakers.uid)  // saved
 
         try model.resetActiveAudioDevice()
         #expect(model.store.activeAudioDevice == nil)

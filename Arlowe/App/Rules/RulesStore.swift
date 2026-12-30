@@ -1,35 +1,14 @@
 import ArloweContracts
-import Foundation
 import Observation
 
-/// The saved rules, backed by `~/Library/Application Support/Arlowe/settings.json`.
-///
-/// File format (pretty-printed, sorted keys, so it's pleasant to read and edit by hand):
-/// ```json
-/// {
-///   "rules" : [
-///     { "appName" : "Music", "bundleID" : "com.apple.Music", "deviceUID" : "AppleUSBAudioEngine:…", "helperBundleIDs" : [ ], "volume" : 1 },
-///     { "appName" : "Safari", "bundleID" : "com.apple.Safari", "followsSystemDefault" : true, "helperBundleIDs" : [ ], "volume" : 0.4 }
-///   ],
-///   "activeAudioDevice" : { "deviceName" : "EarPods", "deviceUID" : "AppleUSBAudioEngine:…" },
-///   "hiddenDevices" : [ { "deviceName" : "LG ULTRAGEAR", "deviceUID" : "1E6DD35B-…_0C80D020" } ],
-///   "hiddenInputs" : [ { "deviceName" : "ZoomAudioDevice", "deviceUID" : "zoom.us.zoomaudiodevice.001" } ],
-///   "deviceSettings" : [ { "deviceName" : "EarPods", "deviceUID" : "AppleUSBAudioEngine:…", "icon" : "earbuds", "name" : "Desk" } ],
-///   "settings" : { "showVolumeHUD" : true, "volumeHUDPosition" : "topRight" },
-///   "version" : 1
-/// }
-/// ```
-///
-/// `activeAudioDevice` (phase 10), `hiddenDevices`, `hiddenInputs` and `deviceSettings` are optional and left out when not set (or empty), so files from
-/// before them load unchanged and the version stays 1. `settings` is always written (so it can be found and edited by
-/// hand), and a missing one loads as the defaults.
+/// The rules and everything else the user has set: the one place it's read and changed. Kept between launches by a
+/// `SettingsStorage` (settings.json, see `SettingsFile`).
 ///
 /// Guarantees:
-/// - **Atomic writes**: `.atomic` writes to a temporary file and renames it over the old one, so a crash mid-write
-///   leaves either the old or the new file, never half of one.
-/// - **Save first, then publish**: if writing fails, the method throws and `rules` stays as it is on disk.
-/// - **Tolerant load**: a missing file means "no rules yet". A file that can't be decoded is moved aside to
-///   `settings.corrupt.json` (so the next save can't destroy it) and we start empty, with `loadError` set.
+/// - **Save first, then publish**: if saving fails, the method throws and nothing here changes.
+/// - **Everything together**: each save writes all of it, so saving a rule can never drop the hidden devices, or the
+///   other way round.
+/// - If what's saved can't be loaded, we start empty, with `loadError` set.
 @MainActor
 @Observable
 final class RulesStore {
@@ -49,45 +28,38 @@ final class RulesStore {
     /// Why the last load failed, if it did (shown in the menu).
     private(set) var loadError: String?
 
-    let fileURL: URL
+    @ObservationIgnored private let storage: any SettingsStorage
 
-    static let currentVersion = 1
-
-    /// `~/Library/Application Support/Arlowe/settings.json`.
-    static var defaultFileURL: URL {
-        URL.applicationSupportDirectory
-            .appending(path: "Arlowe", directoryHint: .isDirectory)
-            .appending(path: "settings.json")
-    }
-
-    init(fileURL: URL = RulesStore.defaultFileURL) {
-        self.fileURL = fileURL
-        load()
-    }
-
-    var corruptBackupURL: URL {
-        fileURL.deletingLastPathComponent().appending(path: "settings.corrupt.json")
+    init(storage: any SettingsStorage) {
+        self.storage = storage
+        do {
+            publish(try storage.load())
+        } catch {
+            loadError = error.message
+            Log.rules.error("\(error.message, privacy: .public)")
+        }
+        if let device = activeAudioDevice {
+            Log.rules.info("Active audio device: \(device.deviceUID, privacy: .public)")
+        }
     }
 
     // MARK: - Changes
 
     /// Adds or replaces the rule for `rule.bundleID`.
     func upsert(_ rule: Rule) throws {
-        var updated = rules
-        updated[rule.bundleID] = rule
-        try commit(rules: updated)
+        try commit { $0.rules[rule.bundleID] = rule }
         Log.rules.info("Rule saved: \(rule.bundleID, privacy: .public) → \(rule.output.description, privacy: .public), volume \(Int((rule.volume * 100).rounded()))%\(rule.muted ? ", muted" : "")")
     }
 
-    /// Replaces a rule in memory only, without writing settings.json: for a slider being dragged, which changes a level
+    /// Replaces a rule in memory only, without saving it: for a slider being dragged, which changes a level
     /// many times a second. Observers see it at once (the Router plays the new level, the event stream sends it).
-    /// `save()` writes it when the drag ends; so does any other change in the meantime (the file always holds
+    /// `save()` saves it when the drag ends; so does any other change in the meantime (each save covers
     /// everything). Quitting mid-drag loses only that drag.
     func preview(_ rule: Rule) {
         rules[rule.bundleID] = rule
     }
 
-    /// Writes settings.json as it is in memory: after `preview`.
+    /// Saves everything as it is in memory: after `preview`.
     func save() throws {
         try commit()
         Log.rules.info("Rules saved")
@@ -96,9 +68,7 @@ final class RulesStore {
     /// Removes the rule for `bundleID`. Removing a rule that doesn't exist is not an error.
     func remove(bundleID: String) throws {
         guard rules[bundleID] != nil else { return }
-        var updated = rules
-        updated[bundleID] = nil
-        try commit(rules: updated)
+        try commit { $0.rules[bundleID] = nil }
         Log.rules.info("Rule removed: \(bundleID, privacy: .public)")
     }
 
@@ -114,7 +84,7 @@ final class RulesStore {
     /// Sets the device the volume keys control, or clears it with nil. Setting the same value again doesn't write.
     func setActiveAudioDevice(_ device: ActiveAudioDevice?) throws {
         guard device != activeAudioDevice else { return }
-        try commit(activeAudioDevice: .some(device))
+        try commit { $0.activeAudioDevice = device }
         if let device {
             Log.rules.info("Active audio device: \(device.deviceUID, privacy: .public)")
         } else {
@@ -129,14 +99,14 @@ final class RulesStore {
     /// Hides a device, or updates the name it's remembered by. Hiding it again under the same name doesn't write.
     func hide(_ device: HiddenDevice) throws {
         guard let updated = Self.hiding(device, in: hiddenDevices) else { return }
-        try commit(hiddenDevices: updated)
+        try commit { $0.hiddenDevices = updated }
         Log.rules.info("Device hidden: \(device.deviceUID, privacy: .public)")
     }
 
     /// Shows a device again. Showing one that isn't hidden is not an error and doesn't write.
     func unhide(deviceUID: String) throws {
         guard isHidden(deviceUID: deviceUID) else { return }
-        try commit(hiddenDevices: hiddenDevices.filter { $0.deviceUID != deviceUID })
+        try commit { $0.hiddenDevices.removeAll { $0.deviceUID == deviceUID } }
         Log.rules.info("Device shown again: \(deviceUID, privacy: .public)")
     }
 
@@ -147,14 +117,14 @@ final class RulesStore {
     /// Hides an input (its output side, if it has one, stays as it is). As `hide`.
     func hideInput(_ device: HiddenDevice) throws {
         guard let updated = Self.hiding(device, in: hiddenInputs) else { return }
-        try commit(hiddenInputs: updated)
+        try commit { $0.hiddenInputs = updated }
         Log.rules.info("Input hidden: \(device.deviceUID, privacy: .public)")
     }
 
     /// Shows an input again. As `unhide`.
     func unhideInput(deviceUID: String) throws {
         guard isInputHidden(deviceUID: deviceUID) else { return }
-        try commit(hiddenInputs: hiddenInputs.filter { $0.deviceUID != deviceUID })
+        try commit { $0.hiddenInputs.removeAll { $0.deviceUID == deviceUID } }
         Log.rules.info("Input shown again: \(deviceUID, privacy: .public)")
     }
 
@@ -206,7 +176,7 @@ final class RulesStore {
             remembered.append("\(uid) → \(name)")
         }
         guard !remembered.isEmpty else { return }
-        try commit(deviceSettings: updated)
+        try commit { $0.deviceSettings = updated }
         Log.rules.info("Device names remembered: \(remembered.joined(separator: ", "), privacy: .public)")
     }
 
@@ -236,7 +206,7 @@ final class RulesStore {
         guard let updated = Self.changing(deviceSettings, deviceUID: deviceUID, deviceName: deviceName, change) else {
             return false
         }
-        try commit(deviceSettings: updated)
+        try commit { $0.deviceSettings = updated }
         return true
     }
 
@@ -263,7 +233,7 @@ final class RulesStore {
     /// Saves new settings. The same settings again don't write.
     func setSettings(_ updated: Settings) throws {
         guard updated != settings else { return }
-        try commit(settings: updated)
+        try commit { $0.settings = updated }
         let summary = mcpSummary(updated.mcp)
         Log.rules.info("Settings saved: volume overlay \(updated.showVolumeHUD ? "on" : "off", privacy: .public), \(updated.volumeHUDPosition.rawValue, privacy: .public), MCP \(summary, privacy: .public), system players \(updated.showSystemPlayers ? "on" : "off", privacy: .public)")
     }
@@ -279,117 +249,30 @@ final class RulesStore {
         return "on (\(tiers.isEmpty ? "no tiers" : tiers.joined(separator: ", ")))"
     }
 
-    // MARK: - Persistence
+    // MARK: - Saving
 
-    private struct FileContents: Codable {
-        var version: Int
-        var rules: [Rule]
-        /// Synthesized Codable uses `decodeIfPresent`/`encodeIfPresent` for optionals: missing loads as nil, nil is
-        /// left out of the file.
-        var activeAudioDevice: ActiveAudioDevice?
-        /// nil when nothing is hidden, so the key is left out of the file.
-        var hiddenDevices: [HiddenDevice]?
-        /// nil when no input is hidden, so the key is left out of the file.
-        var hiddenInputs: [HiddenDevice]?
-        /// nil when no device has an icon or a name, so the key is left out of the file.
-        var deviceSettings: [DeviceSettings]?
-        /// Always written; nil only when loading a file from before settings existed.
-        var settings: Settings?
+    /// Everything held here, as one value.
+    private var state: SavedState {
+        SavedState(rules: rules, activeAudioDevice: activeAudioDevice, hiddenDevices: hiddenDevices,
+                   hiddenInputs: hiddenInputs, deviceSettings: deviceSettings, settings: settings)
     }
 
-    /// Writes the whole file, then publishes it. Throws without publishing if the write fails.
-    ///
-    /// Every change goes through here and the file always holds *everything*: each parameter defaults to the current
-    /// value, so saving a rule can never drop the active device, the hidden devices or the device settings, and the
-    /// other way round.
-    /// `activeAudioDevice` is a double optional: `nil` = keep the current one, `.some(nil)` = clear it.
-    private func commit(rules updatedRules: [String: Rule]? = nil,
-                        activeAudioDevice updatedDevice: ActiveAudioDevice?? = nil,
-                        hiddenDevices updatedHidden: [HiddenDevice]? = nil,
-                        hiddenInputs updatedHiddenInputs: [HiddenDevice]? = nil,
-                        deviceSettings updatedDeviceSettings: [DeviceSettings]? = nil,
-                        settings updatedSettings: Settings? = nil) throws {
-        let newRules = updatedRules ?? rules
-        let newDevice = updatedDevice ?? activeAudioDevice
-        let newHidden = updatedHidden ?? hiddenDevices
-        let newHiddenInputs = updatedHiddenInputs ?? hiddenInputs
-        let newDeviceSettings = updatedDeviceSettings ?? deviceSettings
-        let newSettings = updatedSettings ?? settings
-        let contents = FileContents(
-            version: Self.currentVersion,
-            rules: newRules.values.sorted { $0.bundleID < $1.bundleID },
-            activeAudioDevice: newDevice,
-            hiddenDevices: newHidden.isEmpty ? nil : newHidden,
-            hiddenInputs: newHiddenInputs.isEmpty ? nil : newHiddenInputs,
-            deviceSettings: newDeviceSettings.isEmpty ? nil : newDeviceSettings,
-            settings: newSettings
-        )
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        let data = try encoder.encode(contents)
-
-        try FileManager.default.createDirectory(
-            at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true
-        )
-        try data.write(to: fileURL, options: .atomic)
-        // Assign only what changed: each assignment to an observed property notifies (a reconcile, an SSE event).
-        if updatedRules != nil { rules = newRules }
-        if updatedDevice != nil { activeAudioDevice = newDevice }
-        if updatedHidden != nil { hiddenDevices = newHidden }
-        if updatedHiddenInputs != nil { hiddenInputs = newHiddenInputs }
-        if updatedDeviceSettings != nil { deviceSettings = newDeviceSettings }
-        if updatedSettings != nil { settings = newSettings }
+    /// Makes a change, saves everything, then publishes it. Throws without publishing if saving fails. Every change
+    /// goes through here.
+    private func commit(_ change: (inout SavedState) -> Void = { _ in }) throws {
+        var updated = state
+        change(&updated)
+        try storage.save(updated)
+        publish(updated)
     }
 
-    private func load() {
-        let data: Data
-        do {
-            data = try Data(contentsOf: fileURL)
-        } catch CocoaError.fileReadNoSuchFile {
-            rules = [:]  // first launch
-            return
-        } catch {
-            fail("Couldn't read \(fileURL.path): \(error.localizedDescription)", moveAside: false)
-            return
-        }
-
-        do {
-            let contents = try JSONDecoder().decode(FileContents.self, from: data)
-            if contents.version > Self.currentVersion {
-                Log.rules.error("settings.json is version \(contents.version), newer than \(Self.currentVersion); loading anyway")
-            }
-            // If a hand-edited file lists an app twice, the last entry wins.
-            rules = Dictionary(contents.rules.map { ($0.bundleID, $0) }, uniquingKeysWith: { _, last in last })
-            activeAudioDevice = contents.activeAudioDevice
-            // A hand-edited file may list a device twice: the first entry wins, keeping the order.
-            var seen = Set<String>()
-            hiddenDevices = (contents.hiddenDevices ?? []).filter { seen.insert($0.deviceUID).inserted }
-            seen = []
-            hiddenInputs = (contents.hiddenInputs ?? []).filter { seen.insert($0.deviceUID).inserted }
-            seen = []
-            deviceSettings = (contents.deviceSettings ?? []).filter { seen.insert($0.deviceUID).inserted }
-            settings = contents.settings ?? Settings()
-            loadError = nil
-            Log.rules.info("Loaded \(self.rules.count) rule(s) from \(self.fileURL.path, privacy: .public)")
-            if let device = activeAudioDevice {
-                Log.rules.info("Active audio device: \(device.deviceUID, privacy: .public)")
-            }
-        } catch {
-            fail("settings.json is not valid (\(error.localizedDescription)); moved to settings.corrupt.json", moveAside: true)
-        }
-    }
-
-    private func fail(_ message: String, moveAside: Bool) {
-        rules = [:]
-        activeAudioDevice = nil
-        hiddenDevices = []
-        hiddenInputs = []
-        deviceSettings = []
-        settings = Settings()
-        loadError = message
-        Log.rules.error("\(message, privacy: .public)")
-        guard moveAside else { return }
-        try? FileManager.default.removeItem(at: corruptBackupURL)
-        try? FileManager.default.moveItem(at: fileURL, to: corruptBackupURL)
+    /// Assigns only what changed: each assignment to an observed property notifies (a reconcile, an SSE event).
+    private func publish(_ new: SavedState) {
+        if new.rules != rules { rules = new.rules }
+        if new.activeAudioDevice != activeAudioDevice { activeAudioDevice = new.activeAudioDevice }
+        if new.hiddenDevices != hiddenDevices { hiddenDevices = new.hiddenDevices }
+        if new.hiddenInputs != hiddenInputs { hiddenInputs = new.hiddenInputs }
+        if new.deviceSettings != deviceSettings { deviceSettings = new.deviceSettings }
+        if new.settings != settings { settings = new.settings }
     }
 }
