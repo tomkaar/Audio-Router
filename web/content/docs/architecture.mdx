@@ -1,10 +1,10 @@
 ---
 title: Architecture
 icon: Boxes
-description: The local API, its clients, and the app that owns the audio.
+description: The ways into the app, the shared actions behind them, and where each part lives.
 ---
 
-The menu bar app handles audio routing for the terminal, AI clients and Raycast. Every client speaks the same JSON over the same Unix domain socket; the app validates, routes and, after any change, pushes the whole state back on an SSE stream. The panel, Raycast and the terminal never disagree because they all read the same stream.
+The menu bar app is the one place that decides anything. The panel, the terminal, AI clients and Raycast only check and translate what you ask for, then call the same shared actions, so the result is the same from everywhere.
 
 <ArchitectureDiagram />
 
@@ -18,11 +18,61 @@ The CLI binary translates shell arguments and MCP messages into the socket's HTT
 
 ## The API
 
-A Unix domain socket at `ctl.sock` under the app's container. Plain HTTP/1.1 with JSON bodies, plus one long-lived endpoint — `GET /v1/events` — that re-sends the whole state after every change. See the [Socket API reference](/docs/api) for the full shape.
+A Unix domain socket at `~/Library/Application Support/Arlowe/ctl.sock`. Plain HTTP/1.1 with JSON bodies, plus one long-lived endpoint, `GET /v1/events`, that sends the whole state again after every change. See the [Socket API reference](/docs/api) for the full shape.
 
-## The App
+## Inside the App
 
-The menu bar app owns the rules store (`settings.json`), the permission probe, the router, the taps, the aggregate devices, and the volume keys. No other process reads or writes audio, and no other process persists state.
+<Mermaid
+  chart={`flowchart TD
+    panel["Panel"] --> model["AppModel<br/>the shared actions"]
+    server["Server<br/>the socket API"] --> model
+    keys["Volume keys"] --> model
+    model --> store["RulesStore<br/>what the user has set"]
+    model --> router["Router<br/>which routes should run"]
+    store --> settings["settings.json"]
+    router --> audio["ArloweAudio<br/>taps and devices"]`}
+/>
+
+`AppModel` holds every action more than one client can take: route an app, set a volume, hide a device. The panel calls it directly, without the API. The server calls it for everyone else.
+
+No other process routes audio or writes `settings.json`.
+
+### Modules
+
+Three parts are Swift modules of their own, in `Arlowe/Modules/`:
+
+| Module | What | Uses |
+|---|---|---|
+| `ArloweContracts` | The API's JSON types and the socket client. Shared by the app and the `arlowe` command | None of the others |
+| `ArloweCore` | `AppModel`, the rules, the router, and a protocol for everything outside: devices, taps, permissions, the volume keys, saving | `ArloweContracts` |
+| `ArloweAudio` | The audio protocols on real CoreAudio | `ArloweCore` |
+
+The compiler checks two things:
+
+- **The core stands alone.** It can't use the panel, the server or CoreAudio.
+- **There's no way around the shared actions.** The panel and the server can read the rules, routes and devices, but only `AppModel`'s actions change them.
+
+The rest of the app is three folders in one target, kept apart by convention:
+
+- **`App/`** starts everything and has the real permissions, key tap, volume overlay, `settings.json` and media players. `AppModel+Live.swift` plugs them into the core. Tests plug in fakes.
+- **`Panel/`** is the menu bar panel. `PanelModel` holds what only the panel needs, like the players and the update check.
+- **`Server/`** turns HTTP requests into calls on `AppModel`, and its state into JSON.
+
+## What Happens on a Change
+
+Say Music plays on the EarPods, and you set it to 40%:
+
+1. **Translate.** The terminal, an AI client or Raycast sends `PUT /v1/rules/com.apple.Music/volume`. The server checks the request and calls the action. The panel's slider calls an action of its own.
+2. **Decide.** `AppModel` finds the rule and the device, sets the volume and unmutes the app there.
+3. **Save.** `settings.json` is written first, then the change takes effect. If saving fails, nothing changes. While you drag the panel's slider, you hear the level at once and it's saved when you let go.
+4. **Apply.** The router compares what should play with what does, and changes only the difference. A new volume never interrupts the sound.
+5. **Answer.** The server sends back the rule with its real status.
+
+### Back to Every Client
+
+- **The panel** watches `AppModel` and redraws what changed.
+- **Raycast**, and anything else listening to `GET /v1/events`, gets the whole new state.
+- **The router** runs again when a rule, a device, an app or the permission changes. That's how a route comes back when you plug the EarPods in again.
 
 ## The Players
 
@@ -32,5 +82,15 @@ What the panel's **Currently Playing** shows doesn't come through the API: the a
 - **System players** — a small Swift library, `Contents/Frameworks/MediaRemoteBridge.dylib`, that reads macOS's own Now Playing. The app starts it as a separate process, inside `/usr/bin/perl`, and the two talk in lines of JSON. Off until the user [turns it on](/docs/system-players). See [why it's built this way](/docs/how-it-works#system-players).
 
 Each source stands alone. If one stops working, the others and all routing carry on.
+
+## Where New Code Goes
+
+| To add | Put it in |
+|---|---|
+| Something several clients can do | An action in `AppModel`, then a route in `Server/`, then the clients |
+| Something only the panel shows | `PanelModel` |
+| A new way to reach the Mac | A protocol in `ArloweCore`, the real version in `ArloweAudio` or `App/`, connected in `AppModel+Live.swift` |
+
+See [Building from Source](/docs/building-from-source#source-layout) for every folder.
 
 For the mechanism behind each piece — how process taps are set up, how the router decides what to start and stop, how system players reach the panel, how the `arlowe` command plans a change — see [How It Works](/docs/how-it-works).
