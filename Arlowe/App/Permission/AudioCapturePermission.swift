@@ -12,10 +12,11 @@ import Observation
 /// first tap creation (step 1.4) triggers the prompt by itself instead.
 @MainActor
 @Observable
-final class AudioCapturePermission {
+final class AudioCapturePermission: AudioCapturePermissionChecking {
     private(set) var status: AudioCapturePermissionStatus = .unknown
-    /// The raw preflight value, shown in the menu. Handy while learning what the private API returns.
+    /// The raw preflight value. Handy while learning what the private API returns.
     private(set) var lastPreflightResult: Int32?
+    var details: String { lastPreflightResult.map { "preflight=\($0)" } ?? "preflight unavailable" }
 
     private let tcc = TCCFunctions.shared
     private let preflight: @MainActor () -> Int32?

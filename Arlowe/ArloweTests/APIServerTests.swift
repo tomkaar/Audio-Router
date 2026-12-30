@@ -8,16 +8,9 @@ import Testing
 /// are covered in APIRoutesTests, the socket itself in SocketServerTests.
 @MainActor
 struct APIServerTests {
-    private func makeModel() -> AppModel {
-        return AppModel(permission: AudioCapturePermission(preflight: { 0 }),
-                        store: RulesStore(storage: FakeSettingsStorage()),
-                        devices: FakeDeviceMonitor(), processes: FakeProcessMonitor(), backend: FakeBackend(),
-                        accessibility: FakeAccessibility().permission(), keyTap: FakeVolumeKeyTap())
-    }
-
     /// The server and a panel wired as in `ArloweApp`.
     private func makeServer(_ url: URL) -> (APIServer, PanelModel) {
-        let panel = PanelModel(app: makeModel())
+        let panel = PanelModel(app: .fake())
         return (APIServer(model: panel.app, socketURL: url) { panel.apiState = $0 }, panel)
     }
 

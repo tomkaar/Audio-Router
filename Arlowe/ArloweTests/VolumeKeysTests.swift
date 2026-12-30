@@ -48,18 +48,8 @@ struct VolumeKeysModelTests {
     let earpods = DeviceVolume(deviceUID: "earpods", deviceName: "EarPods", volume: 0.5, muted: false)
 
     init() {
-        model = AppModel(
-            permission: AudioCapturePermission(preflight: { 0 }),
-            store: RulesStore(storage: FakeSettingsStorage()),
-            devices: FakeDeviceMonitor(),
-            processes: FakeProcessMonitor(),
-            backend: FakeBackend(),
-            systemVolume: FakeDeviceVolume(),
-            activeDeviceVolume: activeVolume,
-            accessibility: accessibility.permission(),
-            keyTap: keyTap,
-            hud: hud
-        )
+        model = AppModel.fake(activeDeviceVolume: activeVolume, accessibility: accessibility.permission(),
+                              keyTap: keyTap, hud: hud)
         model.start(requestPermission: false, permissionPollInterval: nil)
     }
 

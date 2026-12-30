@@ -19,7 +19,7 @@ struct ArloweApp: App {
         Log.app.info("Arlowe Audio Router \(AppEnvironment.version, privacy: .public) starting (tests: \(AppEnvironment.isRunningTests))")
         let settings = SettingsFile()
         settingsFile = settings.url
-        let model = AppModel(store: RulesStore(storage: settings))
+        let model = AppModel.live(store: RulesStore(storage: settings))
         let panel = PanelModel(app: model)
         _panel = State(initialValue: panel)
         let api = APIServer(model: model) { panel.apiState = $0 }

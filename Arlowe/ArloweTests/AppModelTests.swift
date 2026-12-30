@@ -21,15 +21,8 @@ struct AppModelTests {
 
     init() {
         let preflight = preflight
-        model = AppModel(
-            permission: AudioCapturePermission(preflight: { preflight.value }),
-            store: RulesStore(storage: FakeSettingsStorage()),
-            devices: monitor,
-            processes: processes,
-            backend: backend,
-            accessibility: FakeAccessibility().permission(),
-            keyTap: FakeVolumeKeyTap()  // never the real keyboard
-        )
+        model = AppModel.fake(permission: AudioCapturePermission(preflight: { preflight.value }),
+                              devices: monitor, processes: processes, backend: backend)
     }
 
     /// A fixed pause, only for "nothing more should happen" checks (positive checks use `waitUntil`).

@@ -20,28 +20,9 @@ struct APIRoutesTests {
     let speakers = FakeDeviceMonitor.speakers  // the default output
 
     init() throws {
-        model = AppModel(
-            permission: AudioCapturePermission(preflight: { 0 }),
-            store: RulesStore(storage: storage),
-            devices: monitor,
-            processes: FakeProcessMonitor(),
-            backend: backend,
-            systemVolume: systemVolume,
-            activeDeviceVolume: activeVolume,
-            accessibility: accessibility.permission(),
-            keyTap: keyTap,
-            // Every device at 25%, unmuted.
-            deviceVolume: { target in
-                guard case .device(let uid) = target else { return FakeDeviceVolume(target: target, current: nil) }
-                return FakeDeviceVolume(target: target, current: DeviceVolume(deviceUID: uid, deviceName: uid,
-                                                                             volume: 0.25, muted: false))
-            },
-            // Every input at 50%, unmuted.
-            inputVolume: { uid in
-                FakeDeviceVolume(target: .device(uid: uid),
-                                 current: DeviceVolume(deviceUID: uid, deviceName: uid, volume: 0.5, muted: false))
-            }
-        )
+        model = AppModel.fake(storage: storage, devices: monitor, backend: backend, systemVolume: systemVolume,
+                              activeDeviceVolume: activeVolume, accessibility: accessibility.permission(),
+                              keyTap: keyTap)
         api = APIServer(model: model)  // never started: no socket
         model.start(requestPermission: false, permissionPollInterval: nil)
     }

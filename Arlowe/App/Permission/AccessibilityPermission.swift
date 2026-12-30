@@ -17,7 +17,7 @@ import Observation
 /// Development identity keep it, like the audio permission.
 @MainActor
 @Observable
-final class AccessibilityPermission {
+final class AccessibilityPermission: AccessibilityPermissionChecking {
     private(set) var isTrusted: Bool
 
     @ObservationIgnored private let check: @MainActor () -> Bool

@@ -13,28 +13,7 @@ struct StatusPanelTests {
     let storage = FakeSettingsStorage()
 
     init() throws {
-        model = AppModel(
-            permission: AudioCapturePermission(preflight: { 0 }),
-            store: RulesStore(storage: storage),
-            devices: monitor,
-            processes: FakeProcessMonitor(),
-            backend: FakeBackend(),
-            systemVolume: FakeDeviceVolume(),
-            activeDeviceVolume: FakeDeviceVolume(target: nil, current: nil),
-            accessibility: FakeAccessibility().permission(),
-            keyTap: FakeVolumeKeyTap(),
-            // Every device at 25%, unmuted.
-            deviceVolume: { target in
-                guard case .device(let uid) = target else { return FakeDeviceVolume(target: target, current: nil) }
-                return FakeDeviceVolume(target: target, current: DeviceVolume(deviceUID: uid, deviceName: uid,
-                                                                             volume: 0.25, muted: false))
-            },
-            // Every input at 50%, unmuted.
-            inputVolume: { uid in
-                FakeDeviceVolume(target: .device(uid: uid),
-                                 current: DeviceVolume(deviceUID: uid, deviceName: uid, volume: 0.5, muted: false))
-            }
-        )
+        model = AppModel.fake(storage: storage, devices: monitor)
         model.start(requestPermission: false, permissionPollInterval: nil)
     }
 

@@ -233,8 +233,7 @@ struct StatusDetailsMenu: View {
         case .notDetermined: "not asked yet"
         case .unknown: "unknown (private API unavailable)"
         }
-        let raw = permission.lastPreflightResult.map { "preflight=\($0)" } ?? "preflight unavailable"
-        return "\(label) · \(raw)"
+        return "\(label) · \(permission.details)"
     }
 
     private var volumeKeysLine: String {

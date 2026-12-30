@@ -24,13 +24,7 @@ import Testing
             process.arguments = ["-c", "echo '{\"players\":[\(line)]}'; cat > /dev/null"]
             return process
         })
-        let model = AppModel(permission: AudioCapturePermission(preflight: { 0 }),
-                        store: RulesStore(storage: storage),
-                        devices: FakeDeviceMonitor(), processes: FakeProcessMonitor(),
-                        backend: FakeBackend(), systemVolume: FakeDeviceVolume(),
-                        activeDeviceVolume: FakeDeviceVolume(target: nil, current: nil),
-                        accessibility: FakeAccessibility().permission(), keyTap: FakeVolumeKeyTap())
-        return PanelModel(app: model, systemPlayers: bridge)
+        return PanelModel(app: .fake(storage: storage), systemPlayers: bridge)
     }
 
     @Test func appsShownElsewhereAreLeftOut() {

@@ -1,4 +1,3 @@
-import ArloweAudio
 import ArloweCore
 import Foundation
 import Observation
@@ -24,7 +23,8 @@ import Observation
 @MainActor
 @Observable
 final class AppModel {
-    let permission: AudioCapturePermission
+    /// System Audio Recording, which routing needs.
+    let permission: any AudioCapturePermissionChecking
     /// The connected devices, under the names the user gave them.
     let devices: AudioDevices
     let processes: any ProcessMonitor
@@ -46,7 +46,7 @@ final class AppModel {
     var inputVolumes: [String: any DeviceVolumeControl] = [:]
     @ObservationIgnored let makeInputVolume: @MainActor (String) -> any DeviceVolumeControl
     /// Accessibility, which taking over the volume keys needs (phase 10).
-    let accessibility: AccessibilityPermission
+    let accessibility: any AccessibilityPermissionChecking
     /// Takes the volume keys while an active audio device is set; see `trackVolumeKeys`.
     @ObservationIgnored let keyTap: any VolumeKeyTapping
     /// Our volume overlay, shown on every key we take (macOS doesn't show its own for those).
@@ -59,21 +59,21 @@ final class AppModel {
     /// How many reconciles have run. For tests and logs.
     @ObservationIgnored private(set) var reconcileCount = 0
 
+    /// Everything from outside comes in here, as a protocol: `live` passes the real Mac, tests pass fakes. No
+    /// defaults, so a test that forgets one doesn't compile instead of using the real thing.
     init(
-        permission: AudioCapturePermission = AudioCapturePermission(),
-        store: RulesStore = RulesStore(storage: SettingsFile()),
-        devices: any DeviceMonitor = CoreAudioDeviceMonitor(),
-        processes: any ProcessMonitor = CoreAudioProcessMonitor(),
-        backend: any AudioBackend = CoreAudioBackend(),
-        systemVolume: any DeviceVolumeControl = CoreAudioDeviceVolume(target: .systemDefault),
-        activeDeviceVolume: any DeviceVolumeControl = CoreAudioDeviceVolume(target: nil),
-        accessibility: AccessibilityPermission = AccessibilityPermission(),
-        keyTap: any VolumeKeyTapping = CGEventVolumeKeyTap(),
-        hud: any VolumeHUDPresenting = VolumeHUDController(),
-        deviceVolume: @escaping @MainActor (DeviceVolumeTarget) -> any DeviceVolumeControl = { CoreAudioDeviceVolume(target: $0) },
-        inputVolume: @escaping @MainActor (String) -> any DeviceVolumeControl = {
-            CoreAudioDeviceVolume(target: .device(uid: $0), scope: .input)
-        }
+        permission: any AudioCapturePermissionChecking,
+        store: RulesStore,
+        devices: any DeviceMonitor,
+        processes: any ProcessMonitor,
+        backend: any AudioBackend,
+        systemVolume: any DeviceVolumeControl,
+        activeDeviceVolume: any DeviceVolumeControl,
+        accessibility: any AccessibilityPermissionChecking,
+        keyTap: any VolumeKeyTapping,
+        hud: any VolumeHUDPresenting,
+        deviceVolume: @escaping @MainActor (DeviceVolumeTarget) -> any DeviceVolumeControl,
+        inputVolume: @escaping @MainActor (String) -> any DeviceVolumeControl
     ) {
         self.hud = hud
         self.makeDeviceVolume = deviceVolume
