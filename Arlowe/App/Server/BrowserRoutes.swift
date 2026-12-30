@@ -48,21 +48,6 @@ extension AppModel {
         }
     }
 
-    func browserSessionsForAPI() -> [API.BrowserSession] {
-        browsers.connected.flatMap { browser in
-            browser.sessions.map { session in
-                API.BrowserSession(
-                    browserId: browser.id, browserBundleId: browser.bundleID, browserName: browser.name,
-                    tabId: session.tabID, title: session.title, artist: session.artist, album: session.album,
-                    artwork: session.artwork.map { API.Artwork(src: $0.src, sizes: $0.sizes) },
-                    state: session.state.rawValue, position: session.position, duration: session.duration,
-                    readAt: session.positionDate.map { ($0.timeIntervalSince1970 * 1000).rounded() },
-                    isLive: session.isLive, muted: session.muted, canPrevious: session.canPrevious,
-                    canNext: session.canNext, canSeek: session.canSeek, url: session.url)
-            }
-        }
-    }
-
     private func putBrowserSessions(id: String, body: Data) -> HTTPResponse {
         guard let put = try? JSONDecoder().decode(API.PutBrowserSessions.self, from: body) else {
             return .error(.badRequest, code: "invalid_body",
