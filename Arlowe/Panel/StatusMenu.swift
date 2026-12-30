@@ -537,7 +537,7 @@ struct StatusMenu: View {
             Section("Play On") {
                 ForEach(choices, id: \.output) { choice in
                     Button(choice.title) {
-                        Self.perform { try model.routeApp(bundleID: app.bundleID, output: choice.output) }
+                        Self.perform { try model.routeApp(bundleID: app.bundleID, output: choice.output, adding: true) }
                     }
                 }
             }

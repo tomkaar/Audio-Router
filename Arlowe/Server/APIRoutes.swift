@@ -7,6 +7,8 @@ import Foundation
 ///   PUT    /v1/rules/{bundleId}    route an app or change its rule:
 ///                                  body {"deviceUID"? | "followsSystemDefault"?, "appName"?, "volume"?, "muted"?}
 ///   DELETE /v1/rules/{bundleId}    stop routing it (the app follows the system default again)
+///   PUT    /v1/rules/{bundleId}/output
+///                                  play the app only on that device, or with add also there: body {"device", "add"?}
 ///   PUT    /v1/rules/{bundleId}/volume
 ///                                  set the app's volume, and unmute it:
 ///                                  body {"volume", "device"? | "allDevices"?, "createRule"?}
@@ -78,6 +80,9 @@ extension APIServer {
             Route("/v1/rules/{bundleID}",
                   put: { req, cap in try self.putRule(bundleID: cap("bundleID"), body: req.body) },
                   delete: { _, cap in try self.deleteRule(bundleID: cap("bundleID")) }),
+            Route("/v1/rules/{bundleID}/output", put: { req, cap in
+                try self.putAppOutput(bundleID: cap("bundleID"), body: req.body)
+            }),
             Route("/v1/rules/{bundleID}/volume", put: { req, cap in
                 try self.putAppVolume(bundleID: cap("bundleID"), body: req.body)
             }),
@@ -283,7 +288,7 @@ extension APIServer {
         return HTTPResponse(status: .noContent)
     }
 
-    // PUT /v1/rules/{bundleId}: upsert. Fields left out keep their current value.
+    // PUT /v1/rules/{bundleId}: the main destination, or a new rule. Fields left out keep their current value.
     private func putRule(bundleID: String, body: Data) throws(APIError) -> HTTPResponse {
         guard Self.isValidBundleID(bundleID) else { throw .invalidBundleID(bundleID) }
         let put: API.PutRule = try Self.decodeBody(body,
@@ -298,43 +303,21 @@ extension APIServer {
             guard !uid.isEmpty else {
                 throw .invalidBody(message: "deviceUID must not be empty")
             }
-            // Route only to what's connected: a typo'd UID would otherwise sit at "device-missing" forever.
-            guard model.devices.device(withUID: uid) != nil else {
-                throw .deviceInBodyNotConnected(uid: uid, kind: .output)
-            }
         }
         if let volume = put.volume, !(0...1).contains(volume) {
             throw .invalidVolume(got: volume)
         }
 
-        // Bundle IDs are case-insensitive: update an existing rule whatever its spelling. Learned helpers are always
-        // kept; so is the volume unless given (moving Music to other headphones shouldn't reset how loud it is).
-        let key = model.existingRuleKey(for: bundleID) ?? bundleID
-        let existing = model.store.rules[key]
-        let requested: Rule.Output? = if let uid = put.deviceUID { .device(uid: uid) }
-                                      else if put.followsSystemDefault == true { .systemDefault }
-                                      else { nil }
-        guard let output = requested ?? existing?.output else {
-            throw .invalidBody(message: "A new rule needs deviceUID or followsSystemDefault: true")
-        }
-        // This endpoint sets the *main* destination. Extra destinations (phase 11) are kept as they are.
-        let rule = Rule(
-            bundleID: key,
-            output: output,
-            appName: put.appName ?? existing?.appName ?? model.processes.app(withBundleID: key)?.name,
-            helperBundleIDs: existing?.helperBundleIDs ?? [],
-            volume: put.volume ?? existing?.volume ?? 1,
-            muted: put.muted ?? existing?.muted ?? false,
-            extraDestinations: Array(existing?.extraDestinations ?? [])
-        )
+        let output: Rule.Output? = if let uid = put.deviceUID { .device(uid: uid) }
+                                   else if put.followsSystemDefault == true { .systemDefault }
+                                   else { nil }
+        let rule: Rule
         do {
-            try model.store.upsert(rule)
+            rule = try model.setMainDestination(bundleID: bundleID, output: output, appName: put.appName,
+                                                volume: put.volume, muted: put.muted)
         } catch {
-            throw .settingsSaveFailed(error)
+            throw APIError.from(error, bundleID: bundleID)
         }
-        // Reconcile now, so the response carries the rule's real status (the observation-triggered reconcile comes
-        // a moment later and then finds nothing to do).
-        model.reconcileNow()
         return try Self.respond(json: ruleForAPI(rule))
     }
 
@@ -347,6 +330,20 @@ extension APIServer {
             throw APIError.from(error, bundleID: bundleID)
         }
         return HTTPResponse(status: .noContent)
+    }
+
+    // PUT /v1/rules/{bundleId}/output: only on that device, or also there.
+    private func putAppOutput(bundleID: String, body: Data) throws(APIError) -> HTTPResponse {
+        guard Self.isValidBundleID(bundleID) else { throw .invalidBundleID(bundleID) }
+        let put: API.PutAppOutput = try Self.decodeBody(body, example: #"{"device": "…"}"#)
+        let output = try Self.output(put.device)
+        let rule: Rule
+        do {
+            rule = try model.routeApp(bundleID: bundleID, output: output, adding: put.add ?? false)
+        } catch {
+            throw APIError.from(error, bundleID: bundleID)
+        }
+        return try Self.respond(json: ruleForAPI(rule))
     }
 
     // PUT /v1/rules/{bundleId}/volume: on the app's only device, one of them, or all. Unmutes there.

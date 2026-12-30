@@ -71,32 +71,34 @@ struct RoutePlanTests {
                   rule: destinations.map { .fixture("com.spotify.client", appName: "Spotify", destinations: $0) })
     }
 
-    func putMain(_ uid: String) -> PlannedRequest.Action {
-        .putRule(bundleId: "com.spotify.client", API.PutRule(deviceUID: uid, followsSystemDefault: nil, appName: "Spotify", volume: nil, muted: nil))
+    func putOutput(_ device: String, add: Bool? = nil) -> PlannedRequest.Action {
+        .putAppOutput(bundleId: "com.spotify.client", API.PutAppOutput(device: device, add: add))
     }
 
     @Test func aNewRule() {
         let plan = RoutePlan.route(app(nil), to: podsTarget, add: false)
-        #expect(plan.requests.map(\.action) == [putMain("pods")])
+        #expect(plan.requests.map(\.action) == [putOutput("pods")])
+        #expect(plan.requests[0].method == "PUT")
+        #expect(plan.requests[0].path == "/v1/rules/com.spotify.client/output")
         #expect(plan.message == "Spotify now plays on AirPods Pro.")
     }
 
     @Test func aNewRuleFollowingTheDefault() {
         let plan = RoutePlan.route(app(nil), to: .systemDefault(currentName: "MacBook Pro Speakers"), add: false)
-        #expect(plan.requests.map(\.action) == [.putRule(bundleId: "com.spotify.client", API.PutRule(deviceUID: nil, followsSystemDefault: true,
-                                                                     appName: "Spotify", volume: nil, muted: nil))])
+        #expect(plan.requests.map(\.action) == [putOutput("default")])
         #expect(plan.message == "Spotify now plays on the system default (MacBook Pro Speakers).")
     }
 
-    @Test func replacingSwitchesTheMainDeviceFirstThenRemovesTheRest() {
+    @Test func replacingIsOneRequest() {
         let plan = RoutePlan.route(app([desk, pods]), to: tvTarget, add: false)
-        #expect(plan.requests.map(\.action) == [putMain("tv"), .deleteDestination(bundleId: "com.spotify.client", device: "pods")])
+        #expect(plan.requests.map(\.action) == [putOutput("tv")])
         #expect(plan.message == "Spotify now plays only on AirPlay TV.")
     }
 
-    @Test func replacingWithADeviceItAlreadyPlaysOnRemovesTheOthers() {
+    @Test func replacingWithOneOfItsDevicesDropsTheOthers() {
         let plan = RoutePlan.route(app([desk, pods]), to: podsTarget, add: false)
-        #expect(plan.requests.map(\.action) == [.deleteDestination(bundleId: "com.spotify.client", device: "desk")])
+        #expect(plan.requests.map(\.action) == [putOutput("pods")])
+        #expect(plan.message == "Spotify now plays only on AirPods Pro.")
     }
 
     @Test func routingWhereItAlreadyOnlyPlaysChangesNothing() {
@@ -107,7 +109,7 @@ struct RoutePlanTests {
 
     @Test func addAddsADestination() {
         let plan = RoutePlan.route(app([pods]), to: deskTarget, add: true)
-        #expect(plan.requests.map(\.action) == [.putDestination(bundleId: "com.spotify.client", device: "desk", API.PutDestination(volume: nil, muted: nil))])
+        #expect(plan.requests.map(\.action) == [putOutput("desk", add: true)])
         #expect(plan.message == "Spotify now also plays on Desk Speakers.")
         #expect(RoutePlan.route(app([pods]), to: podsTarget, add: true).requests.isEmpty)
     }
@@ -123,7 +125,7 @@ struct RoutePlanTests {
 
     @Test func uidsArePercentEncodedInPaths() {
         let uid = "AppleUSBAudioEngine:Apple, Inc.:EarPods:1"
-        let plan = RoutePlan.route(app([pods]), to: .device(uid: uid, name: "EarPods"), add: true)
+        let plan = RoutePlan.unroute(app([pods, .fixture("EarPods", uid: uid)]), destination: .fixture("EarPods", uid: uid))
         #expect(plan.requests[0].path
             == "/v1/rules/com.spotify.client/destinations/AppleUSBAudioEngine%3AApple%2C%20Inc.%3AEarPods%3A1")
     }

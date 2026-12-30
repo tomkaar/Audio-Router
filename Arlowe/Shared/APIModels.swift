@@ -225,6 +225,14 @@ enum API {
         let muted: Bool?
     }
 
+    /// Body of `PUT /v1/rules/{bundleId}/output`: where the app plays. An app without a rule gets one.
+    struct PutAppOutput: Codable, Equatable, Sendable {
+        /// A connected output's UID, or `default` to follow the system default.
+        let device: String
+        /// True: also there, the other devices stay. Left out or false: only there.
+        let add: Bool?
+    }
+
     /// Body of `PUT /v1/rules/{bundleId}/volume`. Also unmutes the app where the volume is set.
     struct PutAppVolume: Codable, Equatable, Sendable {
         /// 0…1.

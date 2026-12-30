@@ -74,7 +74,9 @@ struct MCPRouteToolsTests {
 
         #expect(!result.isError)
         #expect(fake.puts.count == 1)
-        #expect(fake.puts[0].path == "/v1/rules/a")
+        // "Only there", decided by the app: not the rule's main device with the others left playing.
+        #expect(fake.puts[0].path == "/v1/rules/a/output")
+        #expect(try JSONDecoder().decode(API.PutAppOutput.self, from: fake.puts[0].body) == API.PutAppOutput(device: "u1", add: nil))
         #expect(text(of: result.content[0]).contains("AirPods"))
     }
 
@@ -89,9 +91,7 @@ struct MCPRouteToolsTests {
 
         #expect(!result.isError)
         #expect(text(of: result.content[0]).contains("system default"))
-        // Body should contain followsSystemDefault:true
-        let bodyText = String(decoding: fake.puts[0].body, as: UTF8.self)
-        #expect(bodyText.contains("\"followsSystemDefault\":true"))
+        #expect(try JSONDecoder().decode(API.PutAppOutput.self, from: fake.puts[0].body) == API.PutAppOutput(device: "default", add: nil))
     }
 
     @Test func setApplicationOutputRejectsUnknownDevice() async {

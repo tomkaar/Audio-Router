@@ -210,21 +210,21 @@ struct StatusPanelTests {
 
     /// A new rule: the picked device at full volume, saved.
     @Test func routingANewAppMakesARule() throws {
-        try model.routeApp(bundleID: music, output: output)
+        try model.routeApp(bundleID: music, output: output, adding: true)
         #expect(try savedRule()?.destinations == [Rule.Destination(output: output)])
     }
 
     /// An app that has a rule already (any spelling) gets the device added, its other devices kept.
     @Test func routingARoutedAppAddsTheDevice() throws {
         try model.store.upsert(Rule(bundleID: music, output: .systemDefault, volume: 0.5))
-        try model.routeApp(bundleID: "COM.apple.music", output: output)
+        try model.routeApp(bundleID: "COM.apple.music", output: output, adding: true)
         #expect(try savedRule()?.destinations == [Rule.Destination(output: .systemDefault, volume: 0.5),
                                                  Rule.Destination(output: output)])
     }
 
     @Test func routingToAnUnpluggedDeviceIsRefused() throws {
         #expect(throws: RuleChangeError.deviceNotFound("Unplugged:1")) {
-            try model.routeApp(bundleID: music, output: .device(uid: "Unplugged:1"))
+            try model.routeApp(bundleID: music, output: .device(uid: "Unplugged:1"), adding: true)
         }
         #expect(model.store.rules.isEmpty)
     }

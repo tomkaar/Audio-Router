@@ -79,6 +79,9 @@ paths:
         Every field is optional: a field left out keeps its current value, so `PUT` works as a partial update.
         A new rule needs `deviceUID` or `followsSystemDefault: true`.
 
+        This changes the rule's **main** destination; other devices the app plays on stay. To move the app, use
+        `PUT /v1/rules/{bundleId}/output`.
+
         A change of device rebuilds the route (a gap of a few milliseconds). A volume or mute change only fades
         to the new level, and works while the rule's device is unplugged. Learned helper processes are always
         kept.
@@ -106,6 +109,34 @@ paths:
       description: The app plays on the system default output again. `204` also when no rule existed.
       responses:
         "204": { description: Removed, or there was nothing to remove. }
+        "400": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+
+  /v1/rules/{bundleId}/output:
+    parameters:
+      - $ref: "#/components/parameters/BundleId"
+    put:
+      tags: [rules]
+      operationId: putAppOutput
+      summary: Route an app to a device
+      description: |
+        Play the app only on this device, in one change: any other device it played on is dropped. With `add: true`
+        it also plays there, and the others stay. The device must be connected. An app without a rule gets one.
+
+        A device the app already plays on keeps its own level. Otherwise a move keeps the main destination's, and an
+        added device starts at volume `1`, unmuted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PutAppOutput" }
+            example: { device: BuiltInSpeakerDevice }
+      responses:
+        "200":
+          description: The whole rule, with its status after the change was applied.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Rule" }
         "400": { $ref: "#/components/responses/Error" }
         "500": { $ref: "#/components/responses/Error" }
 
@@ -690,6 +721,13 @@ components:
         appName: { type: string, description: Remembered for when the app isn't running. }
         volume: { $ref: "#/components/schemas/Volume" }
         muted: { type: boolean }
+
+    PutAppOutput:
+      type: object
+      required: [device]
+      properties:
+        device: { type: string, description: "A connected output's `uid`, or `default` to follow the system default." }
+        add: { type: boolean, description: "Also play there, and keep the other devices. Default: `false`." }
 
     PutAppVolume:
       type: object

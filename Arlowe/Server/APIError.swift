@@ -141,6 +141,7 @@ extension APIError {
         switch error {
         case .ruleNotFound: .ruleNotFound(bundleID: bundleID)
         case .destinationNotFound: .destinationNotFound(message: error.description)
+        case .outputNeeded: .invalidBody(message: "A new rule needs deviceUID or followsSystemDefault: true")
         case .severalDevices(_, let count): .severalDevices(bundleID: bundleID, count: count)
         case .deviceNotFound(let uid): .deviceInBodyNotConnected(uid: uid, kind: .output)
         case .saveFailed: .saveFailed(message: error.description)

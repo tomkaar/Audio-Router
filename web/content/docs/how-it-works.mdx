@@ -77,7 +77,7 @@ The code is in [`MediaRemoteBridge/`](https://github.com/tomkaar/Audio-Router/tr
 The command is a second program built from the same project, shipped inside the app as `Contents/Helpers/arlowe-cli`. It's only a client: it never touches CoreAudio and never writes `settings.json`. The [MCP commands](/docs/cli/commands/mcp) read their own settings from that file; everything else goes through the API.
 
 1. **Shared code, not a copy.** The API's types and the socket client are compiled into both the app and the command, so both read and write the same JSON.
-2. **One request at a time.** The command reads the state, resolves the names you typed, and plans the requests a change needs. A `route` that replaces devices adds the new one first, then removes the others, so the app never goes silent in between.
+2. **One request at a time.** The command reads the state, resolves the names you typed, and sends the one request the change needs. The app does the rest: a `route` from several devices to another one is a single change there, so it can't stop halfway.
 3. **Starting the app.** If the socket isn't there, every command but `status` opens the app it's inside and waits up to 5 seconds.
 4. **Tab completion** is Swift Argument Parser's script for each shell. For names, the script runs the command again, which reads the state with a 0.3-second limit; it never starts the app.
 

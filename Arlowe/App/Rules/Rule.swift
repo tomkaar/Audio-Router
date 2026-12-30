@@ -94,6 +94,13 @@ struct Rule: Codable, Hashable, Sendable, Identifiable {
         return true
     }
 
+    /// Makes `output` the only destination. One it already plays on keeps its own level; a new one takes over the main
+    /// destination's, so moving an app to other headphones doesn't reset how loud it is.
+    mutating func playOnly(on output: Output) {
+        let level = destination(for: output) ?? destinations[0]
+        destinations = [Destination(output: output, volume: level.volume, muted: level.muted)]
+    }
+
     /// Sets the volume of the destination for `output`, or of every one when nil. Always unmutes what it sets, like the
     /// volume keys: whoever picks a volume expects to hear it.
     mutating func setVolume(_ volume: Double, on output: Output? = nil) {

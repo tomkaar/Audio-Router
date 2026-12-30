@@ -4,8 +4,8 @@ import Foundation
 /// without a socket. `RequestSender` sends them.
 struct PlannedRequest: Equatable {
     enum Action: Equatable {
-        /// `PUT /v1/rules/{bundleId}`: create a rule, or change its main destination or level.
-        case putRule(bundleId: String, API.PutRule)
+        /// `PUT /v1/rules/{bundleId}/output`: play the app only on a device, or also there.
+        case putAppOutput(bundleId: String, API.PutAppOutput)
         /// `PUT /v1/rules/{bundleId}/volume`: the app's volume on one or all of its devices, unmuting it there.
         case putAppVolume(bundleId: String, API.PutAppVolume)
         /// `PUT /v1/rules/{bundleId}/mute`: mute or unmute the app on every device it plays on.
@@ -46,7 +46,7 @@ struct PlannedRequest: Equatable {
 
     var method: String {
         switch action {
-        case .putRule, .putAppVolume, .putAppMute, .putDestination, .putDeviceVolume, .putDefaultOutput,
+        case .putAppOutput, .putAppVolume, .putAppMute, .putDestination, .putDeviceVolume, .putDefaultOutput,
              .putInputVolume, .putDefaultInput, .putActiveDevice, .putSettings, .putHidden, .putDeviceName: "PUT"
         case .deleteRule, .deleteDestination, .deleteActiveDevice, .deleteHidden, .deleteDeviceName: "DELETE"
         }
@@ -54,8 +54,10 @@ struct PlannedRequest: Equatable {
 
     var path: String {
         switch action {
-        case .putRule(let bundleId, _), .deleteRule(let bundleId):
+        case .deleteRule(let bundleId):
             Self.rule(bundleId)
+        case .putAppOutput(let bundleId, _):
+            "\(Self.rule(bundleId))/output"
         case .putAppVolume(let bundleId, _):
             "\(Self.rule(bundleId))/volume"
         case .putAppMute(let bundleId, _):

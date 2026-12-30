@@ -227,6 +227,66 @@ struct APIRoutesTests {
         #expect(try call("DELETE", destinationPath("com.example.app", speakers.uid)).status == .noContent)
     }
 
+    // MARK: PUT /v1/rules/{bundleId}/output
+
+    private func putAppOutput(_ body: String, bundleID: String = "com.example.app") throws -> HTTPResponse {
+        try call("PUT", "/v1/rules/\(bundleID)/output", body: body)
+    }
+
+    /// Two devices, routed to a third: only there, at the main one's level. Helpers and the name stay.
+    @Test func outputMovesTheAppFromAllItsDevices() throws {
+        try model.store.upsert(Rule(bundleID: "com.example.app", deviceUID: "A", appName: "Example",
+                                    helperBundleIDs: ["com.example.app.helper"], volume: 0.3, muted: true,
+                                    extraDestinations: [.init(output: .device(uid: "B"), volume: 0.6)]))
+        let rule = try decode(API.Rule.self, putAppOutput(#"{"device":"\#(speakers.uid)"}"#, bundleID: "COM.example.app"))
+        #expect(rule.destinations.map(\.deviceUID) == [speakers.uid])
+        #expect(rule.status == "waiting-for-app")  // reconciled already
+        #expect(model.store.rules.count == 1)
+        let saved = try #require(RulesStore(fileURL: model.store.fileURL).rules["com.example.app"])
+        #expect(saved.destinations == [.init(output: .device(uid: speakers.uid), volume: 0.3, muted: true)])
+        #expect(saved.helperBundleIDs == ["com.example.app.helper"])
+        #expect(saved.appName == "Example")
+        #expect(backend.running.map(\.outputUID) == [speakers.uid])
+    }
+
+    /// One it already plays on keeps its own level, and its route keeps running.
+    @Test func outputOnOneOfItsDevicesDropsTheOthers() throws {
+        try model.store.upsert(Rule(bundleID: "com.example.app", deviceUID: "A", volume: 0.3,
+                                    extraDestinations: [.init(output: .device(uid: speakers.uid), volume: 0.6)]))
+        model.reconcileNow()
+        _ = try putAppOutput(#"{"device":"\#(speakers.uid)"}"#)
+        #expect(model.store.rules["com.example.app"]?.destinations == [.init(output: .device(uid: speakers.uid), volume: 0.6)])
+        #expect(backend.started.count == 1)
+    }
+
+    @Test func outputWithAddKeepsTheOthers() throws {
+        try model.store.upsert(Rule(bundleID: "com.example.app", deviceUID: "A", volume: 0.3))
+        let body = #"{"device":"\#(speakers.uid)","add":true}"#
+        for _ in 1...2 {  // adding it again changes nothing
+            let rule = try decode(API.Rule.self, putAppOutput(body))
+            #expect(rule.destinations.map(\.deviceUID) == ["A", speakers.uid])
+            #expect(rule.destinations.map(\.volume) == [0.3, 1])
+        }
+    }
+
+    @Test func outputMakesARuleForANewApp() throws {
+        let rule = try decode(API.Rule.self, putAppOutput(#"{"device":"default"}"#))
+        #expect(rule.followsSystemDefault)
+        #expect(rule.volume == 1)
+        #expect(!rule.muted)
+    }
+
+    @Test func outputErrors() throws {
+        try model.store.upsert(Rule(bundleID: "com.example.app", deviceUID: "A"))
+        #expect(errorCode(try putAppOutput("{}")) == "invalid_body")
+        #expect(errorCode(try putAppOutput(#"{"device":""}"#)) == "invalid_device")
+        #expect(errorCode(try putAppOutput(#"{"device":"default"}"#, bundleID: "bad%20id")) == "invalid_bundle_id")
+        let unplugged = try putAppOutput(#"{"device":"Unplugged"}"#)
+        #expect(unplugged.status == .badRequest)
+        #expect(errorCode(unplugged) == "device_not_found")
+        #expect(model.store.rules["com.example.app"]?.output == .device(uid: "A"))
+    }
+
     // MARK: PUT /v1/rules/{bundleId}/volume
 
     private func putAppVolume(_ body: String, bundleID: String = "com.example.app") throws -> HTTPResponse {

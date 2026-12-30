@@ -11,6 +11,53 @@ extension AppModel {
         store.rules.keys.first { $0.caseInsensitiveCompare(bundleID) == .orderedSame }
     }
 
+    /// Plays the app on `output`: only there, or with `adding` also there. The device must be connected. An app without a
+    /// rule gets one, at full volume, named as the running app is.
+    /// - Returns: the rule as saved.
+    @discardableResult
+    func routeApp(bundleID: String, output: Rule.Output, adding: Bool) throws(RuleChangeError) -> Rule {
+        try requireConnected(output)
+        let appName = processes.app(withBundleID: bundleID)?.name
+        var rule: Rule
+        if let key = existingRuleKey(for: bundleID), let existing = store.rules[key] {
+            rule = existing
+            rule.appName = existing.appName ?? appName
+            if !adding {
+                rule.playOnly(on: output)
+            } else if existing.destination(for: output) == nil {
+                rule.set(Rule.Destination(output: output))
+            }
+        } else {
+            rule = Rule(bundleID: bundleID, output: output, appName: appName)
+        }
+        try save { try store.upsert(rule) }
+        return rule
+    }
+
+    /// Changes the rule's *main* destination, or makes the rule. What's nil keeps its value, and extra destinations stay
+    /// as they are: what `PUT /v1/rules/{bundleId}` has always done, for clients that only know one device.
+    /// - Returns: the rule as saved.
+    @discardableResult
+    func setMainDestination(bundleID: String, output: Rule.Output?, appName: String? = nil, volume: Double? = nil,
+                            muted: Bool? = nil) throws(RuleChangeError) -> Rule {
+        // Only what's asked for now: a rule already on an unplugged device can still change its level.
+        if let output { try requireConnected(output) }
+        let key = existingRuleKey(for: bundleID) ?? bundleID
+        let existing = store.rules[key]
+        guard let output = output ?? existing?.output else { throw .outputNeeded(bundleID) }
+        let rule = Rule(
+            bundleID: key,
+            output: output,
+            appName: appName ?? existing?.appName ?? processes.app(withBundleID: key)?.name,
+            helperBundleIDs: existing?.helperBundleIDs ?? [],
+            volume: volume ?? existing?.volume ?? 1,
+            muted: muted ?? existing?.muted ?? false,
+            extraDestinations: Array(existing?.extraDestinations ?? [])
+        )
+        try save { try store.upsert(rule) }
+        return rule
+    }
+
     /// Sets the app's volume on the devices `target` names, in one change, and unmutes it there.
     /// - Parameter createRule: for an app without a rule, make one that follows the system default, so there is a volume
     ///   to set. Off (or with `.one`): `ruleNotFound`.
@@ -73,9 +120,7 @@ extension AppModel {
         let existing = rule.destination(for: output)
         // A *new* device must be connected (a typo'd UID would wait forever), while changing the level of one that's
         // already there also works while it's unplugged.
-        if existing == nil, case .device(let uid) = output, devices.device(withUID: uid) == nil {
-            throw .deviceNotFound(uid)
-        }
+        if existing == nil { try requireConnected(output) }
         rule.set(Rule.Destination(output: output,
                                   volume: volume ?? existing?.volume ?? 1,
                                   muted: muted ?? existing?.muted ?? false))
@@ -102,22 +147,6 @@ extension AppModel {
     }
 
     // MARK: Menu bar panel
-
-    /// The panel's "Route an App": plays the app on `output`. A new rule starts at full volume, unmuted, named as the
-    /// running app is; an app that already has a rule gets the device added (as `setDestination`). The device must be
-    /// connected either way.
-    @discardableResult
-    func routeApp(bundleID: String, output: Rule.Output) throws(RuleChangeError) -> Rule {
-        if existingRuleKey(for: bundleID) != nil {
-            return try setDestination(bundleID: bundleID, output: output)
-        }
-        if case .device(let uid) = output, devices.device(withUID: uid) == nil {
-            throw .deviceNotFound(uid)
-        }
-        let rule = Rule(bundleID: bundleID, output: output, appName: processes.app(withBundleID: bundleID)?.name)
-        try save { try store.upsert(rule) }
-        return rule
-    }
 
     /// The panel's slider for one device of a routed app, while it's dragged: the app plays at the new level at once,
     /// but settings.json is written only by `store.save()` when the drag ends (see `RulesStore.preview`). Unmutes a muted
@@ -155,6 +184,11 @@ extension AppModel {
 
     // MARK: Private
 
+    /// Route only to what's connected: a typo'd UID would otherwise sit at "device-missing" forever.
+    private func requireConnected(_ output: Rule.Output) throws(RuleChangeError) {
+        if case .device(let uid) = output, devices.device(withUID: uid) == nil { throw .deviceNotFound(uid) }
+    }
+
     private func save(_ change: () throws -> Void) throws(RuleChangeError) {
         do {
             try change()
@@ -182,6 +216,8 @@ enum RuleChangeError: Error, Equatable, CustomStringConvertible {
     case destinationNotFound(String, Rule.Output)
     /// A volume for an app on this many devices, without saying which.
     case severalDevices(String, Int)
+    /// A new rule without saying where the app should play.
+    case outputNeeded(String)
     /// Adding a device that isn't connected.
     case deviceNotFound(String)
     case saveFailed(String)
@@ -191,6 +227,7 @@ enum RuleChangeError: Error, Equatable, CustomStringConvertible {
         case .ruleNotFound(let bundleID): "No rule for \(bundleID)"
         case .destinationNotFound(let bundleID, let output): "\(bundleID) doesn't play on \(output.description)"
         case .severalDevices(let bundleID, let count): "\(bundleID) plays on \(count) devices"
+        case .outputNeeded(let bundleID): "\(bundleID) has no rule yet, so it needs a device"
         case .deviceNotFound(let uid): "No connected output device with UID \(uid)"
         case .saveFailed(let message): "Couldn't save settings.json: \(message)"
         }
