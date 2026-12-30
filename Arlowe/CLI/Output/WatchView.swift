@@ -1,3 +1,4 @@
+import ArloweContracts
 import Foundation
 
 /// `arlowe watch`: the status screen again for every state the app sends.

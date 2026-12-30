@@ -1,4 +1,5 @@
 import ArgumentParser
+import ArloweContracts
 import Foundation
 
 extension MCP {

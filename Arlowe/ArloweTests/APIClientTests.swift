@@ -2,6 +2,7 @@ import Darwin
 import Foundation
 import Testing
 @testable import Arlowe
+@testable import ArloweContracts
 
 /// The response reader on its own: bytes in, a response (or "not yet", or an error) out.
 struct HTTPResponseReaderTests {

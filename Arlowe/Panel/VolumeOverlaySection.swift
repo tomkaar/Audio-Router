@@ -1,3 +1,4 @@
+import ArloweContracts
 import SwiftUI
 
 /// Show or hide Arlowe's own volume overlay, and where it appears. Mirrors `MCPSection`'s accordion shape:

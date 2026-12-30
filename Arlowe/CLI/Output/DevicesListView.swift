@@ -1,3 +1,5 @@
+import ArloweContracts
+
 /// `arlowe devices list`: the output devices, default first.
 ///
 /// ```

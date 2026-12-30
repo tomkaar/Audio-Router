@@ -1,3 +1,5 @@
+import ArloweContracts
+
 /// Decision Q17: the tool doesn't check versions before each command (nothing gets slower), but when the app turns
 /// out not to have a route the tool needs, it says why: the app is older than the tool.
 ///

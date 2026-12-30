@@ -1,3 +1,5 @@
+import ArloweContracts
+
 /// How levels and routes read, the same in every command.
 enum LevelText {
     /// 0…1 as a whole percent: 0.455 → "46%".

@@ -1,3 +1,4 @@
+import ArloweContracts
 import Foundation
 
 /// The API request a command will make, as a value: plans return it, so tests check exactly what would be sent without a

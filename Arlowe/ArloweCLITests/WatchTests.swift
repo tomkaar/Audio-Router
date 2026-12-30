@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import ArloweContracts
 
 /// `arlowe watch` (step 15.5): reading the stream's bytes, and the frames.
 struct EventStreamReaderTests {

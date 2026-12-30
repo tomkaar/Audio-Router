@@ -1,7 +1,7 @@
 import ArgumentParser
 import Testing
 
-// No `@testable import`: this bundle compiles CLI/ (minus main.swift) and Shared/ itself, so their types are its own.
+// No `@testable import`: this bundle compiles CLI/ (minus main.swift) and MCP/ itself, so their types are its own.
 
 struct ArloweCommandTests {
     @Test func theToolIsCalledArlowe() {

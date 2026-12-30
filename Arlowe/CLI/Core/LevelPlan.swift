@@ -1,3 +1,5 @@
+import ArloweContracts
+
 /// `apps mute | unmute | volume`: the request that changes an app's level. Always one: the app itself applies it to every
 /// device it's for, unmutes when a volume is set (decision 14.5a), and gives an app without a rule one that follows the
 /// system default (`createRule`; decision Q8, as Raycast does), so it keeps playing where it was.

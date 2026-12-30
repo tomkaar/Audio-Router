@@ -1,3 +1,5 @@
+import ArloweContracts
+
 /// `arlowe settings`: the app's preferences, one per line.
 ///
 /// ```

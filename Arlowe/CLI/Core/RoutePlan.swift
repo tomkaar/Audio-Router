@@ -1,3 +1,5 @@
+import ArloweContracts
+
 /// `apps route | unroute`: the request that changes where an app plays. Always one, or none when nothing would change.
 enum RoutePlan {
     /// `route` replaces (decision Q10): afterwards the app plays only on `device`. `add` keeps the others.

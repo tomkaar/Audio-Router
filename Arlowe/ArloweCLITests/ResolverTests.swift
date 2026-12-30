@@ -1,3 +1,4 @@
+import ArloweContracts
 import Testing
 
 struct ResolverTests {

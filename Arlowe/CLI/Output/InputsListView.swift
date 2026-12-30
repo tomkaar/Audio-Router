@@ -1,3 +1,5 @@
+import ArloweContracts
+
 /// `arlowe inputs list`: the inputs, default first.
 ///
 /// ```

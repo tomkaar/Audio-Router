@@ -1,3 +1,5 @@
+import ArloweContracts
+
 /// `arlowe status`: one screen of what the app is doing.
 ///
 /// ```

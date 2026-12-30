@@ -1,3 +1,5 @@
+import ArloweContracts
+
 /// `devices volume | mute | unmute | default`: requests on a device itself.
 enum DevicePlan {
     /// Volume and mute through `PUT /v1/devices/{uid}/volume`. Setting a volume also unmutes (decision 14.5a),

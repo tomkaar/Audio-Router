@@ -1,3 +1,5 @@
+import ArloweContracts
+
 /// The app a command acts on, found by `Targets.app`.
 struct AppTarget: Equatable {
     let bundleId: String

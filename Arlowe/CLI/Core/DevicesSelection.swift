@@ -1,3 +1,5 @@
+import ArloweContracts
+
 /// Which output devices `arlowe devices list` shows (decision 14.4b), like the panel's Output Devices: the ones not
 /// hidden, plus a hidden one that's in use (the default output, the volume keys' device, or a rule's destination);
 /// `all` shows every connected output. The default output first, then by name.

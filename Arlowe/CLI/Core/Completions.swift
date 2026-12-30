@@ -1,3 +1,4 @@
+import ArloweContracts
 import Foundation
 
 /// Tab completion of app and device names (decision Q16). The shell runs the tool to ask for candidates as you press

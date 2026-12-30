@@ -4,7 +4,7 @@ import Foundation
 extension API {
     /// Where the app serves the API: `~/Library/Application Support/Arlowe/ctl.sock`, next to settings.json. The one
     /// definition, for the server (`SocketServer.defaultSocketURL`) and its clients alike.
-    static var defaultSocketURL: URL {
+    public static var defaultSocketURL: URL {
         URL.applicationSupportDirectory
             .appending(path: "Arlowe", directoryHint: .isDirectory)
             .appending(path: "ctl.sock")
@@ -19,8 +19,8 @@ extension API {
 /// Never call it on the app's main actor: the server answers there, so the call would wait for itself.
 ///
 /// Not for event streams (`GET /v1/events`): those never complete.
-struct APIClient: Sendable {
-    enum Failure: Error, Equatable, CustomStringConvertible {
+public struct APIClient: Sendable {
+    public enum Failure: Error, Equatable, CustomStringConvertible {
         /// No socket file, or nobody listening on it (a stale file left by a crash): the app isn't running.
         case notRunning
         /// The API answered with an error (web/content/docs/api/index.mdx ▸ Errors). `code` is for programs, `message` for people.
@@ -30,7 +30,7 @@ struct APIClient: Sendable {
         /// A successful answer whose body isn't the JSON the caller expected (a client/app version mismatch, or a bug).
         case unexpectedBody(String)
 
-        var description: String {
+        public var description: String {
             switch self {
             case .notRunning: "Arlowe Audio Router isn't running."
             case .api(_, _, let message): message
@@ -40,11 +40,11 @@ struct APIClient: Sendable {
         }
     }
 
-    let socketPath: String
+    public let socketPath: String
     /// Seconds a single read may wait. The app answers in milliseconds; this only bounds a hung app.
-    let timeout: TimeInterval
+    public let timeout: TimeInterval
 
-    init(socketPath: String = API.defaultSocketURL.path, timeout: TimeInterval = 5) {
+    public init(socketPath: String = API.defaultSocketURL.path, timeout: TimeInterval = 5) {
         self.socketPath = socketPath
         self.timeout = timeout
     }
@@ -52,35 +52,35 @@ struct APIClient: Sendable {
     // MARK: Typed calls
 
     /// `GET` and decode the JSON answer.
-    func get<Value: Decodable>(_ target: String, as type: Value.Type = Value.self) throws(Failure) -> Value {
+    public func get<Value: Decodable>(_ target: String, as type: Value.Type = Value.self) throws(Failure) -> Value {
         try decode(type, from: request("GET", target))
     }
 
     /// `PUT` a JSON body and decode the JSON answer (the routes answer with what they changed).
-    func put<Value: Decodable>(_ target: String, body: some Encodable, as type: Value.Type = Value.self)
+    public func put<Value: Decodable>(_ target: String, body: some Encodable, as type: Value.Type = Value.self)
         throws(Failure) -> Value {
         try decode(type, from: request("PUT", target, body: encode(body)))
     }
 
     /// `PUT` a JSON body when the answer isn't needed (or is `204 No Content`).
-    func put(_ target: String, body: some Encodable) throws(Failure) {
+    public func put(_ target: String, body: some Encodable) throws(Failure) {
         _ = try request("PUT", target, body: encode(body))
     }
 
     /// `DELETE`. The API answers `204`, also when there was nothing to delete.
-    func delete(_ target: String) throws(Failure) {
+    public func delete(_ target: String) throws(Failure) {
         _ = try request("DELETE", target)
     }
 
     /// Everything the app knows: `GET /v1/state`.
-    func state() throws(Failure) -> API.State {
+    public func state() throws(Failure) -> API.State {
         try get("/v1/state")
     }
 
     // MARK: Raw exchange
 
     /// One request; the answer's body when the status is 2xx, else the API's error as `.api`.
-    func request(_ method: String, _ target: String, body: Data? = nil) throws(Failure) -> Data {
+    public func request(_ method: String, _ target: String, body: Data? = nil) throws(Failure) -> Data {
         let response = try send(method, target, body: body)
         guard (200..<300).contains(response.status) else { throw Self.failure(for: response) }
         return response.body
@@ -119,7 +119,7 @@ struct APIClient: Sendable {
     /// `GET` a Server-Sent Events route (`/v1/events`) and hand each event to `onEvent` as it comes, until the app
     /// closes the stream (it quit), nothing arrives for `idleTimeout` (the app sends a keep-alive every 15 s, so it's
     /// gone), or `onEvent` returns false. Returns normally in all three cases; an error answer throws `.api`.
-    func events(_ target: String, idleTimeout: TimeInterval = 45,
+    public func events(_ target: String, idleTimeout: TimeInterval = 45,
                 onEvent: (ServerSentEventParser.Event) -> Bool) throws(Failure) {
         let fd = try connect(receiveTimeout: idleTimeout)
         defer { close(fd) }
@@ -167,7 +167,7 @@ struct APIClient: Sendable {
     /// One path segment, percent-encoded so any device UID or bundle ID fits in a path (UIDs can hold spaces, commas
     /// and colons). Everything but RFC 3986's unreserved characters is encoded, like JavaScript's
     /// `encodeURIComponent`, which Raycast uses; the server decodes each segment.
-    static func pathSegment(_ value: String) -> String {
+    public static func pathSegment(_ value: String) -> String {
         value.addingPercentEncoding(withAllowedCharacters: unreserved) ?? value
     }
 

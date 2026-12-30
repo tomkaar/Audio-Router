@@ -1,13 +1,13 @@
 import Foundation
 
 /// Reads a Server-Sent Events stream (what `GET /v1/events` sends) as it arrives, in chunks that can end
-/// anywhere, even inside a line or a UTF-8 character. In Shared/ so `arlowe watch` reads one too. The subset
+/// anywhere, even inside a line or a UTF-8 character. `arlowe watch` reads one this way. The subset
 /// the API uses: `event:` and `data:` lines, a blank line ends an event, lines starting with `:` are comments
 /// (the server's keep-alives).
-struct ServerSentEventParser {
-    struct Event: Equatable, Sendable {
-        let name: String
-        let data: String
+public struct ServerSentEventParser {
+    public struct Event: Equatable, Sendable {
+        public let name: String
+        public let data: String
     }
 
     private var pending = Data()  // bytes after the last newline

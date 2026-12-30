@@ -1,3 +1,5 @@
+import ArloweContracts
+
 /// The steps every command that changes something takes: get the state (starting the app if needed), find what the
 /// arguments name, plan the request, send it, say what happened.
 enum ChangeCommand {

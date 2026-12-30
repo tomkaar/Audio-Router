@@ -1,3 +1,4 @@
+import ArloweContracts
 import Observation
 @testable import Arlowe
 

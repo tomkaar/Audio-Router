@@ -7,16 +7,16 @@ import Foundation
 /// Blocking on purpose: a blocking read with a timeout is the simplest way to say "wait for an answer". Never
 /// call these on the main actor of the app: the server answers on the main queue, so a blocking read there
 /// would wait for itself.
-enum UnixSocket {
-    struct Failure: Error, Equatable, CustomStringConvertible {
-        let description: String
+public enum UnixSocket {
+    public struct Failure: Error, Equatable, CustomStringConvertible {
+        public let description: String
         /// The `errno` of a failed `connect()`, so callers can tell "nobody is serving this path" (`ENOENT`: no
         /// socket file; `ECONNREFUSED`: a stale file left by a crash) from other failures. nil for everything else.
-        var errorCode: Int32? = nil
+        public var errorCode: Int32? = nil
     }
 
     /// A connected socket. `receiveTimeout`: a read that waits longer fails (nil: wait forever).
-    static func connect(path: String, receiveTimeout: TimeInterval? = nil) throws(Failure) -> Int32 {
+    public static func connect(path: String, receiveTimeout: TimeInterval? = nil) throws(Failure) -> Int32 {
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)
         guard fd >= 0 else { throw Failure(description: "socket() failed: errno \(errno)") }
 

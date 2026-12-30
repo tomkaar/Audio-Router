@@ -1,3 +1,5 @@
+import ArloweContracts
+
 /// `inputs volume | mute | unmute | default`: requests on an input itself.
 enum InputPlan {
     /// Gain and mute through `PUT /v1/input-devices/{uid}/volume`. Unlike outputs, **setting the gain never unmutes**

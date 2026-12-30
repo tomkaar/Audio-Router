@@ -1,3 +1,4 @@
+import ArloweContracts
 import Foundation
 
 /// A snapshot of the `mcp` settings the server was started with (Phase 16.6). The MCP server reads

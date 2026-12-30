@@ -1,4 +1,5 @@
 import ArgumentParser
+import ArloweContracts
 
 /// Wraps a command's work so every failure ends the same way: its message on stderr, its exit code.
 ///

@@ -1,4 +1,5 @@
 import ArgumentParser
+import ArloweContracts
 
 extension MCP {
     /// `arlowe mcp allow <tier>`: allow one of observe, adjust, or route. Pair with `arlowe mcp deny <tier>` to

@@ -1,4 +1,5 @@
 import AppKit
+import ArloweContracts
 import Foundation
 import Testing
 @testable import Arlowe

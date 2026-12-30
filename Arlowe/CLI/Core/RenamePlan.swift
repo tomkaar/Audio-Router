@@ -1,3 +1,4 @@
+import ArloweContracts
 import Foundation
 
 /// `devices rename` (and `inputs rename`): Arlowe's own name for a device, shown everywhere (the panel, Raycast, the

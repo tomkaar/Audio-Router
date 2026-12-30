@@ -1,4 +1,5 @@
 import AppKit
+import ArloweContracts
 import Observation
 import SwiftUI
 

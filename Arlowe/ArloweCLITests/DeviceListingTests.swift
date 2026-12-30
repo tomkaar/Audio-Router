@@ -1,4 +1,5 @@
 import ArgumentParser
+import ArloweContracts
 import Testing
 
 /// `devices hide | show | rename` (step 15.1): the plans, finding hidden devices, the arguments.

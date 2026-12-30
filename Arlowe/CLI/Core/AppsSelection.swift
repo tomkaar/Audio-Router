@@ -1,3 +1,5 @@
+import ArloweContracts
+
 /// One row of `arlowe apps list`: an app that's routed, running, or both.
 struct AppRow: Equatable {
     let bundleId: String

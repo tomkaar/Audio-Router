@@ -1,3 +1,4 @@
+import ArloweContracts
 import Foundation
 
 /// The state as the app reports it, decoded and as raw JSON (for `--json`, which prints the app's own fields,

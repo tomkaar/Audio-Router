@@ -1,3 +1,4 @@
+import ArloweContracts
 import Foundation
 
 // Small builders for API values, with defaults for everything a test doesn't care about.

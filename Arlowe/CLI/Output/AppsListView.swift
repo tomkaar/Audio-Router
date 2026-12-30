@@ -1,3 +1,5 @@
+import ArloweContracts
+
 /// `arlowe apps list`: routed and playing apps (or every audio app, with `--all`).
 ///
 /// ```

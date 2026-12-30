@@ -51,7 +51,7 @@ The app's tests read the Mac's real output devices, but never change a real volu
 | `Arlowe/Panel/` | The menu bar panel. Uses `AppModel` directly, not the API |
 | `Arlowe/Server/` | The socket API: turns HTTP requests into calls on `AppModel`, and its state into JSON |
 | `Arlowe/AudioEngine/` | CoreAudio: devices, audio processes and their helpers, and routing (the router, taps, aggregate devices) |
-| `Arlowe/Shared/` | Compiled into the app **and** the command: the API's types, the socket client and HTTP parsing |
+| `Arlowe/Modules/` | A local Swift package for the parts that stand on their own. `ArloweContracts` is what the app **and** the command agree on: the API's types and the socket client |
 | `Arlowe/MediaRemoteBridge/` | The library that reads [system players](/docs/how-it-works#system-players), loaded by `perl` and not by the app. Built as `MediaRemoteBridge.dylib` into the app's `Contents/Frameworks` |
 | `Arlowe/CLI/` | The `arlowe` command: one file per command, and the pure logic for names, plans and completion |
 | `raycast-extension/` | The Raycast extension |

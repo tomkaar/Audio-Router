@@ -1,3 +1,5 @@
+import ArloweContracts
+
 /// `mcp enable|disable|allow|deny`: the MCP tier flags, through `PUT /v1/settings` with only the field that
 /// changes. Builds a `Plan` the way the volume-overlay settings commands do (CLI/Core/SettingsPlan.swift), so
 /// tests can check what would be sent without a socket.

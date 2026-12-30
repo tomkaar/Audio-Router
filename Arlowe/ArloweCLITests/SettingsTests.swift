@@ -1,4 +1,5 @@
 import ArgumentParser
+import ArloweContracts
 import Testing
 
 /// `arlowe settings` (step 15.4).

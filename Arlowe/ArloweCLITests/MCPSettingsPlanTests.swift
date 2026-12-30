@@ -1,3 +1,4 @@
+import ArloweContracts
 import Testing
 @testable import arlowe_cli
 

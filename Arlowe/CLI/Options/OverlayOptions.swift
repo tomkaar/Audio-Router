@@ -1,4 +1,5 @@
 import ArgumentParser
+import ArloweContracts
 
 /// `on` | `off`. An enum, so ArgumentParser checks the value (exit 64) and completes it without asking the app.
 enum OnOff: String, CaseIterable, ExpressibleByArgument {

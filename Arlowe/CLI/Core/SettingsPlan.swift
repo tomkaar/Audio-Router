@@ -1,3 +1,5 @@
+import ArloweContracts
+
 /// `settings overlay | overlay-position`: the volume overlay's preferences, through `PUT /v1/settings` with only the
 /// field that changes. Nothing to send when it already is so.
 enum SettingsPlan {

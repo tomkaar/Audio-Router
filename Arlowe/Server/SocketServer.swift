@@ -1,3 +1,4 @@
+import ArloweContracts
 import Darwin
 import Foundation
 import Network
@@ -46,8 +47,8 @@ final class SocketServer {
         }
     }
 
-    /// `~/Library/Application Support/Arlowe/ctl.sock`, next to settings.json. Defined in Shared/ (APIClient.swift)
-    /// so the server and its clients can't disagree about it.
+    /// `~/Library/Application Support/Arlowe/ctl.sock`, next to settings.json. Defined in ArloweContracts
+    /// (APIClient.swift) so the server and its clients can't disagree about it.
     static var defaultSocketURL: URL { API.defaultSocketURL }
 
     let socketURL: URL

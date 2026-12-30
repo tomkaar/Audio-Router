@@ -1,3 +1,5 @@
+import ArloweContracts
+
 /// `keys set | reset`: which device the volume keys (F10/F11/F12) control.
 enum KeysPlan {
     /// `PUT /v1/active-device`; `default` means hand them back (`reset`). Nothing to send when they already control

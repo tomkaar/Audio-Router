@@ -1,4 +1,5 @@
 import ArgumentParser
+import ArloweContracts
 import Foundation
 
 /// `arlowe watch [--json]`: the status, again after every change, until Ctrl-C. Reads `GET /v1/events`, the stream
