@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Color, Icon, launchCommand, LaunchType, showToast, Toast, Widget } from "@raycast/api";
 
-import { putSystemVolume } from "../api";
+import { PutOutputVolumeBody, putSystemVolume } from "../api";
 import { messageOf } from "../helper-state";
 import { formatVolume, overview, stepVolume, volumeChange, withSystemVolume } from "../state-updates";
 import { helperEmptyState, isLoadingState, useLiveState } from "../widget-state";
@@ -19,9 +19,9 @@ export default function Overview() {
   const system = state?.systemVolume;
   const numbers = state && overview(state);
 
-  async function changeSystem(changes: { volume?: number; muted?: boolean }) {
+  async function changeSystem(body: PutOutputVolumeBody) {
     try {
-      const updated = await putSystemVolume(changes);
+      const updated = await putSystemVolume(body);
       update((state) => withSystemVolume(state, { volume: updated.volume, muted: updated.muted }));
     } catch (error) {
       await showToast({
@@ -36,7 +36,7 @@ export default function Overview() {
   async function setSystemVolume(volume: number) {
     if (system?.volume === undefined) return;
     const change = volumeChange("System volume", { volume: system.volume, muted: system.muted ?? false }, volume);
-    if (!("already" in change)) await changeSystem(change.changes);
+    if (!("already" in change)) await changeSystem({ volume, unmute: true });
   }
 
   const openRouteAppAudio = (

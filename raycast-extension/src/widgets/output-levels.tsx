@@ -10,7 +10,7 @@ import {
   Toast,
   Widget,
 } from "@raycast/api";
-import { Device, hideDevice, putActiveAudioDevice, putDeviceVolume, PutDeviceVolumeBody, Transport } from "../api";
+import { Device, hideDevice, putActiveAudioDevice, putDeviceVolume, PutOutputVolumeBody, Transport } from "../api";
 import { messageOf } from "../helper-state";
 import {
   defaultFirst,
@@ -43,7 +43,7 @@ export default function OutputLevels() {
   const devices = defaultFirst(pickable(state?.devices ?? [], [activeUID]));
 
   /** Sends a level change; the answer shows at once, and the event stream confirms it a moment later. */
-  async function changeLevel(device: Device, body: PutDeviceVolumeBody, failure: string) {
+  async function changeLevel(device: Device, body: PutOutputVolumeBody, failure: string) {
     try {
       const updated = await putDeviceVolume(device.uid, body);
       update((state) => withDevice(state, updated));
@@ -57,7 +57,7 @@ export default function OutputLevels() {
     if (device.volume === undefined) return;
     const change = volumeChange(device.name, { volume: device.volume, muted: device.muted === true }, volume);
     if ("already" in change) return;
-    await changeLevel(device, change.changes, `Couldn't change ${device.name}'s volume`);
+    await changeLevel(device, { volume, unmute: true }, `Couldn't change ${device.name}'s volume`);
   }
 
   async function toggleMute(device: Device) {

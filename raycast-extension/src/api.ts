@@ -196,16 +196,12 @@ export interface PutAppMuteBody {
   appName?: string;
 }
 
-/** Both optional and independent. */
-export interface PutSystemVolumeBody {
+/** An output's own level: the default output's, or any connected device's. What's left out keeps its value. */
+export interface PutOutputVolumeBody {
   volume?: number;
   muted?: boolean;
-}
-
-/** Both optional and independent, as for the system volume. */
-export interface PutDeviceVolumeBody {
-  volume?: number;
-  muted?: boolean;
+  /** With a volume: also unmute if it's muted. Fine for a device that can't mute, which would refuse `muted: false`. */
+  unmute?: boolean;
 }
 
 // MARK: - Errors
@@ -298,7 +294,7 @@ function destinationPath(bundleId: string, destination: DestinationRef): string 
   return `/v1/rules/${encodeURIComponent(bundleId)}/destinations/${encodeURIComponent(deviceParam(destination))}`;
 }
 
-export function putSystemVolume(body: PutSystemVolumeBody, options: ClientOptions = {}): Promise<SystemVolume> {
+export function putSystemVolume(body: PutOutputVolumeBody, options: ClientOptions = {}): Promise<SystemVolume> {
   return request<SystemVolume>("PUT", "/v1/system-volume", body, options);
 }
 
@@ -308,7 +304,7 @@ export function putSystemVolume(body: PutSystemVolumeBody, options: ClientOption
  */
 export function putDeviceVolume(
   deviceUID: string,
-  body: PutDeviceVolumeBody,
+  body: PutOutputVolumeBody,
   options: ClientOptions = {},
 ): Promise<Device> {
   return request<Device>("PUT", `/v1/devices/${encodeURIComponent(deviceUID)}/volume`, body, options);

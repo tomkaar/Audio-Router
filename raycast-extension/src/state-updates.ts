@@ -310,8 +310,9 @@ export function volumeBar(volume: number, segments = 10): string {
 }
 
 /**
- * What a volume pick means for something at `current`: nothing to do ("already at 40%"), or the changes to send.
- * Picking a volume while muted also unmutes, like the macOS volume keys; the API itself keeps the two independent.
+ * What a volume pick means for something at `current`: nothing to do ("already at 40%"), or what will change, to show
+ * it at once and say so. Picking a volume while muted also unmutes, like the macOS volume keys. The app does that
+ * itself (for a device or the system volume when sent `unmute`), so `changes` isn't what to send.
  */
 export function volumeChange(
   name: string,

@@ -119,6 +119,12 @@ test("putSystemVolume sends PUT /v1/system-volume with only what's given", async
   assert.deepEqual(JSON.parse(received.body), { volume: 0.3 });
 });
 
+test("a volume can ask to unmute too", async () => {
+  const received = await fakeHelper(200, { deviceUID: "spk", deviceName: "Speakers", volume: 0.3, muted: false });
+  await putSystemVolume({ volume: 0.3, unmute: true }, { socketPath });
+  assert.deepEqual(JSON.parse(received.body), { volume: 0.3, unmute: true });
+});
+
 test("putDeviceVolume sends PUT /v1/devices/{uid}/volume with the UID encoded", async () => {
   const uid = "AppleUSBAudioEngine:Apple, Inc.:EarPods:1";
   const device = { uid, name: "EarPods", transport: "usb", isDefault: false, volume: 0.3, muted: true };

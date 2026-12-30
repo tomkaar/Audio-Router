@@ -26,6 +26,7 @@ import {
   putAppOutput,
   putAppVolume,
   putDestination,
+  PutOutputVolumeBody,
   putSystemVolume,
   Rule,
 } from "./api";
@@ -250,9 +251,14 @@ export default function Command() {
 
   // MARK: System volume
 
-  async function changeSystem(changes: { volume?: number; muted?: boolean }, success: string) {
+  /** Shows `changes` at once, while `body` asks the app for them. */
+  async function changeSystem(
+    body: PutOutputVolumeBody,
+    changes: { volume?: number; muted?: boolean },
+    success: string,
+  ) {
     try {
-      await mutate(putSystemVolume(changes), {
+      await mutate(putSystemVolume(body), {
         optimisticUpdate: (current) => current && withSystemVolume(current, changes),
       });
       await showToast({ style: Toast.Style.Success, title: success });
@@ -273,12 +279,12 @@ export default function Command() {
       await showToast({ style: Toast.Style.Success, title: change.already });
       return;
     }
-    await changeSystem(change.changes, change.message);
+    await changeSystem({ volume, unmute: true }, change.changes, change.message);
   }
 
   async function toggleSystemMute() {
     const muted = !(state?.systemVolume?.muted ?? false);
-    await changeSystem({ muted }, `System volume ${muted ? "muted" : "unmuted"}`);
+    await changeSystem({ muted }, { muted }, `System volume ${muted ? "muted" : "unmuted"}`);
   }
 
   async function removeRule(target: Target) {

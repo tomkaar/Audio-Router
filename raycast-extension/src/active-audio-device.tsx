@@ -164,7 +164,7 @@ export default function Command() {
       return;
     }
     try {
-      await mutate(putDeviceVolume(device.uid, change.changes), {
+      await mutate(putDeviceVolume(device.uid, { volume, unmute: true }), {
         optimisticUpdate: (current) => current && withDevice(current, { ...device, ...change.changes }),
       });
       await showToast({ style: Toast.Style.Success, title: change.message });
