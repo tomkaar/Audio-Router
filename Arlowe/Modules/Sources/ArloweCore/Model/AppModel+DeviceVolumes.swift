@@ -1,4 +1,3 @@
-import ArloweCore
 import Foundation
 
 /// Output devices: one volume-and-mute watcher per connected device (what the API's device list and the panel's
@@ -6,21 +5,21 @@ import Foundation
 extension AppModel {
     /// A connected device's own level, live. nil while its watcher is still resolving it (it would read another
     /// device's level, or nothing), or if it isn't connected.
-    func deviceLevel(uid: String) -> DeviceVolume? {
+    public func deviceLevel(uid: String) -> DeviceVolume? {
         deviceVolumes[uid]?.current.flatMap { $0.deviceUID == uid ? $0 : nil }
     }
 
     /// Changes a connected output's own volume, mute, or both. What's nil stays as it is.
     /// - Parameter unmute: setting a volume should be heard, so also unmute if it's muted. (`muted` wins if given.) A
     ///   device that can't mute never is, so this never fails on one, as `muted: false` would.
-    func changeDeviceLevel(uid: String, volume: Double? = nil, muted: Bool? = nil,
+    public func changeDeviceLevel(uid: String, volume: Double? = nil, muted: Bool? = nil,
                            unmute: Bool = false) throws(DeviceVolumeError) {
         guard let watcher = deviceVolumes[uid] else { throw .noDevice("\(uid) isn't connected") }
         try Self.change(watcher, volume: volume, muted: muted, unmute: unmute)
     }
 
     /// The same for the default output, whichever device that is.
-    func changeSystemLevel(volume: Double? = nil, muted: Bool? = nil, unmute: Bool = false) throws(DeviceVolumeError) {
+    public func changeSystemLevel(volume: Double? = nil, muted: Bool? = nil, unmute: Bool = false) throws(DeviceVolumeError) {
         try Self.change(systemVolume, volume: volume, muted: muted, unmute: unmute)
     }
 
@@ -38,13 +37,13 @@ extension AppModel {
 
     /// The menu bar panel's device slider. Also unmutes a muted device, as macOS's own slider does: dragging and still
     /// hearing nothing would look broken.
-    func setDeviceVolume(_ volume: Double, uid: String) throws(DeviceVolumeError) {
+    public func setDeviceVolume(_ volume: Double, uid: String) throws(DeviceVolumeError) {
         guard deviceLevel(uid: uid) != nil else { throw .noDevice("\(uid) isn't connected") }
         try changeDeviceLevel(uid: uid, volume: min(max(volume, 0), 1), unmute: true)
     }
 
     /// The menu bar panel's mute button next to a device's slider.
-    func toggleDeviceMute(uid: String) throws(DeviceVolumeError) {
+    public func toggleDeviceMute(uid: String) throws(DeviceVolumeError) {
         guard let watcher = deviceVolumes[uid], let level = deviceLevel(uid: uid) else {
             throw .noDevice("\(uid) isn't connected")
         }
@@ -54,7 +53,7 @@ extension AppModel {
 
     /// Makes a connected output the default output, as System Settings ▸ Sound ▸ Output. Rules that follow the default
     /// move with it.
-    func setDefaultOutput(uid: String) throws(DefaultOutputError) {
+    public func setDefaultOutput(uid: String) throws(DefaultOutputError) {
         try devices.setDefaultOutput(uid: uid)
     }
 

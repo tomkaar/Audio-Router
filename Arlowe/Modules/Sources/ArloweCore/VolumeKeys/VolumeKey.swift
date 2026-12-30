@@ -1,11 +1,9 @@
-import ArloweCore
-
 /// The three volume keys (F10/F11/F12, or the speaker keys on the Touch Bar / external keyboards).
-enum VolumeKey: Sendable, CustomStringConvertible {
+public enum VolumeKey: Sendable, CustomStringConvertible {
     case up, down, mute
 
     /// Steps on the scale, as macOS has them: 16 per press, 64 with ⌥⇧ held ("fine" steps).
-    static let steps = 16
+    public static let steps = 16
     static let fineSteps = 64
 
     /// What one press does to a device at `current`, like macOS does it on the default output:
@@ -47,7 +45,7 @@ enum VolumeKey: Sendable, CustomStringConvertible {
         var muted: Bool?
     }
 
-    var description: String {
+    public var description: String {
         switch self {
         case .up: "volume up"
         case .down: "volume down"

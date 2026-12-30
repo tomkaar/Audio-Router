@@ -1,4 +1,3 @@
-import ArloweCore
 import Foundation
 import Observation
 
@@ -22,19 +21,19 @@ import Observation
 /// when the value changes, so the timer doesn't cause reconciles of its own.
 @MainActor
 @Observable
-final class AppModel {
+public final class AppModel {
     /// System Audio Recording, which routing needs.
-    let permission: any AudioCapturePermissionChecking
+    public let permission: any AudioCapturePermissionChecking
     /// The connected devices, under the names the user gave them.
-    let devices: AudioDevices
-    let processes: any ProcessMonitor
-    let store: RulesStore
-    let router: Router
+    public let devices: AudioDevices
+    public let processes: any ProcessMonitor
+    public let store: RulesStore
+    public let router: Router
     /// The default output's own volume and mute (the macOS slider). Not part of routing; the API reads and sets it.
-    @ObservationIgnored let systemVolume: any DeviceVolumeControl
+    @ObservationIgnored public let systemVolume: any DeviceVolumeControl
     /// The active audio device's own volume and mute (phase 10): what the volume keys change while one is set.
     /// Its target follows `store.activeAudioDevice` (see `trackActiveAudioDevice`).
-    @ObservationIgnored let activeDeviceVolume: any DeviceVolumeControl
+    @ObservationIgnored public let activeDeviceVolume: any DeviceVolumeControl
     /// Every connected output device's own volume and mute, by UID: the levels in the API's device list. One watcher
     /// per device (it listens, so changes made anywhere show up live), kept in step with the device list by
     /// `trackDeviceVolumes`. Observed on purpose: a watcher appearing for a newly plugged device must trigger a fresh
@@ -46,22 +45,22 @@ final class AppModel {
     var inputVolumes: [String: any DeviceVolumeControl] = [:]
     @ObservationIgnored let makeInputVolume: @MainActor (String) -> any DeviceVolumeControl
     /// Accessibility, which taking over the volume keys needs (phase 10).
-    let accessibility: any AccessibilityPermissionChecking
+    public let accessibility: any AccessibilityPermissionChecking
     /// Takes the volume keys while an active audio device is set; see `trackVolumeKeys`.
     @ObservationIgnored let keyTap: any VolumeKeyTapping
     /// Our volume overlay, shown on every key we take (macOS doesn't show its own for those).
     @ObservationIgnored let hud: any VolumeHUDPresenting
     /// Whether the volume keys are ours right now, or why not. For the menu and the API.
-    var volumeKeys: VolumeKeysStatus = .off
+    public internal(set) var volumeKeys: VolumeKeysStatus = .off
 
     @ObservationIgnored private var permissionPolling: Task<Void, Never>?
     @ObservationIgnored private(set) var isStarted = false
     /// How many reconciles have run. For tests and logs.
     @ObservationIgnored private(set) var reconcileCount = 0
 
-    /// Everything from outside comes in here, as a protocol: `live` passes the real Mac, tests pass fakes. No
+    /// Everything from outside comes in here, as a protocol: the app passes the real Mac (AppModel+Live), tests pass fakes. No
     /// defaults, so a test that forgets one doesn't compile instead of using the real thing.
-    init(
+    public init(
         permission: any AudioCapturePermissionChecking,
         store: RulesStore,
         devices: any DeviceMonitor,
@@ -104,7 +103,7 @@ final class AppModel {
     /// - Parameters:
     ///   - requestPermission: show the system prompt if never asked. Off under tests.
     ///   - permissionPollInterval: how often to re-read the permission; nil turns polling off (tests).
-    func start(requestPermission: Bool = true, permissionPollInterval: Duration? = .seconds(5)) {
+    public func start(requestPermission: Bool = true, permissionPollInterval: Duration? = .seconds(5)) {
         guard !isStarted else { return }
         isStarted = true
 
@@ -131,7 +130,7 @@ final class AppModel {
     }
 
     /// Stops every route and all listening. Called at quit (via `Shutdown`).
-    func stop() {
+    public func stop() {
         guard isStarted else { return }
         isStarted = false
         permissionPolling?.cancel()

@@ -1,4 +1,3 @@
-import ArloweCore
 import Foundation
 
 /// Volume keys (phase 10): the CGEvent tap, the active audio device it controls, and the HUD it shows. The tap runs
@@ -28,7 +27,7 @@ extension AppModel {
     /// a typo'd UID would otherwise sit there doing nothing. Once set, it stays set through unplugging (the keys go
     /// back to macOS until it returns). Applied at once, so a caller sees the device's volume and the keys' status.
     /// For the API and the menu bar panel.
-    func setActiveAudioDevice(uid: String) throws(VolumeKeysChangeError) {
+    public func setActiveAudioDevice(uid: String) throws(VolumeKeysChangeError) {
         guard let device = devices.device(withUID: uid) else { throw .deviceNotFound(uid) }
         do {
             try store.setActiveAudioDevice(ActiveAudioDevice(deviceUID: device.uid, deviceName: device.systemName))
@@ -42,7 +41,7 @@ extension AppModel {
     }
 
     /// The volume keys are macOS's again (they change the default output). Nothing set: nothing to do.
-    func resetActiveAudioDevice() throws(VolumeKeysChangeError) {
+    public func resetActiveAudioDevice() throws(VolumeKeysChangeError) {
         do {
             try store.setActiveAudioDevice(nil)
         } catch {
@@ -118,11 +117,11 @@ extension AppModel {
 }
 
 /// Why the volume keys' device didn't change.
-enum VolumeKeysChangeError: Error, Equatable, CustomStringConvertible {
+public enum VolumeKeysChangeError: Error, Equatable, CustomStringConvertible {
     case deviceNotFound(String)
     case saveFailed(String)
 
-    var description: String {
+    public var description: String {
         switch self {
         case .deviceNotFound(let uid): "No connected output device with UID \(uid)"
         case .saveFailed(let message): "Couldn't save settings.json: \(message)"
@@ -131,7 +130,7 @@ enum VolumeKeysChangeError: Error, Equatable, CustomStringConvertible {
 }
 
 /// Whether Arlowe Audio Router has the volume keys. "off" unless an active audio device is set.
-enum VolumeKeysStatus: String, Sendable {
+public enum VolumeKeysStatus: String, Sendable {
     /// No active audio device: the keys are macOS's.
     case off
     /// The keys change the active audio device.

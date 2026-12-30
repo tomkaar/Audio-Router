@@ -1,4 +1,3 @@
-import ArloweCore
 import Foundation
 
 /// Changes to a rule and its destinations (the devices an app plays on), shared by the API routes and the menu bar panel
@@ -16,7 +15,7 @@ extension AppModel {
     /// rule gets one, at full volume, named as the running app is.
     /// - Returns: the rule as saved.
     @discardableResult
-    func routeApp(bundleID: String, output: Rule.Output, adding: Bool) throws(RuleChangeError) -> Rule {
+    public func routeApp(bundleID: String, output: Rule.Output, adding: Bool) throws(RuleChangeError) -> Rule {
         try requireConnected(output)
         let appName = processes.app(withBundleID: bundleID)?.name
         var rule: Rule
@@ -39,7 +38,7 @@ extension AppModel {
     /// as they are: what `PUT /v1/rules/{bundleId}` has always done, for clients that only know one device.
     /// - Returns: the rule as saved.
     @discardableResult
-    func setMainDestination(bundleID: String, output: Rule.Output?, appName: String? = nil, volume: Double? = nil,
+    public func setMainDestination(bundleID: String, output: Rule.Output?, appName: String? = nil, volume: Double? = nil,
                             muted: Bool? = nil) throws(RuleChangeError) -> Rule {
         // Only what's asked for now: a rule already on an unplugged device can still change its level.
         if let output { try requireConnected(output) }
@@ -64,7 +63,7 @@ extension AppModel {
     ///   to set. Off (or with `.one`): `ruleNotFound`.
     /// - Returns: the rule as saved.
     @discardableResult
-    func setAppVolume(_ volume: Double, bundleID: String, on target: VolumeTarget = .onlyDevice,
+    public func setAppVolume(_ volume: Double, bundleID: String, on target: VolumeTarget = .onlyDevice,
                       createRule: Bool = false) throws(RuleChangeError) -> Rule {
         guard let key = existingRuleKey(for: bundleID), var rule = store.rules[key] else {
             if case .one = target { throw .ruleNotFound(bundleID) }
@@ -94,7 +93,7 @@ extension AppModel {
     ///   something to mute. Off: `ruleNotFound`.
     /// - Returns: the rule as saved.
     @discardableResult
-    func setAppMuted(_ muted: Bool, bundleID: String, createRule: Bool = false) throws(RuleChangeError) -> Rule {
+    public func setAppMuted(_ muted: Bool, bundleID: String, createRule: Bool = false) throws(RuleChangeError) -> Rule {
         var rule: Rule
         if let key = existingRuleKey(for: bundleID), let existing = store.rules[key] {
             rule = existing
@@ -113,7 +112,7 @@ extension AppModel {
     /// starts at full volume, unmuted. The rule must exist ("also" needs something to add to).
     /// - Returns: the rule as saved.
     @discardableResult
-    func setDestination(bundleID: String, output: Rule.Output, volume: Double? = nil,
+    public func setDestination(bundleID: String, output: Rule.Output, volume: Double? = nil,
                         muted: Bool? = nil) throws(RuleChangeError) -> Rule {
         guard let key = existingRuleKey(for: bundleID), var rule = store.rules[key] else {
             throw .ruleNotFound(bundleID)
@@ -131,7 +130,7 @@ extension AppModel {
 
     /// Stops playing the app on `output`; the others play on. Removing the last one removes the rule. Removing what
     /// isn't there does nothing.
-    func removeDestination(bundleID: String, output: Rule.Output) throws(RuleChangeError) {
+    public func removeDestination(bundleID: String, output: Rule.Output) throws(RuleChangeError) {
         guard let key = existingRuleKey(for: bundleID), var rule = store.rules[key],
               rule.destination(for: output) != nil else { return }
         if rule.remove(output) {
@@ -142,7 +141,7 @@ extension AppModel {
     }
 
     /// Stops routing the app: it plays where macOS sends it again. Removing a rule that isn't there does nothing.
-    func removeRule(bundleID: String) throws(RuleChangeError) {
+    public func removeRule(bundleID: String) throws(RuleChangeError) {
         guard let key = existingRuleKey(for: bundleID) else { return }
         try save { try store.remove(bundleID: key) }
     }
@@ -152,7 +151,7 @@ extension AppModel {
     /// The panel's slider for one device of a routed app, while it's dragged: the app plays at the new level at once,
     /// but settings.json is written only by `saveDestinationVolume` when the drag ends (see `RulesStore.preview`). Unmutes a muted
     /// destination, like the device slider.
-    func setDestinationVolume(_ volume: Double, bundleID: String, output: Rule.Output) throws(RuleChangeError) {
+    public func setDestinationVolume(_ volume: Double, bundleID: String, output: Rule.Output) throws(RuleChangeError) {
         guard let key = existingRuleKey(for: bundleID), let rule = store.rules[key],
               rule.destination(for: output) != nil else {
             throw .destinationNotFound(bundleID, output)
@@ -164,12 +163,12 @@ extension AppModel {
     }
 
     /// The drag ended: writes the level `setDestinationVolume` set.
-    func saveDestinationVolume() throws {
+    public func saveDestinationVolume() throws {
         try store.save()
     }
 
     /// The panel's mute button for one device of a routed app.
-    func toggleDestinationMute(bundleID: String, output: Rule.Output) throws(RuleChangeError) {
+    public func toggleDestinationMute(bundleID: String, output: Rule.Output) throws(RuleChangeError) {
         guard let key = existingRuleKey(for: bundleID), let destination = store.rules[key]?.destination(for: output) else {
             throw .destinationNotFound(bundleID, output)
         }
@@ -177,7 +176,7 @@ extension AppModel {
     }
 
     /// The panel's device checklist: a checked device is removed, an unchecked one added (at full volume).
-    func toggleDestination(bundleID: String, output: Rule.Output) throws(RuleChangeError) {
+    public func toggleDestination(bundleID: String, output: Rule.Output) throws(RuleChangeError) {
         guard let key = existingRuleKey(for: bundleID), let rule = store.rules[key] else {
             throw .ruleNotFound(bundleID)
         }
@@ -206,7 +205,7 @@ extension AppModel {
 }
 
 /// Which of an app's devices a volume change is for.
-enum VolumeTarget: Equatable {
+public enum VolumeTarget: Equatable {
     /// The one device it plays on. With several it's refused: a split like 80/40 was chosen on purpose, so the caller
     /// has to say which, or all.
     case onlyDevice
@@ -215,7 +214,7 @@ enum VolumeTarget: Equatable {
 }
 
 /// Why a change to a rule's destinations didn't happen. The API turns each into its error code.
-enum RuleChangeError: Error, Equatable, CustomStringConvertible {
+public enum RuleChangeError: Error, Equatable, CustomStringConvertible {
     /// No rule for this app (removed from elsewhere, or never made).
     case ruleNotFound(String)
     /// The rule doesn't play on that device (removed from elsewhere while the panel was open).
@@ -228,7 +227,7 @@ enum RuleChangeError: Error, Equatable, CustomStringConvertible {
     case deviceNotFound(String)
     case saveFailed(String)
 
-    var description: String {
+    public var description: String {
         switch self {
         case .ruleNotFound(let bundleID): "No rule for \(bundleID)"
         case .destinationNotFound(let bundleID, let output): "\(bundleID) doesn't play on \(output.description)"

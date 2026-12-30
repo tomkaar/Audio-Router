@@ -4,12 +4,6 @@ import ArloweCore
 import Observation
 import SwiftUI
 
-/// Shows a device's level after a volume key press. A protocol so tests use a fake: a test must never open windows.
-@MainActor
-protocol VolumeHUDPresenting: AnyObject {
-    func show(_ volume: DeviceVolume, at position: VolumeHUDPosition)
-}
-
 /// Our own volume overlay, because taking a volume key from macOS also takes away its overlay (phase 10): without
 /// one, a press gives no feedback at all.
 ///

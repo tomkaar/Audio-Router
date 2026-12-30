@@ -2,68 +2,6 @@ import AppKit
 import ArloweCore
 import CoreGraphics
 
-/// One volume key event, decoded. Key down and key up both arrive; holding a key repeats the key down.
-struct VolumeKeyPress: Equatable, Sendable {
-    let key: VolumeKey
-    let isDown: Bool
-    let isRepeat: Bool
-    /// ⌥⇧ held: quarter steps (1/64), as macOS does.
-    let fine: Bool
-
-    /// Decodes a media key event, or nil for anything that isn't a volume key we should take.
-    ///
-    /// The volume keys don't arrive as key events. They're "system-defined" events (`NX_SYSDEFINED`, type 14) of
-    /// subtype 8 (`NX_SUBTYPE_AUX_CONTROL_BUTTONS`), with everything packed into the event's `data1`
-    /// (<IOKit/hidsystem/ev_keymap.h>):
-    ///
-    ///     bits 16–31  key type: NX_KEYTYPE_SOUND_UP = 0, SOUND_DOWN = 1, MUTE = 7 (others: brightness, play…)
-    ///     bits 8–15   key state: 0x0A down, 0x0B up
-    ///     bit 0       repeat (key held down)
-    ///
-    /// Modifiers: macOS gives some a meaning of their own, which we leave alone by returning nil:
-    /// ⌥ alone opens Sound settings, ⌘ and ⌃ belong to whoever bound them. ⌥⇧ means fine steps; ⇧ alone (macOS:
-    /// the feedback sound) counts as a plain press.
-    init?(data1: Int, flags: CGEventFlags) {
-        let key: VolumeKey
-        switch (data1 >> 16) & 0xFFFF {
-        case 0: key = .up
-        case 1: key = .down
-        case 7: key = .mute
-        default: return nil
-        }
-        let state = (data1 >> 8) & 0xFF
-        guard state == 0x0A || state == 0x0B else { return nil }
-
-        if flags.contains(.maskCommand) || flags.contains(.maskControl) { return nil }
-        let option = flags.contains(.maskAlternate)
-        let shift = flags.contains(.maskShift)
-        if option && !shift { return nil }
-
-        self.init(key: key, isDown: state == 0x0A, isRepeat: data1 & 0x1 != 0, fine: option && shift)
-    }
-
-    init(key: VolumeKey, isDown: Bool, isRepeat: Bool = false, fine: Bool = false) {
-        self.key = key
-        self.isDown = isDown
-        self.isRepeat = isRepeat
-        self.fine = fine
-    }
-}
-
-/// Takes the volume keys away from macOS while running. A protocol so tests use a fake: a test must never install a
-/// real tap (it would take the keys of whoever runs the tests).
-@MainActor
-protocol VolumeKeyTapping: AnyObject {
-    /// Called for every volume key event while running. Return true to take the event (macOS never sees it), false
-    /// to let it through.
-    var handler: (@MainActor (VolumeKeyPress) -> Bool)? { get set }
-    var isRunning: Bool { get }
-    /// Installs the tap. Returns false if macOS refused (no Accessibility, or a stale grant). Idempotent.
-    func start() -> Bool
-    /// Removes the tap: the keys go to macOS again. Idempotent.
-    func stop()
-}
-
 /// The real tap: a `CGEvent` tap on system-defined events.
 ///
 /// - **Where:** `.cgSessionEventTap` (every event of this login session) at `.headInsertEventTap` (before other
@@ -169,4 +107,38 @@ private func volumeKeyTapCallback(
     let decoded = TapEvent(type: type, event: event)
     let take = MainActor.assumeIsolated { tap.shouldTake(decoded) }
     return take ? nil : Unmanaged.passUnretained(event)
+}
+
+extension VolumeKeyPress {
+    /// Decodes a media key event, or nil for anything that isn't a volume key we should take.
+    ///
+    /// The volume keys don't arrive as key events. They're "system-defined" events (`NX_SYSDEFINED`, type 14) of
+    /// subtype 8 (`NX_SUBTYPE_AUX_CONTROL_BUTTONS`), with everything packed into the event's `data1`
+    /// (<IOKit/hidsystem/ev_keymap.h>):
+    ///
+    ///     bits 16–31  key type: NX_KEYTYPE_SOUND_UP = 0, SOUND_DOWN = 1, MUTE = 7 (others: brightness, play…)
+    ///     bits 8–15   key state: 0x0A down, 0x0B up
+    ///     bit 0       repeat (key held down)
+    ///
+    /// Modifiers: macOS gives some a meaning of their own, which we leave alone by returning nil:
+    /// ⌥ alone opens Sound settings, ⌘ and ⌃ belong to whoever bound them. ⌥⇧ means fine steps; ⇧ alone (macOS:
+    /// the feedback sound) counts as a plain press.
+    init?(data1: Int, flags: CGEventFlags) {
+        let key: VolumeKey
+        switch (data1 >> 16) & 0xFFFF {
+        case 0: key = .up
+        case 1: key = .down
+        case 7: key = .mute
+        default: return nil
+        }
+        let state = (data1 >> 8) & 0xFF
+        guard state == 0x0A || state == 0x0B else { return nil }
+
+        if flags.contains(.maskCommand) || flags.contains(.maskControl) { return nil }
+        let option = flags.contains(.maskAlternate)
+        let shift = flags.contains(.maskShift)
+        if option && !shift { return nil }
+
+        self.init(key: key, isDown: state == 0x0A, isRepeat: data1 & 0x1 != 0, fine: option && shift)
+    }
 }

@@ -1,4 +1,3 @@
-import ArloweCore
 import Foundation
 
 /// Per-device user settings saved in settings.json: hide, icon, custom name, and the remembered name of every
@@ -9,7 +8,7 @@ extension AppModel {
     /// Any UID can be hidden, connected or not (hiding is harmless: it only takes a device out of lists); a connected
     /// device's name is remembered so it can be shown again by name while unplugged. Hiding one that's hidden, or
     /// showing one that isn't, changes nothing. For the API and the menu bar panel.
-    func setDeviceHidden(_ hidden: Bool, uid: String) throws {
+    public func setDeviceHidden(_ hidden: Bool, uid: String) throws {
         if hidden {
             try store.hide(HiddenDevice(deviceUID: uid, deviceName: devices.device(withUID: uid)?.systemName))
         } else {
@@ -19,27 +18,27 @@ extension AppModel {
 
     /// Picks the icon the panel shows for a device, or nil for its automatic one (from its transport). Saved in
     /// settings.json with the device's name, when it's connected, so the file says which device it is.
-    func setDeviceIcon(_ icon: DeviceIcon?, uid: String) throws {
+    public func setDeviceIcon(_ icon: DeviceIcon?, uid: String) throws {
         try store.setIcon(icon, deviceUID: uid, deviceName: devices.anyDevice(withUID: uid)?.systemName)
     }
 
     /// Gives a device Arlowe Audio Router's own name, or nil (or blank) for macOS's name again. Saved in settings.json next
     /// to its icon, with macOS's name when it's connected.
-    func setDeviceName(_ name: String?, uid: String) throws {
+    public func setDeviceName(_ name: String?, uid: String) throws {
         try store.setName(name, deviceUID: uid, deviceName: devices.anyDevice(withUID: uid)?.systemName)
     }
 
     /// The name Arlowe Audio Router shows for a device, connected or not: the user's, else macOS's (connected), else
     /// `remembered` (what the caller knows, e.g. a volume reading), else the one settings.json remembers
     /// (`RulesStore.rememberedName`). nil if none is known: callers fall back to the UID.
-    func deviceName(uid: String, remembered: String? = nil) -> String? {
+    public func deviceName(uid: String, remembered: String? = nil) -> String? {
         store.customName(forDeviceUID: uid) ?? devices.anyDevice(withUID: uid)?.name ?? remembered
             ?? store.rememberedName(forDeviceUID: uid)
     }
 
     /// A volume reading under the name Arlowe Audio Router shows (it comes from CoreAudio with macOS's): for the volume
     /// overlay and the API's System Volume.
-    func named(_ volume: DeviceVolume) -> DeviceVolume {
+    public func named(_ volume: DeviceVolume) -> DeviceVolume {
         volume.named(deviceName(uid: volume.deviceUID, remembered: volume.deviceName) ?? volume.deviceName)
     }
 
