@@ -173,8 +173,6 @@ struct NowPlayingRow: View {
     var canNext = true
     /// Whether the progress bar can be clicked or dragged. A page may not allow seeking (an ad, some live streams).
     var canSeek = true
-    /// Muted player: a crossed-out speaker after the title. It's "playing", but nothing is heard.
-    var isMuted = false
     /// How many seconds the player's skip buttons go; nil: it has none, and no button is shown. Podcast apps have them.
     var skipBackward: TimeInterval?
     var skipForward: TimeInterval?
@@ -196,19 +194,10 @@ struct NowPlayingRow: View {
                 .opensPlayer(onOpen, help: openHelp)
             VStack(alignment: .leading, spacing: 2) {
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 4) {
-                        Text(verbatim: session.title.isEmpty ? "Unknown Track" : session.title)
-                            .font(.callout.weight(.medium))
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                        if isMuted {
-                            Image(systemName: "speaker.slash.fill")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                                .help("The tab is muted")
-                                .accessibilityLabel("Muted")
-                        }
-                    }
+                    Text(verbatim: session.title.isEmpty ? "Unknown Track" : session.title)
+                        .font(.callout.weight(.medium))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
                     if !session.artist.isEmpty {
                         Text(verbatim: session.artist)
                             .font(.caption)
