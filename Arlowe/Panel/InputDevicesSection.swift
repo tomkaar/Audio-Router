@@ -20,7 +20,7 @@ struct InputDevicesSection: View {
     /// The input whose name is a text field right now; nil = none. As in Output Devices.
     @State private var renamingUID: String?
 
-    private var monitor: DeviceMonitor { model.devices }
+    private var monitor: AudioDevices { model.devices }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {

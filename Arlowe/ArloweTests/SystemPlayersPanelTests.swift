@@ -26,6 +26,7 @@ import Testing
         })
         return AppModel(permission: AudioCapturePermission(preflight: { 0 }),
                         store: RulesStore(fileURL: folder.appending(path: "settings.json")),
+                        devices: FakeDeviceMonitor(), processes: FakeProcessMonitor(),
                         backend: FakeBackend(), systemVolume: FakeDeviceVolume(),
                         activeDeviceVolume: FakeDeviceVolume(target: nil, current: nil),
                         accessibility: FakeAccessibility().permission(), keyTap: FakeVolumeKeyTap(),

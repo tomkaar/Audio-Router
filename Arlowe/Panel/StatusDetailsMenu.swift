@@ -10,8 +10,8 @@ import SwiftUI
 struct StatusDetailsMenu: View {
     let model: AppModel
 
-    private var deviceMonitor: DeviceMonitor { model.devices }
-    private var processMonitor: ProcessMonitor { model.processes }
+    private var deviceMonitor: AudioDevices { model.devices }
+    private var processMonitor: any ProcessMonitor { model.processes }
 
     var body: some View {
         Menu {

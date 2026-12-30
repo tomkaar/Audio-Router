@@ -1,4 +1,4 @@
-import CoreAudio
+import Darwin
 
 /// The app a process belongs to, as the user sees it: "Safari", `com.apple.Safari`.
 struct AppIdentity: Hashable, Sendable {
@@ -9,7 +9,8 @@ struct AppIdentity: Hashable, Sendable {
 /// One HAL process object, already resolved to the app it belongs to. Built by `ProcessMonitor` from CoreAudio and
 /// the responsible-PID lookup; everything below works on plain values, so tests can make these up.
 struct AudioProcess: Hashable, Sendable {
-    let objectID: AudioObjectID
+    /// CoreAudio's `AudioObjectID`.
+    let objectID: UInt32
     let pid: pid_t
     /// The process's own bundle ID; nil for command-line tools.
     let bundleID: String?
@@ -60,7 +61,7 @@ struct AudioApp: Identifiable, Hashable, Sendable {
     }
 
     /// Process objects for the app's object tap. Empty for most apps.
-    var sharedHelperObjectIDs: [AudioObjectID] {
+    var sharedHelperObjectIDs: [UInt32] {
         members.filter { $0.role == .sharedHelper }.map(\.process.objectID).sorted()
     }
 

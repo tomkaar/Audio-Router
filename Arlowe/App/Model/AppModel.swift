@@ -1,4 +1,3 @@
-import CoreAudio
 import Foundation
 import Observation
 
@@ -24,8 +23,9 @@ import Observation
 @Observable
 final class AppModel {
     let permission: AudioCapturePermission
-    let devices: DeviceMonitor
-    let processes: ProcessMonitor
+    /// The connected devices, under the names the user gave them.
+    let devices: AudioDevices
+    let processes: any ProcessMonitor
     let store: RulesStore
     let router: Router
     /// The default output's own volume and mute (the macOS slider). Not part of routing; the API reads and sets it.
@@ -77,6 +77,8 @@ final class AppModel {
     init(
         permission: AudioCapturePermission = AudioCapturePermission(),
         store: RulesStore = RulesStore(),
+        devices: any DeviceMonitor = CoreAudioDeviceMonitor(),
+        processes: any ProcessMonitor = CoreAudioProcessMonitor(),
         backend: any AudioBackend = CoreAudioBackend(),
         systemVolume: any DeviceVolumeControl = CoreAudioDeviceVolume(target: .systemDefault),
         activeDeviceVolume: any DeviceVolumeControl = CoreAudioDeviceVolume(target: nil),
@@ -89,9 +91,7 @@ final class AppModel {
         deviceVolume: @escaping @MainActor (DeviceVolumeTarget) -> any DeviceVolumeControl = { CoreAudioDeviceVolume(target: $0) },
         inputVolume: @escaping @MainActor (String) -> any DeviceVolumeControl = {
             CoreAudioDeviceVolume(target: .device(uid: $0), scope: .input)
-        },
-        writeDefaultInput: @escaping @MainActor (AudioDeviceID) throws -> Void = DeviceMonitor.writeDefaultInputToHAL,
-        writeDefaultOutput: @escaping @MainActor (AudioDeviceID) throws -> Void = DeviceMonitor.writeDefaultOutputToHAL
+        }
     ) {
         self.hud = hud
         self.media = media
@@ -104,10 +104,9 @@ final class AppModel {
         self.keyTap = keyTap
         self.systemVolume = systemVolume
         self.activeDeviceVolume = activeDeviceVolume
-        // Devices carry the user's names. Read from the store each time, so observers of `devices` see renames too.
-        self.devices = DeviceMonitor(customName: { [store] uid in store.customName(forDeviceUID: uid) },
-                                     writeDefaultInput: writeDefaultInput, writeDefaultOutput: writeDefaultOutput)
-        self.processes = ProcessMonitor()
+        // Read from the store each time, so observers of `devices` see renames too.
+        self.devices = AudioDevices(monitor: devices) { [store] uid in store.customName(forDeviceUID: uid) }
+        self.processes = processes
         self.store = store
         // Learned helpers go straight into the rule. Saving changes `store.rules`, which triggers the next reconcile;
         // that one plans the identical tap (RoutePlan merges the same way), so nothing is rebuilt twice.
@@ -131,7 +130,7 @@ final class AppModel {
         isStarted = true
 
         if requestPermission { permission.requestIfNeeded() }
-        devices.start()
+        devices.monitor.start()
         processes.start()
         Log.app.info("Starting with \(self.store.rules.count) rule(s), permission \(self.permission.status.rawValue, privacy: .public)")
         reconcileAndTrack()
@@ -165,7 +164,7 @@ final class AppModel {
         router.stopAll()
         deviceVolumes = [:]  // dropping the watchers removes their listeners
         inputVolumes = [:]
-        devices.stop()
+        devices.monitor.stop()
         processes.stop()
     }
 

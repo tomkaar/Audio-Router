@@ -1,7 +1,7 @@
 /// Which face Arlowe shows (see `ArloweMood`), for the menu bar icon and the panel header.
 ///
-/// Everything read here is observed (AppModel, DeviceMonitor, ProcessMonitor, Router, the permission, the store and
-/// each device's `CoreAudioDeviceVolume` are all @Observable), so a view that shows `arloweMood` redraws when any of it
+/// Everything read here is observed (AppModel, both monitors, Router, the permission, the store and each
+/// device's `DeviceVolumeControl` are all @Observable), so a view that shows `arloweMood` redraws when any of it
 /// changes: no timer of its own.
 extension AppModel {
     var arloweMood: ArloweMood { ArloweMood.pick(arloweSignals) }

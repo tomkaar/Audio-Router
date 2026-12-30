@@ -51,6 +51,8 @@ struct VolumeKeysModelTests {
         model = AppModel(
             permission: AudioCapturePermission(preflight: { 0 }),
             store: RulesStore(fileURL: folder.appending(path: "settings.json")),
+            devices: FakeDeviceMonitor(),
+            processes: FakeProcessMonitor(),
             backend: FakeBackend(),
             systemVolume: FakeDeviceVolume(),
             activeDeviceVolume: activeVolume,

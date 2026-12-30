@@ -12,7 +12,7 @@ import SwiftUI
 struct StatusMenu: View {
     let model: AppModel
 
-    private var deviceMonitor: DeviceMonitor { model.devices }
+    private var deviceMonitor: AudioDevices { model.devices }
 
     /// Whether Output Devices and Routed Apps are collapsed (their titles were clicked). Remembered; see `Collapsible`.
     @State private var devicesCollapsed = Collapsible.isCollapsed(.outputDevices)

@@ -116,9 +116,9 @@ struct AudioAppGroupingTests {
 }
 
 @MainActor
-struct ProcessMonitorTests {
+struct CoreAudioProcessMonitorTests {
     @Test func startReadsTheProcessListAndExcludesItself() {
-        let monitor = ProcessMonitor()
+        let monitor = CoreAudioProcessMonitor()
         monitor.start()
         defer { monitor.stop() }
 
@@ -130,7 +130,7 @@ struct ProcessMonitorTests {
     }
 
     @Test func stopStopsListening() {
-        let monitor = ProcessMonitor()
+        let monitor = CoreAudioProcessMonitor()
         monitor.start()
         monitor.stop()
         #expect(!monitor.isRunning)
