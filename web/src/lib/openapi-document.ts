@@ -28,17 +28,14 @@ export function documentWithExamples(): Json {
 
       const parameters = [...(item.parameters ?? []), ...(operation.parameters ?? [])].map(resolve)
       let examplePath = path
-      const query = new URLSearchParams()
       for (const p of parameters) {
         if (p.in === "path") examplePath = examplePath.replace(`{${p.name}}`, encodeURIComponent(String(p.example)))
-        if (p.in === "query" && p.example !== undefined) query.set(p.name, String(p.example))
       }
       const body = operation.requestBody?.content?.["application/json"]?.example
       const answer = handleMockRequest(
         method.toUpperCase(),
         examplePath,
         body === undefined ? undefined : JSON.stringify(body),
-        query,
       )
 
       // Only responses written out here; shared ones ($ref, the errors) keep their own example.

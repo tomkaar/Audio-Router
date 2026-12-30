@@ -111,7 +111,7 @@ struct APIRoutesTests {
         _ = try call("PUT", "/v1/rules/com.example.app", body: putBody(speakers.uid, appName: "Example"))
         let json = try #require(try JSONSerialization.jsonObject(with: call("GET", "/v1/state").body) as? [String: Any])
         #expect(Set(json.keys) == ["version", "permission", "devices", "apps", "rules", "systemVolume", "hiddenDevices",
-                                   "settings", "inputDevices", "hiddenInputs", "browserSessions"])
+                                   "settings", "inputDevices", "hiddenInputs"])
         if let input = (json["inputDevices"] as? [[String: Any]])?.first {  // the same shape as an output
             #expect(Set(input.keys) == ["uid", "name", "systemName", "transport", "isDefault", "volume", "muted",
                                         "isHidden"])

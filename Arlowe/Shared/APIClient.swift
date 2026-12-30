@@ -18,7 +18,7 @@ extension API {
 /// `timeout` per read). A command line tool does nothing else while it waits, so that's the simplest correct shape.
 /// Never call it on the app's main actor: the server answers there, so the call would wait for itself.
 ///
-/// Not for event streams (`GET /v1/events`): those never complete. HostBridge shows how to hold one.
+/// Not for event streams (`GET /v1/events`): those never complete.
 struct APIClient: Sendable {
     enum Failure: Error, Equatable, CustomStringConvertible {
         /// No socket file, or nobody listening on it (a stale file left by a crash): the app isn't running.

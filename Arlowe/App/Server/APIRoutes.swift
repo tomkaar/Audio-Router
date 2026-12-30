@@ -23,7 +23,6 @@ import Foundation
 ///                                  show it again
 ///   PUT    /v1/settings            the helper's preferences: body {"showVolumeHUD"?, "volumeHUDPosition"?}
 ///   GET    /v1/events              Server-Sent Events: `state` (the /v1/state JSON) on connect and on every change
-///   GET/PUT/POST /v1/browsers/{id}/… the browser extension's host: see BrowserRoutes.swift
 extension AppModel {
     func handleAPI(_ request: HTTPRequest) -> HTTPResponse {
         // Rows are walked in declaration order; a path matches at most one row. Each closure captures `self`,
@@ -59,10 +58,6 @@ extension AppModel {
             Route("/v1/hidden-inputs/{uid}",
                   put: { _, cap in try self.hideInput(uid: cap("uid")) },
                   delete: { _, cap in try self.showInput(uid: cap("uid")) }),
-
-            Route("/v1/browsers/{id}/{resource}", any: { req, cap in
-                self.handleBrowserAPI(req, id: cap("id"), resource: cap("resource"))
-            }),
 
             Route("/v1/settings", put: { req, _ in
                 try self.putSettings(body: req.body)

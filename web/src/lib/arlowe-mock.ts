@@ -44,9 +44,6 @@ const EARPODS_MIC = "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:2"
 const SPEAKERS = "BuiltInSpeakerDevice"
 const MONITOR = "1E6DD35B-0000-0000-0220-0104B5462778_0C80D020"
 const MIC = "BuiltInMicrophoneDevice"
-// The sample tab's browser. Its commands stream counts as open, so commands and sessions
-// for it are accepted.
-const BROWSER_ID = "5c4b3e2a-0d1f-4c6b-9e8a-7f6d5c4b3a21"
 
 const devices: Array<Device> = [
   { uid: EARPODS, name: "Desk EarPods", systemName: "EarPods", transport: "usb", isDefault: false, volume: 0.5, muted: false, isHidden: false },
@@ -110,28 +107,6 @@ export const sampleState = {
   },
   inputDevices,
   hiddenInputs: [] as Array<unknown>,
-  browserSessions: [
-    {
-      browserId: BROWSER_ID,
-      browserBundleId: "com.google.Chrome",
-      browserName: "Google Chrome",
-      tabId: 12,
-      title: "Self Aware",
-      artist: "Temper City",
-      album: "",
-      artwork: [{ src: "https://lh3.googleusercontent.com/sample-artwork", sizes: "544x544" }],
-      state: "playing",
-      position: 36.2,
-      duration: 181,
-      readAt: 1797962331019,
-      isLive: false,
-      muted: false,
-      canPrevious: true,
-      canNext: true,
-      canSeek: true,
-      url: "https://music.youtube.com/watch?v=dQw4w9WgXcQ",
-    },
-  ],
 }
 
 export interface MockResponse {
@@ -254,7 +229,6 @@ function ruleFrom(bundleId: string, appName: string | undefined, destinations: A
 }
 
 const BUNDLE_ID = /^[A-Za-z0-9._-]+$/
-const BROWSER = /^[A-Za-z0-9-]{1,64}$/
 
 function putRule(bundleId: string, body: string | undefined): MockResponse {
   const put = parseBody(body, '{"deviceUID": "…"}', { deviceUID: "string", followsSystemDefault: "boolean", appName: "string", volume: "number", muted: "boolean" })
@@ -326,49 +300,6 @@ function putDeviceUID(body: string | undefined): string | MockResponse {
   return put.deviceUID
 }
 
-function putSessions(id: string, body: string | undefined): MockResponse {
-  if (id !== BROWSER_ID)
-    return fail(409, "browser_not_connected", `Open GET /v1/browsers/${id}/commands first: sessions belong to a connected browser`)
-  let put: unknown
-  try {
-    put = JSON.parse(body ?? "")
-  } catch {
-    return fail(400, "invalid_body", 'Expected a JSON body like {"sessions": [{"tabId": 1, "title": "…", "state": "playing"}]}')
-  }
-  const sessions = (put as { sessions?: unknown }).sessions
-  if (!Array.isArray(sessions)) return fail(400, "invalid_body", 'Expected a JSON body like {"sessions": [{"tabId": 1, "title": "…", "state": "playing"}]}')
-  if (sessions.length > 100) return fail(400, "too_many_sessions", `At most 100 sessions, got ${sessions.length}`)
-  const tabIds = new Set<number>()
-  for (const s of sessions as Array<Json>) {
-    if (typeof s.tabId !== "number" || typeof s.title !== "string" || typeof s.state !== "string")
-      return fail(400, "invalid_body", "Each session needs tabId, title and state")
-    if (s.state !== "playing" && s.state !== "paused") return fail(400, "invalid_session", `"${s.state}" is not a state (playing, paused)`)
-    for (const key of ["position", "duration", "readAt"]) {
-      const n = s[key]
-      if (n !== undefined && (typeof n !== "number" || n < 0 || !Number.isFinite(n)))
-        return fail(400, "invalid_session", `${key} must be a number, 0 or more`)
-    }
-    if (tabIds.has(s.tabId)) return fail(400, "invalid_session", "Each tabId at most once")
-    tabIds.add(s.tabId)
-  }
-  return empty(204)
-}
-
-function postCommand(id: string, body: string | undefined): MockResponse {
-  const post = parseBody(body, '{"tabId": 12, "command": "playPause"}', { tabId: "number", command: "string", position: "number" })
-  if (isResponse(post)) return post
-  if (typeof post.tabId !== "number" || typeof post.command !== "string")
-    return fail(400, "invalid_body", 'Expected a JSON body like {"tabId": 12, "command": "playPause"}')
-  if (!["playPause", "previous", "next", "seek", "focus"].includes(post.command))
-    return fail(400, "invalid_command", `"${post.command}" is not a command (playPause, previous, next, seek, focus)`)
-  if (post.command === "seek" && !(typeof post.position === "number" && post.position >= 0))
-    return fail(400, "invalid_position", "seek needs a position in seconds, 0 or more")
-  if (id !== BROWSER_ID) return fail(404, "browser_not_found", `No browser connected with ID ${id}`)
-  if (!sampleState.browserSessions.some((s) => s.tabId === post.tabId))
-    return fail(404, "tab_not_found", `That browser has no session for tab ${post.tabId}`)
-  return empty(202)
-}
-
 function hidden(uid: string, list: Array<Device>, otherList: Array<Device>) {
   const device = list.find((d) => d.uid === uid) ?? otherList.find((d) => d.uid === uid)
   return { deviceUID: uid, ...(device && { deviceName: device.name }), isConnected: !!list.find((d) => d.uid === uid) }
@@ -376,9 +307,9 @@ function hidden(uid: string, list: Array<Device>, otherList: Array<Device>) {
 
 /**
  * Answers one request as the app would. `path` is the API path (`/v1/state`), with each
- * segment still percent-encoded; `query` is only read by the browser commands stream.
+ * segment still percent-encoded.
  */
-export function handleMockRequest(method: string, path: string, body?: string, query?: URLSearchParams): MockResponse {
+export function handleMockRequest(method: string, path: string, body?: string): MockResponse {
   let segments: Array<string>
   try {
     segments = path.split("/").filter(Boolean).map(decodeURIComponent)
@@ -507,17 +438,6 @@ export function handleMockRequest(method: string, path: string, body?: string, q
       }
       const { mcp: _ignored, ...flat } = put as typeof put & { mcp?: unknown }
       return ok({ ...sampleState.settings, ...flat, mcp })
-    }
-
-    case resource === "browsers" && segments.length === 4: {
-      if (!BROWSER.test(id)) return fail(400, "invalid_browser_id", `"${id}" is not a browser ID (1–64 letters, digits and '-')`)
-      if (sub === "commands") {
-        if (method === "GET") return sse([["connected", { id, ...(query?.get("name") && { name: query.get("name") }) }]])
-        if (method === "POST") return postCommand(id, body)
-        return methodNotAllowed(["GET", "POST"])
-      }
-      if (sub === "sessions") return method === "PUT" ? putSessions(id, body) : methodNotAllowed(["PUT"])
-      return notFound
     }
 
     case resource === "rules" && (segments.length === 3 || (segments.length === 5 && sub === "destinations")): {

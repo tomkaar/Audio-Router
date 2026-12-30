@@ -6,9 +6,9 @@ import Observation
 /// with them. The menu (and in phase 3 the socket API) read from here.
 ///
 /// **Composition.** Devices, inputs, volume keys, and per-device settings each live in their own extension file
-/// (AppModel+DeviceVolumes, +InputVolumes, +VolumeKeys, +DeviceSettings). Rules, browsers, system players and Arlowe's
-/// mood too (+Rules, +Browsers, +SystemPlayers, +Mood). This file holds the stored properties, lifecycle (start/stop),
-/// Router reconcile, and the HTTP server.
+/// (AppModel+DeviceVolumes, +InputVolumes, +VolumeKeys, +DeviceSettings). Rules, system players and Arlowe's mood
+/// too (+Rules, +SystemPlayers, +Mood). This file holds the stored properties, lifecycle (start/stop), Router
+/// reconcile, and the HTTP server.
 ///
 /// **What triggers a reconcile.** `reconcileAndTrack()` reads every Router input inside `withObservationTracking`, the
 /// mechanism SwiftUI uses to know when to re-render. Any later change to one of those values (a rule saved, a device
@@ -63,9 +63,6 @@ final class AppModel {
     /// What every other app plays, if the user turned that on; see AppModel+SystemPlayers. The panel starts and stops
     /// it, like `media`.
     let systemPlayers: SystemPlayers
-    /// Browsers connected through the extension's native messaging host, and what their tabs play (phase 13). Filled
-    /// by the API (`/v1/browsers/…`, BrowserRoutes.swift); the panel shows them in a later step.
-    let browsers = BrowserSessions()
     /// Whether a newer Arlowe Audio Router is on GitHub, for the panel's notice. Started by the app (not under tests).
     let updates: UpdateChecker
     /// The HTTP API on the Unix socket (routes in Server/APIRoutes.swift). nil when disabled (tests).
@@ -177,7 +174,6 @@ final class AppModel {
         systemPlayers.stop()
         updates.stop()
         stateEvents.finishAll()   // end open event streams cleanly before the server closes their connections
-        browsers.finishAll()      // the browser hosts' commands streams too: they reconnect to the next Arlowe Audio Router
         server?.stop()
         router.stopAll()
         deviceVolumes = [:]  // dropping the watchers removes their listeners

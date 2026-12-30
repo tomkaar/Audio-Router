@@ -32,9 +32,6 @@ tags:
   - name: settings
     x-displayName: Settings
     description: The app's preferences.
-  - name: browsers
-    x-displayName: Browser Extension
-    description: For the browser extension's native messaging host, not for other clients.
 
 paths:
   /v1/state:
@@ -44,7 +41,7 @@ paths:
       summary: Get the state
       description: |
         Everything a client shows, in one response: devices, apps, rules, the system volume, the volume keys'
-        device, hidden devices, settings, inputs and browser tabs.
+        device, hidden devices, settings and inputs.
       responses:
         "200":
           description: The whole state.
@@ -432,88 +429,6 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "500": { $ref: "#/components/responses/Error" }
 
-  /v1/browsers/{id}/commands:
-    parameters:
-      - $ref: "#/components/parameters/BrowserId"
-    get:
-      tags: [browsers]
-      operationId: getBrowserCommands
-      summary: Connect a browser
-      description: |
-        A Server-Sent Events stream: **while it's open, the browser is connected**; when it closes, the browser
-        and its sessions are dropped. `event: connected` comes first, then an `event: command` for each command
-        sent to it. Opening it again with the same ID replaces the old stream and keeps the sessions.
-
-        The playground's mock sends the first event and closes.
-      parameters:
-        - name: bundleID
-          in: query
-          description: The browser app's bundle ID.
-          schema: { type: string }
-          example: com.google.Chrome
-        - name: name
-          in: query
-          description: The browser app's name.
-          schema: { type: string }
-          example: Google Chrome
-      responses:
-        "200":
-          description: The stream.
-          content:
-            text/event-stream:
-              schema: { type: string }
-        "400": { $ref: "#/components/responses/Error" }
-    post:
-      tags: [browsers]
-      operationId: postBrowserCommand
-      summary: Send a command to a tab
-      description: |
-        Arlowe Audio Router passes it to the browser over its commands stream. `focus` brings the tab and its
-        window to the front. `202`: accepted, not done; the tab's next session shows the result.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/BrowserCommand" }
-            example: { tabId: 12, command: seek, position: 60 }
-      responses:
-        "202": { description: Passed on to the browser. }
-        "400": { $ref: "#/components/responses/Error" }
-        "404": { $ref: "#/components/responses/Error" }
-
-  /v1/browsers/{id}/sessions:
-    parameters:
-      - $ref: "#/components/parameters/BrowserId"
-    put:
-      tags: [browsers]
-      operationId: putBrowserSessions
-      summary: Report the tabs
-      description: |
-        **The whole list** every time: a tab left out is gone. Needs the browser's commands stream open. At most
-        100 sessions, each `tabId` once.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/PutBrowserSessions" }
-            example:
-              sessions:
-                - tabId: 12
-                  title: Self Aware
-                  artist: Temper City
-                  state: playing
-                  position: 36.2
-                  duration: 181
-                  readAt: 1797962331019
-                  canPrevious: true
-                  canNext: true
-                  canSeek: true
-                  url: https://music.youtube.com/watch?v=dQw4w9WgXcQ
-      responses:
-        "204": { description: Saved. }
-        "400": { $ref: "#/components/responses/Error" }
-        "409": { $ref: "#/components/responses/Error" }
-
 components:
   parameters:
     BundleId:
@@ -530,13 +445,6 @@ components:
       description: A connected device's `uid`, percent-encoded (UIDs often have `:`, `,` and spaces).
       schema: { type: string }
       example: BuiltInSpeakerDevice
-    BrowserId:
-      name: id
-      in: path
-      required: true
-      description: The host's own ID for the connection, 1–64 letters, digits and `-`.
-      schema: { type: string, pattern: "^[A-Za-z0-9-]{1,64}$" }
-      example: 5c4b3e2a-0d1f-4c6b-9e8a-7f6d5c4b3a21
 
   responses:
     Error:
@@ -554,7 +462,7 @@ components:
 
     State:
       type: object
-      required: [version, permission, devices, apps, rules, hiddenDevices, settings, inputDevices, hiddenInputs, browserSessions]
+      required: [version, permission, devices, apps, rules, hiddenDevices, settings, inputDevices, hiddenInputs]
       properties:
         version: { type: string, description: The app's version. }
         permission: { $ref: "#/components/schemas/Permission" }
@@ -585,10 +493,6 @@ components:
           type: array
           description: Every hidden input, connected or not.
           items: { $ref: "#/components/schemas/HiddenDevice" }
-        browserSessions:
-          type: array
-          description: What browser tabs play, from the browser extension. Empty without it.
-          items: { $ref: "#/components/schemas/BrowserSession" }
 
     Permission:
       type: string
@@ -717,36 +621,6 @@ components:
         adjust: { type: boolean, description: Level tools (set_application_volume, set_application_mute, set_system_volume, set_device_volume). }
         route: { type: boolean, description: Routing tools (set_application_output, clear_application_output, set_default_output). }
 
-    Artwork:
-      type: object
-      required: [src]
-      properties:
-        src: { type: string }
-        sizes: { type: string, example: 300x300 }
-
-    BrowserSession:
-      type: object
-      required: [browserId, tabId, title, artist, album, artwork, state, isLive, muted, canPrevious, canNext, canSeek]
-      properties:
-        browserId: { type: string, description: The connection it came over, one per browser host process. }
-        browserBundleId: { type: string }
-        browserName: { type: string }
-        tabId: { type: integer }
-        title: { type: string }
-        artist: { type: string }
-        album: { type: string }
-        artwork: { type: array, items: { $ref: "#/components/schemas/Artwork" } }
-        state: { type: string, enum: [playing, paused] }
-        position: { type: number, description: Seconds, at `readAt`. }
-        duration: { type: number, description: Seconds. Absent while unknown and for live streams. }
-        readAt: { type: number, description: "When `position` was read, in milliseconds since 1970." }
-        isLive: { type: boolean }
-        muted: { type: boolean }
-        canPrevious: { type: boolean }
-        canNext: { type: boolean }
-        canSeek: { type: boolean }
-        url: { type: string }
-
     PutRule:
       type: object
       properties:
@@ -789,43 +663,6 @@ components:
         observe: { type: boolean }
         adjust: { type: boolean }
         route: { type: boolean }
-
-    PutBrowserSession:
-      type: object
-      required: [tabId, title, state]
-      properties:
-        tabId: { type: integer }
-        title: { type: string }
-        artist: { type: string }
-        album: { type: string }
-        artwork: { type: array, items: { $ref: "#/components/schemas/Artwork" } }
-        state: { type: string, enum: [playing, paused] }
-        position: { type: number, minimum: 0 }
-        duration: { type: number, minimum: 0 }
-        readAt: { type: number, minimum: 0 }
-        isLive: { type: boolean }
-        muted: { type: boolean }
-        canPrevious: { type: boolean }
-        canNext: { type: boolean }
-        canSeek: { type: boolean }
-        url: { type: string }
-
-    PutBrowserSessions:
-      type: object
-      required: [sessions]
-      properties:
-        sessions:
-          type: array
-          maxItems: 100
-          items: { $ref: "#/components/schemas/PutBrowserSession" }
-
-    BrowserCommand:
-      type: object
-      required: [tabId, command]
-      properties:
-        tabId: { type: integer }
-        command: { type: string, enum: [playPause, previous, next, seek, focus] }
-        position: { type: number, minimum: 0, description: Seconds. Needed for `seek`. }
 
     Error:
       type: object

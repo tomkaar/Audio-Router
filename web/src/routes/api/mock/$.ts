@@ -55,7 +55,7 @@ async function handle({ request }: { request: Request }) {
     )
   }
 
-  const answer = handleMockRequest(request.method, path, body, url.searchParams)
+  const answer = handleMockRequest(request.method, path, body)
   return new Response(answer.body ?? null, {
     status: answer.status,
     headers: { ...answer.headers, ...MOCK_HEADERS },

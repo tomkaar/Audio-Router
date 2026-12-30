@@ -1,12 +1,12 @@
 import Darwin
 import Foundation
 
-/// Plain blocking BSD sockets to a Unix domain socket: the client side, for the browser extension's host
-/// (HostBridge.swift), the API client (APIClient.swift) and the server's own "is someone already listening?" check.
+/// Plain blocking BSD sockets to a Unix domain socket: the client side, for the API client (APIClient.swift)
+/// and the server's own "is someone already listening?" check.
 ///
-/// Blocking on purpose: the host runs a few threads that each do one thing (hold the commands stream, send a
-/// request), and a blocking read with a timeout is the simplest way to say that. Never call these on the main actor
-/// of the app: the server answers on the main queue, so a blocking read there would wait for itself.
+/// Blocking on purpose: a blocking read with a timeout is the simplest way to say "wait for an answer". Never
+/// call these on the main actor of the app: the server answers on the main queue, so a blocking read there
+/// would wait for itself.
 enum UnixSocket {
     struct Failure: Error, Equatable, CustomStringConvertible {
         let description: String

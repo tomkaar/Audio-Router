@@ -25,20 +25,8 @@ xcodebuild -project "$PROJECT" -scheme Arlowe -configuration Release \
   -destination 'platform=macOS' -derivedDataPath "$BUILD_DIR" -quiet build
 codesign --verify --strict "$BUILT_APP"
 
-# The running app's process IDs. Not the browser extension's host processes: Chrome starts this same binary for
-# them (see Main.swift), so they're named Arlowe too, but always with a chrome-extension:// argument.
-app_pids() {
-  local pid
-  for pid in $(pgrep -x Arlowe); do
-    ps -o args= -p "$pid" | grep -q 'chrome-extension://' || print "$pid"
-  done
-}
-host_pids() {
-  local pid
-  for pid in $(pgrep -x Arlowe); do
-    ps -o args= -p "$pid" | grep -q 'chrome-extension://' && print "$pid"
-  done
-}
+# The running app's process IDs.
+app_pids() { pgrep -x Arlowe; }
 
 # SIGTERM, not SIGKILL: Arlowe Audio Router turns it into a normal quit (Shutdown.swift), which stops every route and
 # removes the socket. Routed apps fall back to the default output until the new copy starts.
@@ -53,12 +41,6 @@ if [[ -n "$(app_pids)" ]]; then
     print -u2 "Arlowe Audio Router didn't quit within 5 s (paused in the Xcode debugger?). Quit it and run this again."
     exit 1
   fi
-fi
-
-# Browser hosts still run the old binary: stop them, so the extension's next connection starts the new one.
-if [[ -n "$(host_pids)" ]]; then
-  step "Stopping the browser extension's hosts (the extension reconnects to the new copy)"
-  kill -TERM $(host_pids) 2>/dev/null || true
 fi
 
 step "Installing to $INSTALLED_APP"

@@ -1,8 +1,8 @@
 import Foundation
 
 /// The external view of `AppModel`: convert internal state to the API types the clients see (Raycast, the
-/// Chrome extension's host, the `arlowe` CLI, `arlowe mcp` tools). Every field on `API.State` is produced
-/// here, so a wire-shape change lives in one file; `APIRoutes.swift` only dispatches and calls into these.
+/// `arlowe` CLI, `arlowe mcp` tools). Every field on `API.State` is produced here, so a wire-shape change
+/// lives in one file; `APIRoutes.swift` only dispatches and calls into these.
 ///
 /// Projections are read-only `AppModel` methods — they take no parameters they don't get from the model, so
 /// each call compiles its answer from `self.devices`, `self.store`, `self.router`, etc. in one pass.
@@ -26,8 +26,7 @@ extension AppModel {
             hiddenDevices: store.hiddenDevices.map(hiddenDeviceForAPI),
             settings: settingsForAPI(),
             inputDevices: devices.inputDevices.map(inputDeviceForAPI),
-            hiddenInputs: store.hiddenInputs.map(hiddenInputForAPI),
-            browserSessions: browserSessionsForAPI()
+            hiddenInputs: store.hiddenInputs.map(hiddenInputForAPI)
         )
     }
 
@@ -126,20 +125,5 @@ extension AppModel {
 
     static func errorMessage(_ status: RuleStatus?) -> String? {
         if case .error(let message) = status { message } else { nil }
-    }
-
-    func browserSessionsForAPI() -> [API.BrowserSession] {
-        browsers.connected.flatMap { browser in
-            browser.sessions.map { session in
-                API.BrowserSession(
-                    browserId: browser.id, browserBundleId: browser.bundleID, browserName: browser.name,
-                    tabId: session.tabID, title: session.title, artist: session.artist, album: session.album,
-                    artwork: session.artwork.map { API.Artwork(src: $0.src, sizes: $0.sizes) },
-                    state: session.state.rawValue, position: session.position, duration: session.duration,
-                    readAt: session.positionDate.map { ($0.timeIntervalSince1970 * 1000).rounded() },
-                    isLive: session.isLive, muted: session.muted, canPrevious: session.canPrevious,
-                    canNext: session.canNext, canSeek: session.canSeek, url: session.url)
-            }
-        }
     }
 }

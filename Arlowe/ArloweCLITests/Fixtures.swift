@@ -13,7 +13,7 @@ extension API.State {
         API.State(
             version: version, permission: permission, devices: devices, apps: apps, rules: rules,
             systemVolume: systemVolume, activeAudioDevice: activeAudioDevice, hiddenDevices: hiddenDevices,
-            settings: settings, inputDevices: inputDevices, hiddenInputs: hiddenInputs, browserSessions: []
+            settings: settings, inputDevices: inputDevices, hiddenInputs: hiddenInputs
         )
     }
 }

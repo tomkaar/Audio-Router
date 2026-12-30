@@ -14,7 +14,7 @@ Please do not disclose the issue publicly until a fix is released.
 ## What to include
 
 - A description of the issue and the impact you believe it has.
-- The affected component (Arlowe app, `arlowe` CLI, Raycast extension, Chrome extension, web/docs).
+- The affected component (Arlowe app, `arlowe` CLI, Raycast extension, web/docs).
 - Steps to reproduce, or a proof-of-concept.
 - The version or commit SHA you tested.
 
@@ -27,7 +27,7 @@ Only the latest release on `main` is supported. Older releases do not receive se
 In scope:
 
 - The macOS app (`Arlowe/`), the bundled `arlowe` CLI, and the MCP server it ships with.
-- The Raycast extension (`raycast-extension/`) and Chrome extension (`chrome-extension/`).
+- The Raycast extension (`raycast-extension/`).
 - The HTTP API served by the app on `localhost`.
 - The documentation site (`web/`).
 

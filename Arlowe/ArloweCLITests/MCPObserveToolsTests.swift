@@ -45,8 +45,7 @@ struct MCPObserveToolsTests {
             hiddenDevices: [],
             settings: API.Settings(showVolumeHUD: false, volumeHUDPosition: .topRight, mcp: MCPSettings(enabled: true, observe: true)),
             inputDevices: inputDevices,
-            hiddenInputs: [],
-            browserSessions: []
+            hiddenInputs: []
         )
     }
 

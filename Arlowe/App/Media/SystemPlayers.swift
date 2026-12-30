@@ -3,7 +3,7 @@ import Observation
 import Synchronization
 
 /// What every app on this Mac plays, as macOS's own "Now Playing" knows it: the apps that have no provider of their
-/// own (`MediaSessionManager`) and no browser extension (`BrowserSessions`).
+/// own (`MediaSessionManager`).
 ///
 /// It runs the MediaRemote bridge (`MediaRemoteBridgeProcess`) between `start()` and `stop()`, and keeps the last thing
 /// it said. No polling: the bridge prints a line when something changes.

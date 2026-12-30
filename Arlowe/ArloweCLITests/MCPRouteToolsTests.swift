@@ -33,7 +33,7 @@ struct MCPRouteToolsTests {
             version: "0.1.0", permission: "granted", devices: devices, apps: [],
             rules: rules, systemVolume: nil, activeAudioDevice: nil, hiddenDevices: [],
             settings: API.Settings(showVolumeHUD: false, volumeHUDPosition: .topRight, mcp: MCPSettings(enabled: true, route: true)),
-            inputDevices: inputDevices, hiddenInputs: [], browserSessions: []
+            inputDevices: inputDevices, hiddenInputs: []
         )
     }
 

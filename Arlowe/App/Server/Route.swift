@@ -2,8 +2,7 @@ import Foundation
 
 /// One row in the API's route table: a path template, the methods it accepts, and the handler for each.
 /// Paths are REST-style templates with `{name}` capture segments, parsed at init so a typo fails at startup
-/// instead of per-request. The `any:` handler matches any method — used by the browser routes, which do
-/// their own method dispatching inside `handleBrowserAPI`.
+/// instead of per-request.
 ///
 /// Each handler is `throws(APIError)`; the dispatcher catches and converts via `APIError.toHTTPResponse()`,
 /// so handlers never spell out HTTP statuses, error codes, or message prefixes.
@@ -25,15 +24,13 @@ struct Route {
          get: Handler? = nil,
          put: Handler? = nil,
          delete: Handler? = nil,
-         post: Handler? = nil,
-         any: Handler? = nil) {
+         post: Handler? = nil) {
         self.pattern = Self.parse(template)
         var handlers: [String: Handler] = [:]
         if let get { handlers["GET"] = get }
         if let put { handlers["PUT"] = put }
         if let delete { handlers["DELETE"] = delete }
         if let post { handlers["POST"] = post }
-        if let any { handlers["*"] = any }
         precondition(!handlers.isEmpty, "Route \(template) declares no handlers")
         self.handlers = handlers
     }
@@ -76,14 +73,12 @@ struct Route {
         }
     }
 
-    /// The handler for `method`, or the wildcard `any:` handler when no explicit method handler exists.
+    /// The handler for `method`, or nil when the route doesn't accept it.
     func handler(for method: String) -> Handler? {
-        handlers[method] ?? handlers["*"]
+        handlers[method]
     }
 
-    /// Explicitly-declared methods in a stable order (GET, PUT, DELETE, POST). Used for the `Allow` header on
-    /// 405 responses; the wildcard `any:` is excluded so a browser-style catch-all doesn't advertise every
-    /// method.
+    /// Declared methods in a stable order (GET, PUT, DELETE, POST). Used for the `Allow` header on 405 responses.
     var allowedMethods: [String] {
         ["GET", "PUT", "DELETE", "POST"].filter { handlers[$0] != nil }
     }

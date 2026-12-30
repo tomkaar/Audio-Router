@@ -26,10 +26,6 @@ struct StatusMenu: View {
             updateNotice
             NowPlayingSection(media: model.media, otherPlayers: model.shownSystemPlayers,
                               systemPlayers: model.systemPlayers)
-            // One per browser with playing or paused tabs (the extension sends them); none otherwise.
-            ForEach(model.browserGroups) { group in
-                BrowserSection(group: group, model: model)
-            }
             notices
             devicesSection
             InputDevicesSection(model: model)

@@ -112,8 +112,8 @@ struct NowPlayingSection: View {
     }
 }
 
-/// A players section's title: "Currently Playing", or a browser's name. Clickable along its whole width to hide or
-/// show the players. Collapsed, a badge counts them (paused ones too), and the chevron points right instead of down.
+/// The "Currently Playing" section title. Clickable along its whole width to hide or show the players. Collapsed,
+/// a badge counts them (paused ones too), and the chevron points right instead of down.
 struct PlayersHeading: View {
     let title: String
     let count: Int
@@ -154,12 +154,11 @@ extension View {
 }
 
 /// One player: artwork with the app's icon on its corner, then title, artist, the buttons and the progress bar.
-/// Clicking the artwork, the title or the artist opens the player (`onOpen`). Used by Currently Playing and by the
-/// browser sections (a tab is a player too; see `BrowserSection`).
+/// Clicking the artwork, the title or the artist opens the player (`onOpen`).
 struct NowPlayingRow: View {
     let session: MediaSession
     let artwork: NSImage?
-    /// What clicking the cover, title or artist does, for the tooltip: "open Spotify", "show this tab in Google Chrome".
+    /// What clicking the cover, title or artist does, for the tooltip: "open Spotify".
     let openLabel: String
     /// The cover's width and height: the tallest text column of all players (see `NowPlayingSection.coverSize`), so
     /// the cover fills the row and the space around it is the row's padding on every side.
@@ -174,7 +173,7 @@ struct NowPlayingRow: View {
     var canNext = true
     /// Whether the progress bar can be clicked or dragged. A page may not allow seeking (an ad, some live streams).
     var canSeek = true
-    /// A muted browser tab: a crossed-out speaker after the title. It's "playing", but nothing is heard.
+    /// Muted player: a crossed-out speaker after the title. It's "playing", but nothing is heard.
     var isMuted = false
     /// How many seconds the player's skip buttons go; nil: it has none, and no button is shown. Podcast apps have them.
     var skipBackward: TimeInterval?

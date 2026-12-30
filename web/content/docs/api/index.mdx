@@ -65,14 +65,6 @@ A refused request changes nothing, and has this body:
 | 400 | `no_default_output` | There's no default output, for `PUT /v1/system-volume` |
 | 400 | `volume_unsupported` | The device has no volume or mute control |
 | 404 | `rule_not_found` | Adding a device to an app that has no rule |
-| 400 | `invalid_browser_id` | A browser ID isn't 1–64 letters, digits and `-` |
-| 400 | `invalid_session` | A browser session with a wrong `state`, a negative position, or a `tabId` twice |
-| 400 | `too_many_sessions` | More than 100 browser sessions |
-| 409 | `browser_not_connected` | Sessions for a browser whose commands stream isn't open |
-| 400 | `invalid_command` | A browser command other than `playPause`, `previous`, `next`, `seek` or `focus` |
-| 400 | `invalid_position` | `seek` without a `position` of 0 or more |
-| 404 | `browser_not_found` | A command for a browser that isn't connected |
-| 404 | `tab_not_found` | A command for a tab the browser has no session for |
 | 400 | `bad_request` | Malformed HTTP |
 | 404 | `not_found` | No such path |
 | 405 | `method_not_allowed` | The path exists, the method doesn't. The `Allow` header lists the ones that do |

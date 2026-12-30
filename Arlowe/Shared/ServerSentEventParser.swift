@@ -1,9 +1,9 @@
 import Foundation
 
-/// Reads a Server-Sent Events stream (what `GET /v1/events` and `GET /v1/browsers/{id}/commands` send) as it arrives,
-/// in chunks that can end anywhere, even inside a line or a UTF-8 character. In Shared/: the native messaging host
-/// (HostBridge) and `arlowe watch` both read one. The subset the API uses: `event:` and `data:` lines, a blank
-/// line ends an event, lines starting with `:` are comments (the server's keep-alives).
+/// Reads a Server-Sent Events stream (what `GET /v1/events` sends) as it arrives, in chunks that can end
+/// anywhere, even inside a line or a UTF-8 character. In Shared/ so `arlowe watch` reads one too. The subset
+/// the API uses: `event:` and `data:` lines, a blank line ends an event, lines starting with `:` are comments
+/// (the server's keep-alives).
 struct ServerSentEventParser {
     struct Event: Equatable, Sendable {
         let name: String
@@ -29,7 +29,7 @@ struct ServerSentEventParser {
 
     private mutating func take(_ line: String) -> Event? {
         if line.isEmpty {
-            // End of an event: dispatched only if it had data (as browsers do), then reset.
+            // End of an event: dispatched only if it had data, then reset.
             defer { name = ""; dataLines = [] }
             guard !dataLines.isEmpty else { return nil }
             return Event(name: name.isEmpty ? "message" : name, data: dataLines.joined(separator: "\n"))

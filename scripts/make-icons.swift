@@ -1,6 +1,6 @@
-// Makes every icon from one SVG: the app icon, the Raycast extension's icon, the Chrome extension's icons, the
-// rounded icon in the README, and the large PNGs in assets/ (icon-app-rounded.png, icon-app-glyph.png). Rerun it
-// after changing the source SVG, then rebuild what uses the icons.
+// Makes every icon from one SVG: the app icon, the Raycast extension's icon, the rounded icon in the README,
+// and the large PNGs in assets/ (icon-app-rounded.png, icon-app-glyph.png). Rerun it after changing the source
+// SVG, then rebuild what uses the icons.
 //
 //   swift scripts/make-icons.swift [path/to/icon.svg]     (default: assets/icon-app.svg)
 //
@@ -11,7 +11,7 @@
 //   - rounded: the square with rounded corners, edge to edge. For small sizes and the README, where a margin wastes
 //     space.
 //   - macOS grid: Apple's app icon template, a rounded square of 824 px on a 1024 px canvas with a transparent margin
-//     around it, like every other app in the Dock. For the app, Raycast and Chrome's large icon.
+//     around it, like every other app in the Dock. For the app icon and Raycast.
 // macOS draws the SVG itself (NSImage reads SVG), so this needs nothing installed.
 
 import AppKit
@@ -100,12 +100,6 @@ for points in [16, 32, 128, 256, 512] {
 
 // Raycast: one 512 px PNG (package.json "icon").
 try render(macOSGrid, size: 512, to: "raycast-extension/assets/extension-icon.png")
-
-// Chrome: the sizes in public/manifest.json "icons". Chrome wants a margin in the 128 px one, none in the small ones.
-for size in [16, 32, 48] {
-    try render(rounded, size: size, to: "chrome-extension/public/icons/icon-\(size).png")
-}
-try render(macOSGrid, size: 128, to: "chrome-extension/public/icons/icon-128.png")
 
 // Arlowe's moods (menu bar and panel header, see ArloweMood.swift): one image set per mood, the SVG itself rather than
 // PNGs, so it stays sharp at any size ("preserves-vector-representation"). Template images ("template-rendering-intent"):

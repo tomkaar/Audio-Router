@@ -46,7 +46,7 @@ struct MCPAdjustToolsTests {
                 API.SystemVolume(deviceUID: $0.uid, deviceName: $0.name, volume: 0.6, muted: false)
             }, activeAudioDevice: nil, hiddenDevices: [],
             settings: API.Settings(showVolumeHUD: false, volumeHUDPosition: .topRight, mcp: MCPSettings(enabled: true, adjust: true)),
-            inputDevices: inputDevices, hiddenInputs: hiddenInputs, browserSessions: []
+            inputDevices: inputDevices, hiddenInputs: hiddenInputs
         )
     }
 

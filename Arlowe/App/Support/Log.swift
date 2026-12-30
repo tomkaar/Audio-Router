@@ -32,6 +32,4 @@ enum Log {
     /// Currently Playing: Spotify and Music scripts that fail, artwork that can't be loaded, the MediaRemote bridge
     /// (SystemPlayers) stopping or giving up.
     static let media = Logger(subsystem: subsystem, category: "media")
-    /// The browser extension: the native messaging host (a separate process Chrome starts) and its host manifest.
-    static let browser = Logger(subsystem: subsystem, category: "browser")
 }

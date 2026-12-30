@@ -1,5 +1,4 @@
-# Builds Arlowe.app, the Raycast extension and the Chrome extension, tags the commit and publishes a GitHub
-# release.
+# Builds Arlowe.app and the Raycast extension, tags the commit and publishes a GitHub release.
 #
 # First: `cd web && npm run openapi:snapshot v0.1.0`, and commit it (the API file the docs offer for that release).
 # The workflow stops without it; a dry run only warns.
@@ -338,65 +337,9 @@ jobs:
           path: out/*.zip
           if-no-files-found: error
 
-  # The Chrome extension, built to load unpacked (it isn't in the Chrome Web Store). Its ID stays the same in every
-  # build and on every Mac: it comes from the public `key` in public/manifest.json, which Arlowe Audio Router's host file
-  # allows.
-  chrome-extension:
-    needs: prepare
-    runs-on: macos-latest
-    permissions:
-      contents: read
-    env:
-      VERSION: ${{ needs.prepare.outputs.number }}
-    defaults:
-      run:
-        working-directory: chrome-extension
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
-        with:
-          node-version: "26" # the tests and build.ts run as TypeScript through Node's built-in type stripping
-          cache: npm
-          cache-dependency-path: chrome-extension/package-lock.json
-
-      - run: npm ci
-      - run: npm test
-      - run: npm run typecheck
-      - run: npm run build
-
-      # Chrome shows the manifest's version on chrome://extensions: make it the release's (0.2.0 from v0.2.0) instead
-      # of the one committed. Chrome wants 1–4 dot-separated numbers, which the tag check already guarantees.
-      - name: Set version
-        run: |
-          node -e '
-            const fs = require("node:fs");
-            const manifest = JSON.parse(fs.readFileSync("dist/manifest.json", "utf8"));
-            manifest.version = process.env.VERSION;
-            fs.writeFileSync("dist/manifest.json", JSON.stringify(manifest, null, 2) + "\n");
-          '
-          grep '"version"' dist/manifest.json
-
-      - name: Package
-        run: |
-          OUT="$GITHUB_WORKSPACE/out"
-          mkdir -p "$OUT"
-          # A folder inside the zip, ready for chrome://extensions ▸ Load unpacked. Source maps stay out: they're for
-          # debugging a local build.
-          FOLDER="$RUNNER_TEMP/arlowe-audio-router-chrome-extension"
-          rsync -a --exclude '*.map' dist/ "$FOLDER/"
-          # No resource forks or extended attributes: they'd come out as ._ files next to each script.
-          ditto -c -k --norsrc --noextattr --keepParent "$FOLDER" "$OUT/arlowe-audio-router-chrome-extension-$VERSION.zip"
-
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: chrome-extension
-          path: out/*.zip
-          if-no-files-found: error
-
   # Runs only after every build passes, so a failed build never leaves a tag behind.
   release:
-    needs: [prepare, app, extension, chrome-extension]
+    needs: [prepare, app, extension]
     if: ${{ !inputs.dry_run }}
     environment: Production
     runs-on: macos-latest

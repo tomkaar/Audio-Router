@@ -6,9 +6,8 @@ extension AppModel {
     /// The other apps' players to show; none while the setting is off.
     var shownSystemPlayers: [SystemPlayers.Player] {
         guard store.settings.showSystemPlayers else { return [] }
-        // Shown elsewhere already: Spotify and Music by their providers, a browser's tabs by its extension.
-        let elsewhere = media.providerBundleIDs.union(browsers.connected.compactMap(\.bundleID))
-        return SystemPlayers.shown(systemPlayers.players, excluding: elsewhere)
+        // Shown elsewhere already: Spotify and Music by their providers.
+        return SystemPlayers.shown(systemPlayers.players, excluding: media.providerBundleIDs)
     }
 
     /// When the panel opens. It closes with `systemPlayers.stop()`, so nothing is read while nobody looks.
