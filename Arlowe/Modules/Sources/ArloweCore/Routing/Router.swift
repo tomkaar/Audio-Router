@@ -30,7 +30,7 @@ public final class Router {
 
     /// - Parameter learnHelpers: called with owned helper IDs the rule doesn't know yet. The app passes
     ///   `RulesStore.addHelperBundleIDs`; saving changes the rules, which triggers the next reconcile.
-    public init(
+    init(
         backend: any AudioBackend,
         learnHelpers: @escaping @MainActor (_ bundleID: String, _ helperIDs: [String]) -> Void = { _, _ in }
     ) {
@@ -38,7 +38,7 @@ public final class Router {
         self.learnHelpers = learnHelpers
     }
 
-    public func reconcile(_ inputs: RouterInputs) {
+    func reconcile(_ inputs: RouterInputs) {
         let plan = RoutePlan(inputs)
 
         for (bundleID, helperIDs) in plan.helpersToLearn.sorted(by: { $0.key < $1.key }) {
@@ -107,7 +107,7 @@ public final class Router {
     }
 
     /// Stops every route, e.g. at quit. Statuses are left as they were.
-    public func stopAll() {
+    func stopAll() {
         for (key, session) in sessions {
             session.stop()
             Log.routing.info("Stopped \(key.description, privacy: .public)")

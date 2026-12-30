@@ -67,8 +67,7 @@ extension APIServer {
     func activeAudioDeviceForAPI() -> API.ActiveAudioDevice? {
         guard let active = model.store.activeAudioDevice else { return nil }
         let connected = model.devices.device(withUID: active.deviceUID)
-        // Only if it's about this device: right after a change, the volume control may still follow the previous one.
-        let level = model.activeDeviceVolume.current.flatMap { $0.deviceUID == active.deviceUID ? $0 : nil }
+        let level = model.activeDeviceLevel
         return API.ActiveAudioDevice(deviceUID: active.deviceUID,
                                      deviceName: model.deviceName(uid: active.deviceUID, remembered: active.deviceName),
                                      isConnected: connected != nil, volume: level?.volume, muted: level?.muted,
@@ -76,7 +75,7 @@ extension APIServer {
     }
 
     func systemVolumeForAPI() -> API.SystemVolume? {
-        model.systemVolume.current.map(model.named).map {
+        model.systemLevel.map {
             API.SystemVolume(deviceUID: $0.deviceUID, deviceName: $0.deviceName, volume: $0.volume, muted: $0.muted)
         }
     }

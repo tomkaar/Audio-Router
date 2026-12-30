@@ -9,6 +9,15 @@ extension AppModel {
         deviceVolumes[uid]?.current.flatMap { $0.deviceUID == uid ? $0 : nil }
     }
 
+    /// The default output's own level, live, under the name Arlowe Audio Router shows. nil if there's no default output.
+    public var systemLevel: DeviceVolume? { systemVolume.current.map(named) }
+
+    /// The active audio device's own level, live. nil if none is set or it isn't connected, and for the moment after a
+    /// change while the volume control still follows the previous one.
+    public var activeDeviceLevel: DeviceVolume? {
+        activeDeviceVolume.current.flatMap { $0.deviceUID == store.activeAudioDevice?.deviceUID ? $0 : nil }
+    }
+
     /// Changes a connected output's own volume, mute, or both. What's nil stays as it is.
     /// - Parameter unmute: setting a volume should be heard, so also unmute if it's muted. (`muted` wins if given.) A
     ///   device that can't mute never is, so this never fails on one, as `muted: false` would.

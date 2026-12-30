@@ -1,16 +1,16 @@
 /// Everything the Router decides from, as one plain value. Built from the live monitors (step 2.8) or made up in tests.
-public struct RouterInputs: Equatable, Sendable {
-    public var permission: AudioCapturePermissionStatus
-    public var rules: [Rule]
+struct RouterInputs: Equatable, Sendable {
+    var permission: AudioCapturePermissionStatus
+    var rules: [Rule]
     /// UIDs of the output devices connected right now.
-    public var deviceUIDs: Set<String>
+    var deviceUIDs: Set<String>
     /// The system default output right now: where `.systemDefault` rules go.
-    public var defaultOutputUID: String?
+    var defaultOutputUID: String?
     /// Apps with audio processes right now (ProcessMonitor).
-    public var apps: [AudioApp]
+    var apps: [AudioApp]
 
-    public init(permission: AudioCapturePermissionStatus, rules: [Rule], deviceUIDs: Set<String>,
-                defaultOutputUID: String? = nil, apps: [AudioApp]) {
+    init(permission: AudioCapturePermissionStatus, rules: [Rule], deviceUIDs: Set<String>,
+         defaultOutputUID: String? = nil, apps: [AudioApp]) {
         self.permission = permission
         self.rules = rules
         self.deviceUIDs = deviceUIDs

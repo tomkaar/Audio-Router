@@ -3,7 +3,8 @@ import Observation
 
 /// What every way into the app shares, in one object: permission, monitors, rules and the Router, and the wiring that
 /// keeps routes in line with them. The panel (Panel/) and the socket API (Server/) read and change it; it knows about
-/// neither. What only the panel needs (players, updates, the login item) is in `PanelModel`.
+/// neither. They read its parts, and change things only through its actions: whatever changes something in the store, the
+/// Router or the devices is internal to this module. What only the panel needs (players, updates, the login item) is in `PanelModel`.
 ///
 /// **Composition.** Devices, inputs, volume keys, and per-device settings each live in their own extension file
 /// (AppModel+DeviceVolumes, +InputVolumes, +VolumeKeys, +DeviceSettings). Rules and preferences too (+Rules, +Settings).
@@ -29,11 +30,13 @@ public final class AppModel {
     public let processes: any ProcessMonitor
     public let store: RulesStore
     public let router: Router
-    /// The default output's own volume and mute (the macOS slider). Not part of routing; the API reads and sets it.
-    @ObservationIgnored public let systemVolume: any DeviceVolumeControl
+    /// The default output's own volume and mute (the macOS slider). Not part of routing. Read from outside
+    /// as `systemLevel`, changed with `changeSystemLevel`.
+    @ObservationIgnored let systemVolume: any DeviceVolumeControl
     /// The active audio device's own volume and mute (phase 10): what the volume keys change while one is set.
-    /// Its target follows `store.activeAudioDevice` (see `trackActiveAudioDevice`).
-    @ObservationIgnored public let activeDeviceVolume: any DeviceVolumeControl
+    /// Its target follows `store.activeAudioDevice` (see `trackActiveAudioDevice`). Read from
+    /// outside as `activeDeviceLevel`.
+    @ObservationIgnored let activeDeviceVolume: any DeviceVolumeControl
     /// Every connected output device's own volume and mute, by UID: the levels in the API's device list. One watcher
     /// per device (it listens, so changes made anywhere show up live), kept in step with the device list by
     /// `trackDeviceVolumes`. Observed on purpose: a watcher appearing for a newly plugged device must trigger a fresh

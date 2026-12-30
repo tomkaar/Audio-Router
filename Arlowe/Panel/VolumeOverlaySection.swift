@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Show or hide Arlowe's own volume overlay, and where it appears. Mirrors `MCPSection`'s accordion shape:
 /// collapsed by default, with the two settings (`showVolumeHUD`, `volumeHUDPosition`) written through
-/// `RulesStore.setSettings` just like the MCP tier toggles.
+/// `AppModel.changeSettings` just like the MCP tier toggles.
 ///
 /// The Position row dims while the overlay is off, so the picked position stays visible but is clearly inert.
 struct VolumeOverlaySection: View {

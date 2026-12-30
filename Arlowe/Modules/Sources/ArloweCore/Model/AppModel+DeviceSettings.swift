@@ -38,7 +38,7 @@ extension AppModel {
 
     /// A volume reading under the name Arlowe Audio Router shows (it comes from CoreAudio with macOS's): for the volume
     /// overlay and the API's System Volume.
-    public func named(_ volume: DeviceVolume) -> DeviceVolume {
+    func named(_ volume: DeviceVolume) -> DeviceVolume {
         volume.named(deviceName(uid: volume.deviceUID, remembered: volume.deviceName) ?? volume.deviceName)
     }
 

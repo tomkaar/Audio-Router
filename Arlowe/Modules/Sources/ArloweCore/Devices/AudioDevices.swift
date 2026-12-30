@@ -8,11 +8,11 @@ import Foundation
 /// plugged-in device and about a rename (observation tracks every observable property read while a getter runs).
 @MainActor
 public struct AudioDevices {
-    public let monitor: any DeviceMonitor
+    let monitor: any DeviceMonitor
     /// The user's name for a device UID, or nil for macOS's.
-    public let customName: @MainActor (String) -> String?
+    let customName: @MainActor (String) -> String?
 
-    public init(monitor: any DeviceMonitor, customName: @escaping @MainActor (String) -> String?) {
+    init(monitor: any DeviceMonitor, customName: @escaping @MainActor (String) -> String?) {
         self.monitor = monitor
         self.customName = customName
     }
@@ -49,14 +49,14 @@ public struct AudioDevices {
     /// Makes a connected output the default output, as System Settings ▸ Sound ▸ Output does: where every app without a
     /// rule plays, and where rules that follow the default go. `defaultOutputUID` follows at once, and the Router
     /// moves those rules then.
-    public func setDefaultOutput(uid: String) throws(DefaultOutputError) {
+    func setDefaultOutput(uid: String) throws(DefaultOutputError) {
         guard let device = systemDevices.first(where: { $0.uid == uid }) else { throw .notConnected(uid) }
         try monitor.setDefaultOutput(device)
     }
 
     /// Makes a connected input the default input, as System Settings ▸ Sound ▸ Input does: what most apps record
     /// from. `defaultInputUID` follows at once.
-    public func setDefaultInput(uid: String) throws(DefaultInputError) {
+    func setDefaultInput(uid: String) throws(DefaultInputError) {
         guard let device = systemInputDevices.first(where: { $0.uid == uid }) else { throw .notConnected(uid) }
         try monitor.setDefaultInput(device)
     }
