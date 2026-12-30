@@ -122,11 +122,4 @@ enum SetApplicationOutputTool {
             ),
         ]
     )
-
-    static func register(on server: Server, live: MCPLiveContext) async -> Server.ToolRegistration {
-        return await server.addTool(tool, arguments: Arguments.self) { args, _ in
-            if let revoked = live.tierGuard(for: name) { return revoked }
-            return await run(context: live.current, arguments: args)
-        }
-    }
 }

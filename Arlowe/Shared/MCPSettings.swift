@@ -45,6 +45,12 @@ extension MCPSettings {
         [.observe: observe, .adjust: adjust, .route: route]
     }
 
+    /// Whether this settings snapshot grants the given tier. Ignores `enabled` — matching
+    /// `advertisedNames(for:)`'s current behaviour, where `get_permissions` is advertised even when the
+    /// master is off and per-tier tools are gated only by their own flag. The tier guard (not this method)
+    /// is what refuses calls when the master is off.
+    func allows(_ tier: Tier) -> Bool { tiers[tier] ?? false }
+
     enum Tier: String, CaseIterable, Sendable {
         case observe, adjust, route
     }

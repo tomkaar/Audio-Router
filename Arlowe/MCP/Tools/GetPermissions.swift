@@ -23,20 +23,20 @@ enum GetPermissionsTool {
         annotations: [.readOnly, .idempotent]
     )
 
-    static func register(on server: Server, live: MCPLiveContext) async -> Server.ToolRegistration {
-        return await server.addTool(tool) { _, _ in
-            let settings = live.authorizationSettings
-            if let refused = MCPLiveContext.tierGuard(for: name, settings: settings) { return refused }
-            let output = payload(for: settings)
-            let summary = humanSummary(for: settings)
-            let encoded = try JSONEncoder.pretty.encode(output)
-            let json = String(decoding: encoded, as: UTF8.self)
-            let value = try JSONDecoder().decode(Value.self, from: encoded)
-            return CallTool.Result(
-                content: [.text(summary + "\n\n" + json)],
-                structuredContent: value
-            )
-        }
+    /// The tool's handler, extracted so the registry's `.meta` row factory can wire it the same way the
+    /// 17 tier-gated tools wire their `run` through `.args`. Reads `live.authorizationSettings` fresh
+    /// from disk so the returned view of permissions matches what the next `tierGuard` call will see.
+    static func run(live: MCPLiveContext) async throws -> CallTool.Result {
+        let settings = live.authorizationSettings
+        let output = payload(for: settings)
+        let summary = humanSummary(for: settings)
+        let encoded = try JSONEncoder.pretty.encode(output)
+        let json = String(decoding: encoded, as: UTF8.self)
+        let value = try JSONDecoder().decode(Value.self, from: encoded)
+        return CallTool.Result(
+            content: [.text(summary + "\n\n" + json)],
+            structuredContent: value
+        )
     }
 
     /// The structured payload returned from both the tool and tier previews. Shape kept stable: adding fields is OK,

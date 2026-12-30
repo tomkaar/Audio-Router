@@ -10,6 +10,66 @@ import MCP
 /// 16.10 reuses `register(by:on:context:)` to add individual tools during live reconciliation; the one-shot
 /// `register(on:context:)` below is the convenience for startup.
 enum MCPToolRegistry {
+    /// One row in the tool table. The table is the source of truth for which tools exist, what tier gates
+    /// them, and how they're advertised on a `Server`. `tier == nil` means "always-on" — the row is
+    /// advertised whatever the settings. `doc == nil` means the row is a meta tool (today, only
+    /// `get_permissions`) with no per-tool doc page.
+    ///
+    /// Rows are never constructed directly — use `ToolRow.args(...)` for ordinary tools and
+    /// `ToolRow.meta(...)` for meta tools. The factories build the `register` closure that applies the
+    /// tier guard and calls the tool's `run` function; keeping that wiring inside the factory is the
+    /// reason the per-tool `static func register` boilerplate no longer has to exist.
+    struct ToolRow: Sendable {
+        let name: String
+        let tier: MCPSettings.Tier?
+        let tool: Tool
+        let doc: MCPToolDoc?
+        let register: @Sendable (Server, MCPLiveContext) async -> Server.ToolRegistration
+    }
+
+    /// The single source of truth for which tools exist, what tier gates each one, and how each one is
+    /// advertised on a `Server`. Row order is the advertisement order visible to the model through
+    /// `get_permissions`'s `availableTools` field, and asserted by `MCPToolRegistryTests` —
+    /// always-on first, then observe, then adjust, then route. All lookups (`advertisedNames(for:)`,
+    /// `register(by:on:live:)`, `doc(for:)`, `toolDefinition(for:)`, `tier(for:)`) derive from this
+    /// list so a new tool is a single row to add, not five parallel edits.
+    static let table: [ToolRow] = [
+        .meta(tool: GetPermissionsTool.tool, run: GetPermissionsTool.run),
+
+        .noArgs(tier: .observe, tool: GetAudioStateTool.tool, doc: GetAudioStateTool.doc, run: GetAudioStateTool.run),
+        .noArgs(tier: .observe, tool: ListApplicationsTool.tool, doc: ListApplicationsTool.doc, run: ListApplicationsTool.run),
+        .noArgs(tier: .observe, tool: ListAudioDevicesTool.tool, doc: ListAudioDevicesTool.doc, run: ListAudioDevicesTool.run),
+        .noArgs(tier: .observe, tool: ListInputDevicesTool.tool, doc: ListInputDevicesTool.doc, run: ListInputDevicesTool.run),
+        .args(tier: .observe, tool: GetApplicationTool.tool, doc: GetApplicationTool.doc,
+              arguments: GetApplicationTool.Arguments.self, run: GetApplicationTool.run),
+
+        .args(tier: .adjust, tool: SetApplicationVolumeTool.tool, doc: SetApplicationVolumeTool.doc,
+              arguments: SetApplicationVolumeTool.Arguments.self, run: SetApplicationVolumeTool.run),
+        .args(tier: .adjust, tool: SetApplicationMuteTool.tool, doc: SetApplicationMuteTool.doc,
+              arguments: SetApplicationMuteTool.Arguments.self, run: SetApplicationMuteTool.run),
+        .args(tier: .adjust, tool: SetSystemVolumeTool.tool, doc: SetSystemVolumeTool.doc,
+              arguments: SetSystemVolumeTool.Arguments.self, run: SetSystemVolumeTool.run),
+        .args(tier: .adjust, tool: SetDeviceVolumeTool.tool, doc: SetDeviceVolumeTool.doc,
+              arguments: SetDeviceVolumeTool.Arguments.self, run: SetDeviceVolumeTool.run),
+        .args(tier: .adjust, tool: SetInputVolumeTool.tool, doc: SetInputVolumeTool.doc,
+              arguments: SetInputVolumeTool.Arguments.self, run: SetInputVolumeTool.run),
+        .args(tier: .adjust, tool: HideInputTool.tool, doc: HideInputTool.doc,
+              arguments: HideInputTool.Arguments.self, run: HideInputTool.run),
+        .args(tier: .adjust, tool: ShowInputTool.tool, doc: ShowInputTool.doc,
+              arguments: ShowInputTool.Arguments.self, run: ShowInputTool.run),
+        .args(tier: .adjust, tool: RenameDeviceTool.tool, doc: RenameDeviceTool.doc,
+              arguments: RenameDeviceTool.Arguments.self, run: RenameDeviceTool.run),
+
+        .args(tier: .route, tool: SetApplicationOutputTool.tool, doc: SetApplicationOutputTool.doc,
+              arguments: SetApplicationOutputTool.Arguments.self, run: SetApplicationOutputTool.run),
+        .args(tier: .route, tool: ClearApplicationOutputTool.tool, doc: ClearApplicationOutputTool.doc,
+              arguments: ClearApplicationOutputTool.Arguments.self, run: ClearApplicationOutputTool.run),
+        .args(tier: .route, tool: SetDefaultOutputTool.tool, doc: SetDefaultOutputTool.doc,
+              arguments: SetDefaultOutputTool.Arguments.self, run: SetDefaultOutputTool.run),
+        .args(tier: .route, tool: SetDefaultInputTool.tool, doc: SetDefaultInputTool.doc,
+              arguments: SetDefaultInputTool.Arguments.self, run: SetDefaultInputTool.run),
+    ]
+
     /// Advertises tools on `server` based on the tiers in `live.current`. Each tool captures `live` (not a
     /// snapshot), so handlers see the current settings on every call (CWE-367 defence); the per-call tier
     /// guard in `MCPLiveContext.tierGuard` refuses calls to tools whose tier is revoked between
@@ -26,159 +86,116 @@ enum MCPToolRegistry {
         return out
     }
 
-    /// Register one tool by name against a running `Server`. Returns nil when the name has no registered factory
-    /// (unknown — would indicate an advertisedNames vs. factory drift).
+    /// Register one tool by name against a running `Server`. Returns nil when no row with this name is in
+    /// the table — an unknown name, not a drift bug (the table is the one source of truth).
     static func register(by name: String, on server: Server, live: MCPLiveContext) async -> Server.ToolRegistration? {
-        switch name {
-        case GetPermissionsTool.name: return await GetPermissionsTool.register(on: server, live: live)
-        case GetAudioStateTool.name: return await GetAudioStateTool.register(on: server, live: live)
-        case ListApplicationsTool.name: return await ListApplicationsTool.register(on: server, live: live)
-        case ListAudioDevicesTool.name: return await ListAudioDevicesTool.register(on: server, live: live)
-        case ListInputDevicesTool.name: return await ListInputDevicesTool.register(on: server, live: live)
-        case GetApplicationTool.name: return await GetApplicationTool.register(on: server, live: live)
-        case SetApplicationVolumeTool.name: return await SetApplicationVolumeTool.register(on: server, live: live)
-        case SetApplicationMuteTool.name: return await SetApplicationMuteTool.register(on: server, live: live)
-        case SetSystemVolumeTool.name: return await SetSystemVolumeTool.register(on: server, live: live)
-        case SetDeviceVolumeTool.name: return await SetDeviceVolumeTool.register(on: server, live: live)
-        case SetInputVolumeTool.name: return await SetInputVolumeTool.register(on: server, live: live)
-        case HideInputTool.name: return await HideInputTool.register(on: server, live: live)
-        case ShowInputTool.name: return await ShowInputTool.register(on: server, live: live)
-        case RenameDeviceTool.name: return await RenameDeviceTool.register(on: server, live: live)
-        case SetApplicationOutputTool.name: return await SetApplicationOutputTool.register(on: server, live: live)
-        case ClearApplicationOutputTool.name: return await ClearApplicationOutputTool.register(on: server, live: live)
-        case SetDefaultOutputTool.name: return await SetDefaultOutputTool.register(on: server, live: live)
-        case SetDefaultInputTool.name: return await SetDefaultInputTool.register(on: server, live: live)
-        default: return nil
-        }
+        guard let row = table.first(where: { $0.name == name }) else { return nil }
+        return await row.register(server, live)
     }
 
-    /// Every tool name the registry knows, regardless of tier. Used by the docs snapshot (`arlowe mcp dump-tools`)
-    /// to emit every tool's metadata without starting the server. Keep in sync with `register(by:on:context:)`.
-    static let allToolNames: [String] = [
-        GetPermissionsTool.name,
-        GetAudioStateTool.name,
-        ListApplicationsTool.name,
-        ListAudioDevicesTool.name,
-        ListInputDevicesTool.name,
-        GetApplicationTool.name,
-        SetApplicationVolumeTool.name,
-        SetApplicationMuteTool.name,
-        SetSystemVolumeTool.name,
-        SetDeviceVolumeTool.name,
-        SetInputVolumeTool.name,
-        HideInputTool.name,
-        ShowInputTool.name,
-        RenameDeviceTool.name,
-        SetApplicationOutputTool.name,
-        ClearApplicationOutputTool.name,
-        SetDefaultOutputTool.name,
-        SetDefaultInputTool.name,
-    ]
+    /// Every tool name the registry knows, regardless of tier. Used by the docs snapshot
+    /// (`arlowe mcp dump-tools`) to emit every tool's metadata without starting the server.
+    static var allToolNames: [String] { table.map(\.name) }
 
-    /// The rich documentation metadata for one tool (`static let doc: MCPToolDoc`), when the tool defines
-    /// one. Returns nil for a tool without a `doc` yet — `arlowe mcp dump-tools` then emits `doc: null` for
-    /// it, and the docs generator keeps it on the shared tier page until a per-tool doc is written.
-    /// Keep this switch in sync with `toolDefinition(for:)`.
+    /// The rich documentation metadata for one tool, when the tool defines one. Returns nil for a tool
+    /// without a `doc` yet (today: only `get_permissions`) — `arlowe mcp dump-tools` then emits `doc: null`
+    /// for it, and the docs generator keeps it on the shared tier page until a per-tool doc is written.
     static func doc(for name: String) -> MCPToolDoc? {
-        switch name {
-        case GetAudioStateTool.name: return GetAudioStateTool.doc
-        case ListApplicationsTool.name: return ListApplicationsTool.doc
-        case ListAudioDevicesTool.name: return ListAudioDevicesTool.doc
-        case ListInputDevicesTool.name: return ListInputDevicesTool.doc
-        case GetApplicationTool.name: return GetApplicationTool.doc
-        case SetApplicationVolumeTool.name: return SetApplicationVolumeTool.doc
-        case SetApplicationMuteTool.name: return SetApplicationMuteTool.doc
-        case SetSystemVolumeTool.name: return SetSystemVolumeTool.doc
-        case SetDeviceVolumeTool.name: return SetDeviceVolumeTool.doc
-        case SetInputVolumeTool.name: return SetInputVolumeTool.doc
-        case HideInputTool.name: return HideInputTool.doc
-        case ShowInputTool.name: return ShowInputTool.doc
-        case RenameDeviceTool.name: return RenameDeviceTool.doc
-        case SetApplicationOutputTool.name: return SetApplicationOutputTool.doc
-        case ClearApplicationOutputTool.name: return ClearApplicationOutputTool.doc
-        case SetDefaultOutputTool.name: return SetDefaultOutputTool.doc
-        case SetDefaultInputTool.name: return SetDefaultInputTool.doc
-        default: return nil
-        }
+        table.first(where: { $0.name == name })?.doc
     }
 
-    /// The tool definition (name/description/inputSchema/annotations) for one tool, from its `static let tool` —
-    /// no server required. Used by the docs snapshot. Returns nil for an unknown name.
+    /// The tool definition (name/description/inputSchema/annotations) for one tool, from its row's
+    /// `tool: Tool` — no server required. Used by the docs snapshot. Returns nil for an unknown name.
     static func toolDefinition(for name: String) -> Tool? {
-        switch name {
-        case GetPermissionsTool.name: return GetPermissionsTool.tool
-        case GetAudioStateTool.name: return GetAudioStateTool.tool
-        case ListApplicationsTool.name: return ListApplicationsTool.tool
-        case ListAudioDevicesTool.name: return ListAudioDevicesTool.tool
-        case ListInputDevicesTool.name: return ListInputDevicesTool.tool
-        case GetApplicationTool.name: return GetApplicationTool.tool
-        case SetApplicationVolumeTool.name: return SetApplicationVolumeTool.tool
-        case SetApplicationMuteTool.name: return SetApplicationMuteTool.tool
-        case SetSystemVolumeTool.name: return SetSystemVolumeTool.tool
-        case SetDeviceVolumeTool.name: return SetDeviceVolumeTool.tool
-        case SetInputVolumeTool.name: return SetInputVolumeTool.tool
-        case HideInputTool.name: return HideInputTool.tool
-        case ShowInputTool.name: return ShowInputTool.tool
-        case RenameDeviceTool.name: return RenameDeviceTool.tool
-        case SetApplicationOutputTool.name: return SetApplicationOutputTool.tool
-        case ClearApplicationOutputTool.name: return ClearApplicationOutputTool.tool
-        case SetDefaultOutputTool.name: return SetDefaultOutputTool.tool
-        case SetDefaultInputTool.name: return SetDefaultInputTool.tool
-        default: return nil
-        }
+        table.first(where: { $0.name == name })?.tool
     }
 
-    /// Returns "always" for an ungated tool (e.g. `get_permissions`), otherwise the tier name required to advertise
-    /// it ("observe", "adjust", "route"). Derived from `advertisedNames(for:)` so it can't drift from the registry.
+    /// Returns `"always"` for an ungated tool (e.g. `get_permissions`), otherwise the tier name required
+    /// to advertise it (`"observe"`, `"adjust"`, `"route"`), or `"unknown"` for a name not in the table.
+    /// Read directly from the row's `tier` field — no reverse-engineering through `advertisedNames`.
     static func tier(for name: String) -> String {
-        let ungated = advertisedNames(for: MCPSettings(enabled: true))
-        if ungated.contains(name) { return "always" }
-        for tier in MCPSettings.Tier.allCases {
-            var s = MCPSettings(enabled: true)
-            switch tier {
-            case .observe: s.observe = true
-            case .adjust: s.adjust = true
-            case .route: s.route = true
-            }
-            if advertisedNames(for: s).contains(name) { return tier.rawValue }
-        }
-        return "unknown"
+        guard let row = table.first(where: { $0.name == name }) else { return "unknown" }
+        return row.tier?.rawValue ?? "always"
     }
 
-    /// The names of the tools the registry would advertise for a given settings snapshot. Mirrors what `register`
-    /// actually adds to a `Server`; the two grow together as steps 16.7–16.9 land the per-tier tools. Used by
-    /// `get_permissions` to tell the model what's reachable without round-tripping through the SDK's list endpoint.
+    /// The names of the tools the registry would advertise for a given settings snapshot. Mirrors what
+    /// `register` actually adds to a `Server`. Used by `get_permissions` to tell the model what's
+    /// reachable without round-tripping through the SDK's list endpoint. Ignores `settings.enabled` —
+    /// the tier guard refuses calls when the master is off; advertisement itself is per-tier.
     static func advertisedNames(for settings: MCPSettings) -> [String] {
-        var names = [GetPermissionsTool.name]
-        if settings.observe {
-            names.append(contentsOf: [
-                GetAudioStateTool.name,
-                ListApplicationsTool.name,
-                ListAudioDevicesTool.name,
-                ListInputDevicesTool.name,
-                GetApplicationTool.name,
-            ])
+        table.compactMap { row in
+            guard let tier = row.tier else { return row.name }
+            return settings.allows(tier) ? row.name : nil
         }
-        if settings.adjust {
-            names.append(contentsOf: [
-                SetApplicationVolumeTool.name,
-                SetApplicationMuteTool.name,
-                SetSystemVolumeTool.name,
-                SetDeviceVolumeTool.name,
-                SetInputVolumeTool.name,
-                HideInputTool.name,
-                ShowInputTool.name,
-                RenameDeviceTool.name,
-            ])
-        }
-        if settings.route {
-            names.append(contentsOf: [
-                SetApplicationOutputTool.name,
-                ClearApplicationOutputTool.name,
-                SetDefaultOutputTool.name,
-                SetDefaultInputTool.name,
-            ])
-        }
-        return names
+    }
+}
+
+extension MCPToolRegistry.ToolRow {
+    /// Build a row for an ordinary (args-taking, tier-gated or tier-ungated) tool. The row's `register`
+    /// closure handles `addTool` wiring + per-call tier guard + unpacking `live.current` into the
+    /// `MCPToolContext` the tool's `run` expects — mirroring what the per-tool `static func register`
+    /// stanza does today, in one place.
+    static func args<A: Decodable & Sendable>(
+        tier: MCPSettings.Tier?,
+        tool: Tool,
+        doc: MCPToolDoc?,
+        arguments: A.Type,
+        run: @escaping @Sendable (MCPToolContext, A) async -> CallTool.Result
+    ) -> MCPToolRegistry.ToolRow {
+        MCPToolRegistry.ToolRow(
+            name: tool.name,
+            tier: tier,
+            tool: tool,
+            doc: doc,
+            register: { server, live in
+                await server.addTool(tool, arguments: A.self) { args, _ in
+                    if let refused = live.tierGuard(for: tool.name) { return refused }
+                    return await run(live.current, args)
+                }
+            }
+        )
+    }
+
+    /// Build a row for a tier-gated tool that takes no arguments. Four tools fit this shape today —
+    /// `get_audio_state`, `list_applications`, `list_audio_devices`, `list_input_devices` — whose
+    /// `run(context:)` doesn't take an `Arguments` type and whose `addTool` is called without one.
+    static func noArgs(
+        tier: MCPSettings.Tier?,
+        tool: Tool,
+        doc: MCPToolDoc?,
+        run: @escaping @Sendable (MCPToolContext) async -> CallTool.Result
+    ) -> MCPToolRegistry.ToolRow {
+        MCPToolRegistry.ToolRow(
+            name: tool.name,
+            tier: tier,
+            tool: tool,
+            doc: doc,
+            register: { server, live in
+                await server.addTool(tool) { _, _ in
+                    if let refused = live.tierGuard(for: tool.name) { return refused }
+                    return await run(live.current)
+                }
+            }
+        )
+    }
+
+    /// Build a row for a meta tool: no `Arguments`, no per-tool doc, no tier gate at advertisement time.
+    /// The tier guard still runs — it's how the master-off case refuses even `get_permissions`.
+    static func meta(
+        tool: Tool,
+        run: @escaping @Sendable (MCPLiveContext) async throws -> CallTool.Result
+    ) -> MCPToolRegistry.ToolRow {
+        MCPToolRegistry.ToolRow(
+            name: tool.name,
+            tier: nil,
+            tool: tool,
+            doc: nil,
+            register: { server, live in
+                await server.addTool(tool) { _, _ in
+                    if let refused = live.tierGuard(for: tool.name) { return refused }
+                    return try await run(live)
+                }
+            }
+        )
     }
 }

@@ -59,6 +59,11 @@ struct MCPToolRegistryTests {
         #expect(MCPToolRegistry.advertisedNames(for: all).count == 18)
     }
 
+    @Test func tableSelfConsistency() {
+        #expect(MCPToolRegistry.table.count == 18)
+        #expect(MCPToolRegistry.table.allSatisfy { $0.tool.name == $0.name })
+    }
+
     @Test func getPermissionsPayloadReportsCurrentTiers() {
         let settings = MCPSettings(enabled: true, observe: true, adjust: false, route: true)
         let payload = GetPermissionsTool.payload(for: settings)
