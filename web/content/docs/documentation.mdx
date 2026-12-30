@@ -48,7 +48,7 @@ The MDX pages read the snapshots through three components:
 | `<Steps><Step>…</Step></Steps>` | A numbered procedure. One `<Step>` per step. |
 | `<CliCommand name="apps route" />` | One `arlowe` subcommand's help block, from `arlowe-help.json`. |
 | `<MCPTool name="route_app" />` | One MCP tool's signature, from `arlowe-mcp-tools.json`. |
-| `<Scenario>…</Scenario>` | A highlighted inline example — use for short "say you have X, Y happens" vignettes. |
+| `<Scenario title="…" prompt="…" calls={[…]} />` | An "ask your model to do X" example: the prompt to paste, and the tool calls to expect. All three fields are required. See `mcp/examples.mdx`. |
 | `<OpenApiDownload />` | The versioned OpenAPI download button. API page only. |
 | `<ArchitectureDiagram />` | The top-level layer diagram on this page. One site-wide instance. |
 | `<DocsGenerationDiagram />` | The diagram above. One site-wide instance. |
