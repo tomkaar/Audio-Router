@@ -166,18 +166,34 @@ export interface PutSettingsBody {
   volumeHUDPosition?: VolumeHUDPosition;
 }
 
-/**
- * Every field is optional: what's left out keeps its current value. A new rule needs an output: `deviceUID` or
- * `followsSystemDefault: true`, not both.
- */
-export interface PutRuleBody {
-  deviceUID?: string;
-  followsSystemDefault?: boolean;
+/** Where an app plays. An app without a rule gets one. */
+export interface PutAppOutputBody {
+  /** A connected device's UID, or "default" to follow the system default. */
+  device: string;
+  /** Also there: the other devices stay. Left out: only there. */
+  add?: boolean;
+  /** Remembered for when the app isn't running, if the rule has no name yet. */
   appName?: string;
-  /** 0…1; out of range is refused (`invalid_volume`). */
-  volume?: number;
-  /** Independent of `volume`: setting one never changes the other. */
-  muted?: boolean;
+}
+
+/** The app's volume, 0…1; out of range is refused (`invalid_volume`). Also unmutes the app where it's set. */
+export interface PutAppVolumeBody {
+  volume: number;
+  /** One of the devices the app plays on: a UID, or "default". Needed when it plays on several. */
+  device?: string;
+  /** For an app without a rule: make one that follows the system default. */
+  createRule?: boolean;
+  /** The new rule's name. */
+  appName?: string;
+}
+
+/** Mutes or unmutes the app on every device it plays on. */
+export interface PutAppMuteBody {
+  muted: boolean;
+  /** For an app without a rule: make one that follows the system default. */
+  createRule?: boolean;
+  /** The new rule's name. */
+  appName?: string;
 }
 
 /** Both optional and independent. */
@@ -231,8 +247,19 @@ export function getState(options: ClientOptions = {}): Promise<State> {
   return request<State>("GET", "/v1/state", undefined, options);
 }
 
-export function putRule(bundleId: string, body: PutRuleBody, options: ClientOptions = {}): Promise<Rule> {
-  return request<Rule>("PUT", `/v1/rules/${encodeURIComponent(bundleId)}`, body, options);
+/** Plays an app on a device, or with `add` also on it. Resolves with the whole rule, with its status. */
+export function putAppOutput(bundleId: string, body: PutAppOutputBody, options: ClientOptions = {}): Promise<Rule> {
+  return request<Rule>("PUT", `/v1/rules/${encodeURIComponent(bundleId)}/output`, body, options);
+}
+
+/** Sets an app's volume on one of its devices, and unmutes it there. */
+export function putAppVolume(bundleId: string, body: PutAppVolumeBody, options: ClientOptions = {}): Promise<Rule> {
+  return request<Rule>("PUT", `/v1/rules/${encodeURIComponent(bundleId)}/volume`, body, options);
+}
+
+/** Mutes or unmutes an app everywhere it plays. For one of its devices: `putDestination`. */
+export function putAppMute(bundleId: string, body: PutAppMuteBody, options: ClientOptions = {}): Promise<Rule> {
+  return request<Rule>("PUT", `/v1/rules/${encodeURIComponent(bundleId)}/mute`, body, options);
 }
 
 export async function deleteRule(bundleId: string, options: ClientOptions = {}): Promise<void> {
@@ -240,8 +267,8 @@ export async function deleteRule(bundleId: string, options: ClientOptions = {}):
 }
 
 /**
- * Also plays a routed app on another device (added after the others), or changes its level on one it plays on
- * already, the main one included. The rule must exist (`rule_not_found` otherwise).
+ * Changes a routed app's volume and/or mute on one of its devices, the main one included; what's left out keeps its
+ * value. (To add a device: `putAppOutput`.) The rule must exist (`rule_not_found` otherwise).
  */
 export function putDestination(
   bundleId: string,
@@ -261,10 +288,14 @@ export async function deleteDestination(
   await request<undefined>("DELETE", destinationPath(bundleId, destination), undefined, options);
 }
 
+/** How a request body names a destination: the device's UID, or "default". */
+export function deviceParam(destination: DestinationRef): string {
+  return destination === "default" ? "default" : destination.deviceUID;
+}
+
 /** UIDs have colons, commas and spaces ("AppleUSBAudioEngine:Apple, Inc.:EarPods:…"): always encoded. */
 function destinationPath(bundleId: string, destination: DestinationRef): string {
-  const device = destination === "default" ? "default" : encodeURIComponent(destination.deviceUID);
-  return `/v1/rules/${encodeURIComponent(bundleId)}/destinations/${device}`;
+  return `/v1/rules/${encodeURIComponent(bundleId)}/destinations/${encodeURIComponent(deviceParam(destination))}`;
 }
 
 export function putSystemVolume(body: PutSystemVolumeBody, options: ClientOptions = {}): Promise<SystemVolume> {

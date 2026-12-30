@@ -268,8 +268,13 @@ function putRule(bundleId: string, body: string | undefined): MockResponse {
   return ok(ruleFrom(existing?.bundleId ?? bundleId, appName, [main, ...others]))
 }
 
+/** The `appName` of a request body, if it has one. */
+function givenName(put: Json): string | undefined {
+  return typeof put.appName === "string" ? put.appName : undefined
+}
+
 function putAppOutput(bundleId: string, body: string | undefined): MockResponse {
-  const put = parseBody(body, '{"device": "…"}', { device: "string", add: "boolean" })
+  const put = parseBody(body, '{"device": "…"}', { device: "string", add: "boolean", appName: "string" })
   if (isResponse(put)) return put
   const { device } = put
   if (typeof device !== "string") return fail(400, "invalid_body", 'Expected a JSON body like {"device": "…"}')
@@ -286,11 +291,11 @@ function putAppOutput(bundleId: string, body: string | undefined): MockResponse 
   const target = existing ?? destinationFor(where, { volume: from?.volume ?? 1, muted: from?.muted ?? false }, !!app)
   const others = adding ? (rule?.destinations ?? []) : []
   const destinations = existing && adding ? others : [...others, target]
-  return ok(ruleFrom(rule?.bundleId ?? bundleId, rule?.appName ?? app?.name, destinations))
+  return ok(ruleFrom(rule?.bundleId ?? bundleId, rule?.appName ?? givenName(put) ?? app?.name, destinations))
 }
 
 function putAppVolume(bundleId: string, body: string | undefined): MockResponse {
-  const put = parseBody(body, '{"volume": 0.5}', { volume: "number", device: "string", allDevices: "boolean", createRule: "boolean" })
+  const put = parseBody(body, '{"volume": 0.5}', { volume: "number", device: "string", allDevices: "boolean", createRule: "boolean", appName: "string" })
   if (isResponse(put)) return put
   if (typeof put.volume !== "number") return fail(400, "invalid_body", 'Expected a JSON body like {"volume": 0.5}')
   const badVolume = checkVolume(put.volume)
@@ -304,7 +309,7 @@ function putAppVolume(bundleId: string, body: string | undefined): MockResponse 
     if (put.createRule !== true || device !== undefined)
       return fail(404, "rule_not_found", `No rule for ${bundleId}: route it first with PUT /v1/rules/${bundleId}`)
     const app = apps.find((a) => a.bundleId.toLowerCase() === bundleId.toLowerCase())
-    return ok(ruleFrom(bundleId, app?.name, [destinationFor({ followsSystemDefault: true }, { volume, muted: false }, !!app)]))
+    return ok(ruleFrom(bundleId, givenName(put) ?? app?.name, [destinationFor({ followsSystemDefault: true }, { volume, muted: false }, !!app)]))
   }
   const isTarget = (d: Destination) => device === undefined || (device === "default" ? d.followsSystemDefault : d.deviceUID === device)
   if (!rule.destinations.some(isTarget))
@@ -315,7 +320,7 @@ function putAppVolume(bundleId: string, body: string | undefined): MockResponse 
 }
 
 function putAppMute(bundleId: string, body: string | undefined): MockResponse {
-  const put = parseBody(body, '{"muted": true}', { muted: "boolean", createRule: "boolean" })
+  const put = parseBody(body, '{"muted": true}', { muted: "boolean", createRule: "boolean", appName: "string" })
   if (isResponse(put)) return put
   if (typeof put.muted !== "boolean") return fail(400, "invalid_body", 'Expected a JSON body like {"muted": true}')
   const muted = put.muted
@@ -324,7 +329,7 @@ function putAppMute(bundleId: string, body: string | undefined): MockResponse {
   if (put.createRule !== true)
     return fail(404, "rule_not_found", `No rule for ${bundleId}: route it first with PUT /v1/rules/${bundleId}`)
   const app = apps.find((a) => a.bundleId.toLowerCase() === bundleId.toLowerCase())
-  return ok(ruleFrom(bundleId, app?.name, [destinationFor({ followsSystemDefault: true }, { volume: 1, muted }, !!app)]))
+  return ok(ruleFrom(bundleId, givenName(put) ?? app?.name, [destinationFor({ followsSystemDefault: true }, { volume: 1, muted }, !!app)]))
 }
 
 function putDestination(bundleId: string, device: string, body: string | undefined): MockResponse {

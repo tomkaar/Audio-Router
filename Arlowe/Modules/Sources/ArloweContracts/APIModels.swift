@@ -355,10 +355,13 @@ public enum API {
         public let device: String
         /// True: also there, the other devices stay. Left out or false: only there.
         public let add: Bool?
+        /// The name to remember for when the app isn't running. Left out: the running app's. A rule that has one keeps it.
+        public let appName: String?
 
-        public init(device: String, add: Bool?) {
+        public init(device: String, add: Bool?, appName: String? = nil) {
             self.device = device
             self.add = add
+            self.appName = appName
         }
     }
 
@@ -374,12 +377,15 @@ public enum API {
         /// An app without a rule: true makes one that follows the system default, so there's a volume to set.
         /// Left out or false: `rule_not_found`.
         public let createRule: Bool?
+        /// The new rule's name, remembered for when the app isn't running. Left out: the running app's.
+        public let appName: String?
 
-        public init(volume: Double, device: String?, allDevices: Bool?, createRule: Bool?) {
+        public init(volume: Double, device: String?, allDevices: Bool?, createRule: Bool?, appName: String? = nil) {
             self.volume = volume
             self.device = device
             self.allDevices = allDevices
             self.createRule = createRule
+            self.appName = appName
         }
     }
 
@@ -389,10 +395,13 @@ public enum API {
         /// An app without a rule: true makes one that follows the system default, so there's something to mute.
         /// Left out or false: `rule_not_found`.
         public let createRule: Bool?
+        /// The new rule's name, remembered for when the app isn't running. Left out: the running app's.
+        public let appName: String?
 
-        public init(muted: Bool, createRule: Bool?) {
+        public init(muted: Bool, createRule: Bool?, appName: String? = nil) {
             self.muted = muted
             self.createRule = createRule
+            self.appName = appName
         }
     }
 

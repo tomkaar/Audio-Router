@@ -17,7 +17,9 @@ import {
   HelperNotRunningError,
   putActiveAudioDevice,
   putDestination,
-  putRule,
+  putAppMute,
+  putAppOutput,
+  putAppVolume,
   putSystemVolume,
   putDeviceVolume,
   putDeviceName,
@@ -79,22 +81,33 @@ test("getState sends GET /v1/state and returns the parsed body", async () => {
   assert.equal(received.url, "/v1/state");
 });
 
-test("putRule sends JSON with Content-Length (never chunked) to an encoded path", async () => {
+test("putAppOutput sends JSON with Content-Length (never chunked) to an encoded path", async () => {
   const rule = { bundleId: "com.apple.Music", deviceUID: "X", status: "active" };
   const received = await fakeHelper(200, rule);
+  const body = { device: "X", add: true, appName: "Music" };
 
-  assert.deepEqual(await putRule("com.apple.Music", { deviceUID: "X", appName: "Music" }, { socketPath }), rule);
+  assert.deepEqual(await putAppOutput("com.apple.Music", body, { socketPath }), rule);
   assert.equal(received.method, "PUT");
-  assert.equal(received.url, "/v1/rules/com.apple.Music");
-  assert.deepEqual(JSON.parse(received.body), { deviceUID: "X", appName: "Music" });
+  assert.equal(received.url, "/v1/rules/com.apple.Music/output");
+  assert.deepEqual(JSON.parse(received.body), body);
   assert.equal(received.headers["content-length"], String(Buffer.byteLength(received.body)));
   assert.equal(received.headers["transfer-encoding"], undefined);
 });
 
-test("putRule with only a volume sends only the volume", async () => {
-  const received = await fakeHelper(200, { bundleId: "com.apple.Music", deviceUID: "X", volume: 0.4, status: "active" });
-  await putRule("com.apple.Music", { volume: 0.4 }, { socketPath });
-  assert.deepEqual(JSON.parse(received.body), { volume: 0.4 });
+test("putAppVolume sends PUT /v1/rules/{bundleId}/volume with only what's given", async () => {
+  const received = await fakeHelper(200, { bundleId: "com.apple.Music", volume: 0.4, status: "active" });
+  await putAppVolume("com.apple.Music", { volume: 0.4, device: "default" }, { socketPath });
+  assert.equal(received.method, "PUT");
+  assert.equal(received.url, "/v1/rules/com.apple.Music/volume");
+  assert.deepEqual(JSON.parse(received.body), { volume: 0.4, device: "default" });
+});
+
+test("putAppMute sends PUT /v1/rules/{bundleId}/mute", async () => {
+  const received = await fakeHelper(200, { bundleId: "com.apple.Music", muted: true, status: "active" });
+  await putAppMute("com.apple.Music", { muted: true, createRule: true, appName: "Music" }, { socketPath });
+  assert.equal(received.method, "PUT");
+  assert.equal(received.url, "/v1/rules/com.apple.Music/mute");
+  assert.deepEqual(JSON.parse(received.body), { muted: true, createRule: true, appName: "Music" });
 });
 
 test("putSystemVolume sends PUT /v1/system-volume with only what's given", async () => {
@@ -221,7 +234,7 @@ test("deleteRule resolves on 204 with no body", async () => {
 
 test("an error envelope becomes an ApiError with status, code and message", async () => {
   await fakeHelper(400, { error: { code: "device_not_found", message: "No connected output device with UID X" } });
-  await assert.rejects(putRule("com.apple.Music", { deviceUID: "X" }, { socketPath }), (error: unknown) => {
+  await assert.rejects(putAppOutput("com.apple.Music", { device: "X" }, { socketPath }), (error: unknown) => {
     assert.ok(error instanceof ApiError);
     assert.equal(error.status, 400);
     assert.equal(error.code, "device_not_found");

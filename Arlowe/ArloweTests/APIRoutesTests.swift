@@ -204,6 +204,23 @@ struct APIRoutesTests {
         #expect(try call("DELETE", destinationPath("com.example.app", speakers.uid)).status == .noContent)
     }
 
+    // MARK: appName: apps that aren't running
+
+    /// A client that knows the app's name (Raycast lists installed apps) gives it along: nothing here runs to ask.
+    @Test(arguments: [("output", #"{"device":"default","add":true,"appName":"Example"}"#),
+                      ("volume", #"{"volume":0.5,"createRule":true,"appName":"Example"}"#),
+                      ("mute", #"{"muted":true,"createRule":true,"appName":"Example"}"#)])
+    func aNewRuleRemembersTheGivenName(request: String, body: String) throws {
+        let rule = try decode(API.Rule.self, call("PUT", "/v1/rules/com.example.off/\(request)", body: body))
+        #expect(rule.appName == "Example")
+        #expect(model.store.rules["com.example.off"]?.appName == "Example")
+
+        // Once it has a name, it keeps it.
+        let again = body.replacingOccurrences(of: "Example", with: "Other")
+        #expect(try call("PUT", "/v1/rules/com.example.off/\(request)", body: again).status == .ok)
+        #expect(model.store.rules["com.example.off"]?.appName == "Example")
+    }
+
     // MARK: PUT /v1/rules/{bundleId}/output
 
     private func putAppOutput(_ body: String, bundleID: String = "com.example.app") throws -> HTTPResponse {

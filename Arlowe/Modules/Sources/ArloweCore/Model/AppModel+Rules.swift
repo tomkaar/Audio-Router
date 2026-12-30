@@ -12,12 +12,15 @@ extension AppModel {
     }
 
     /// Plays the app on `output`: only there, or with `adding` also there. The device must be connected. An app without a
-    /// rule gets one, at full volume, named as the running app is.
+    /// rule gets one, at full volume.
+    /// - Parameter appName: the name to remember for when the app isn't running, if the rule has none.
+    ///   nil: the running app's.
     /// - Returns: the rule as saved.
     @discardableResult
-    public func routeApp(bundleID: String, output: Rule.Output, adding: Bool) throws(RuleChangeError) -> Rule {
+    public func routeApp(bundleID: String, output: Rule.Output, adding: Bool,
+                         appName: String? = nil) throws(RuleChangeError) -> Rule {
         try requireConnected(output)
-        let appName = processes.app(withBundleID: bundleID)?.name
+        let appName = appName ?? processes.app(withBundleID: bundleID)?.name
         var rule: Rule
         if let key = existingRuleKey(for: bundleID), let existing = store.rules[key] {
             rule = existing
@@ -61,15 +64,16 @@ extension AppModel {
     /// Sets the app's volume on the devices `target` names, in one change, and unmutes it there.
     /// - Parameter createRule: for an app without a rule, make one that follows the system default, so there is a volume
     ///   to set. Off (or with `.one`): `ruleNotFound`.
+    /// - Parameter appName: the new rule's name, as in `routeApp`.
     /// - Returns: the rule as saved.
     @discardableResult
     public func setAppVolume(_ volume: Double, bundleID: String, on target: VolumeTarget = .onlyDevice,
-                      createRule: Bool = false) throws(RuleChangeError) -> Rule {
+                             createRule: Bool = false, appName: String? = nil) throws(RuleChangeError) -> Rule {
         guard let key = existingRuleKey(for: bundleID), var rule = store.rules[key] else {
             if case .one = target { throw .ruleNotFound(bundleID) }
             guard createRule else { throw .ruleNotFound(bundleID) }
             let rule = Rule(bundleID: bundleID, output: .systemDefault,
-                            appName: processes.app(withBundleID: bundleID)?.name, volume: volume)
+                            appName: appName ?? processes.app(withBundleID: bundleID)?.name, volume: volume)
             try save { try store.upsert(rule) }
             return rule
         }
@@ -91,16 +95,18 @@ extension AppModel {
     /// halfway. Its volumes stay as they are. (One device only: `setDestination`.)
     /// - Parameter createRule: for an app without a rule, make one that follows the system default, so there is
     ///   something to mute. Off: `ruleNotFound`.
+    /// - Parameter appName: the new rule's name, as in `routeApp`.
     /// - Returns: the rule as saved.
     @discardableResult
-    public func setAppMuted(_ muted: Bool, bundleID: String, createRule: Bool = false) throws(RuleChangeError) -> Rule {
+    public func setAppMuted(_ muted: Bool, bundleID: String, createRule: Bool = false,
+                            appName: String? = nil) throws(RuleChangeError) -> Rule {
         var rule: Rule
         if let key = existingRuleKey(for: bundleID), let existing = store.rules[key] {
             rule = existing
             rule.setMuted(muted)
         } else if createRule {
             rule = Rule(bundleID: bundleID, output: .systemDefault,
-                        appName: processes.app(withBundleID: bundleID)?.name, muted: muted)
+                        appName: appName ?? processes.app(withBundleID: bundleID)?.name, muted: muted)
         } else {
             throw .ruleNotFound(bundleID)
         }

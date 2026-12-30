@@ -10,12 +10,12 @@ import Foundation
 ///                                  body {"deviceUID"? | "followsSystemDefault"?, "appName"?, "volume"?, "muted"?}
 ///   DELETE /v1/rules/{bundleId}    stop routing it (the app follows the system default again)
 ///   PUT    /v1/rules/{bundleId}/output
-///                                  play the app only on that device, or with add also there: body {"device", "add"?}
+///                                  play the app only on that device, or with add also there: body {"device", "add"?, "appName"?}
 ///   PUT    /v1/rules/{bundleId}/volume
 ///                                  set the app's volume, and unmute it:
-///                                  body {"volume", "device"? | "allDevices"?, "createRule"?}
+///                                  body {"volume", "device"? | "allDevices"?, "createRule"?, "appName"?}
 ///   PUT    /v1/rules/{bundleId}/mute
-///                                  mute or unmute the app on every device it plays on: body {"muted", "createRule"?}
+///                                  mute or unmute the app on every device it plays on: body {"muted", "createRule"?, "appName"?}
 ///   PUT    /v1/rules/{bundleId}/destinations/{deviceUID | default}
 ///                                  also play the app on that device, or change its level there: body {"volume"?, "muted"?}
 ///   DELETE /v1/rules/{bundleId}/destinations/{deviceUID | default}
@@ -346,7 +346,8 @@ extension APIServer {
         let output = try Self.output(put.device)
         let rule: Rule
         do {
-            rule = try model.routeApp(bundleID: bundleID, output: output, adding: put.add ?? false)
+            rule = try model.routeApp(bundleID: bundleID, output: output, adding: put.add ?? false,
+                                      appName: put.appName)
         } catch {
             throw APIError.from(error, bundleID: bundleID)
         }
@@ -367,7 +368,8 @@ extension APIServer {
         }
         let rule: Rule
         do {
-            rule = try model.setAppVolume(put.volume, bundleID: bundleID, on: target, createRule: put.createRule ?? false)
+            rule = try model.setAppVolume(put.volume, bundleID: bundleID, on: target, createRule: put.createRule ?? false,
+                                          appName: put.appName)
         } catch {
             throw APIError.from(error, bundleID: bundleID)
         }
@@ -380,7 +382,8 @@ extension APIServer {
         let put: API.PutAppMute = try Self.decodeBody(body, example: #"{"muted": true}"#)
         let rule: Rule
         do {
-            rule = try model.setAppMuted(put.muted, bundleID: bundleID, createRule: put.createRule ?? false)
+            rule = try model.setAppMuted(put.muted, bundleID: bundleID, createRule: put.createRule ?? false,
+                                         appName: put.appName)
         } catch {
             throw APIError.from(error, bundleID: bundleID)
         }

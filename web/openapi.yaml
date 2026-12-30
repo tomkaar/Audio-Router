@@ -728,6 +728,7 @@ components:
       properties:
         device: { type: string, description: "A connected output's `uid`, or `default` to follow the system default." }
         add: { type: boolean, description: "Also play there, and keep the other devices. Default: `false`." }
+        appName: { type: string, description: "Remembered for when the app isn't running, if the rule has no name yet. Default: the running app's." }
 
     PutAppVolume:
       type: object
@@ -737,6 +738,7 @@ components:
         device: { type: string, description: "One of the devices the app plays on: its `uid`, or `default` for the system default. Not with `allDevices`." }
         allDevices: { type: boolean, description: "Every device the app plays on. Default: `false`." }
         createRule: { type: boolean, description: "Make a rule that follows the system default if the app has none. Default: `false`." }
+        appName: { type: string, description: "The new rule's name, remembered for when the app isn't running. Default: the running app's." }
 
     PutAppMute:
       type: object
@@ -744,6 +746,7 @@ components:
       properties:
         muted: { type: boolean }
         createRule: { type: boolean, description: "Make a rule that follows the system default if the app has none. Default: `false`." }
+        appName: { type: string, description: "The new rule's name, remembered for when the app isn't running. Default: the running app's." }
 
     PutOutputVolume:
       type: object

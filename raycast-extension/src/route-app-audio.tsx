@@ -19,9 +19,13 @@ import {
   deleteDestination,
   deleteRule,
   Destination,
+  DestinationRef,
+  deviceParam,
   Permission,
+  putAppMute,
+  putAppOutput,
+  putAppVolume,
   putDestination,
-  putRule,
   putSystemVolume,
   Rule,
 } from "./api";
@@ -120,49 +124,38 @@ export default function Command() {
   async function toggleOutput(target: Target, output: Output) {
     const ref = refOfOutput(output);
     const destination = target.rule?.destinations.find((d) => isSameDestination(d, ref));
-    if (!target.rule) await route(target, output);
-    else if (destination) await stopRouting(target, destination);
-    else await alsoRoute(target, output);
+    if (destination) await stopRouting(target, destination);
+    else await route(target, output);
   }
 
-  /** Gives an app without a rule its first device. */
+  /**
+   * Plays the app on `output` too, at full volume: after its other devices, or as its first one (a new rule). Always
+   * "add", also for an app without a rule: if it got one elsewhere a moment ago, its devices stay.
+   */
   async function route(target: Target, output: Output) {
     const where = output === "system-default" ? "the system default" : output.name;
-    const toast = await showToast({ style: Toast.Style.Animated, title: `Routing ${target.name} to ${where}…` });
-    const body =
-      output === "system-default"
-        ? { followsSystemDefault: true, appName: target.name }
-        : { deviceUID: output.uid, appName: target.name };
-    try {
-      const rule: Rule = await mutate(putRule(target.bundleId, body), {
-        optimisticUpdate: (current) => current && withRule(current, target.bundleId, target.name, output),
-      });
-      toast.style = Toast.Style.Success;
-      toast.title = `${target.name} → ${where}`;
-      toast.message = statusTag(rule.status).label;
-    } catch (error) {
-      toast.style = Toast.Style.Failure;
-      toast.title = `Couldn't route ${target.name}`;
-      toast.message = messageOf(error);
-    }
-  }
-
-  /** Also plays a routed app on `output`, after its other devices, at full volume. */
-  async function alsoRoute(target: Target, output: Output) {
-    const where = output === "system-default" ? "the system default" : output.name;
     const ref = refOfOutput(output);
-    const toast = await showToast({ style: Toast.Style.Animated, title: `Also routing ${target.name} to ${where}…` });
+    const also = target.rule !== undefined;
+    const toast = await showToast({
+      style: Toast.Style.Animated,
+      title: `${also ? "Also routing" : "Routing"} ${target.name} to ${where}…`,
+    });
     try {
-      const rule: Rule = await mutate(putDestination(target.bundleId, ref), {
-        optimisticUpdate: (current) => current && withDestination(current, target.bundleId, ref),
+      const body = { device: deviceParam(ref), add: true, appName: target.name };
+      const rule: Rule = await mutate(putAppOutput(target.bundleId, body), {
+        optimisticUpdate: (current) =>
+          current &&
+          (also
+            ? withDestination(current, target.bundleId, ref)
+            : withRule(current, target.bundleId, target.name, output)),
       });
       const added = rule.destinations.find((d) => isSameDestination(d, ref));
       toast.style = Toast.Style.Success;
-      toast.title = `${target.name} also plays on ${where}`;
-      toast.message = added ? statusTag(added.status, true).label : undefined;
+      toast.title = also ? `${target.name} also plays on ${where}` : `${target.name} → ${where}`;
+      toast.message = added ? statusTag(added.status, also).label : undefined;
     } catch (error) {
       toast.style = Toast.Style.Failure;
-      toast.title = `Couldn't also route ${target.name}`;
+      toast.title = `Couldn't ${also ? "also route" : "route"} ${target.name}`;
       toast.message = messageOf(error);
     }
   }
@@ -190,25 +183,24 @@ export default function Command() {
   }
 
   /**
-   * Sends volume/mute changes for a target. With a rule: only those fields, for the row's device; the helper keeps
-   * the device (even an unplugged one) and fades that route, the others untouched. Without one: a rule that follows
-   * the system default, so the app stays where it was playing, now on a tap.
+   * Shows `changes` on the row at once, while `request` makes them for real. With a rule they're about the row's device;
+   * without one the app gets a rule that follows the system default (`createRule`), so it stays where it was playing.
    */
-  async function changeLevel(target: Target, changes: { volume?: number; muted?: boolean }, success: string) {
-    const destination = target.destination ?? target.rule?.destinations[0];
+  async function changeLevel(
+    target: Target,
+    request: Promise<Rule>,
+    changes: { volume?: number; muted?: boolean },
+    success: string,
+  ) {
+    const ref = refOfTarget(target);
     try {
-      if (target.rule && destination) {
-        const ref = refOf(destination);
-        await mutate(putDestination(target.bundleId, ref, changes), {
-          optimisticUpdate: (current) => current && withDestination(current, target.bundleId, ref, changes),
-        });
-      } else {
-        await mutate(putRule(target.bundleId, { followsSystemDefault: true, appName: target.name, ...changes }), {
-          optimisticUpdate: (current) =>
-            current &&
-            withChanges(withRule(current, target.bundleId, target.name, "system-default"), target.bundleId, changes),
-        });
-      }
+      await mutate(request, {
+        optimisticUpdate: (current) =>
+          current &&
+          (ref
+            ? withDestination(current, target.bundleId, ref, changes)
+            : withChanges(withRule(current, target.bundleId, target.name, "system-default"), target.bundleId, changes)),
+      });
       await showToast({ style: Toast.Style.Success, title: success });
     } catch (error) {
       await showToast({
@@ -217,6 +209,12 @@ export default function Command() {
         message: messageOf(error),
       });
     }
+  }
+
+  /** The device a row's volume actions are about; undefined for an app without a rule. */
+  function refOfTarget(target: Target): DestinationRef | undefined {
+    const destination = target.destination ?? target.rule?.destinations[0];
+    return destination && refOf(destination);
   }
 
   async function changeVolume(target: Target, volume: number) {
@@ -228,12 +226,20 @@ export default function Command() {
       await showToast({ style: Toast.Style.Success, title: change.already });
       return;
     }
-    await changeLevel(target, change.changes, change.message);
+    const ref = refOfTarget(target);
+    // No unmute to ask for: the app does that itself when the volume is set.
+    const body = ref ? { volume, device: deviceParam(ref) } : { volume, createRule: true, appName: target.name };
+    await changeLevel(target, putAppVolume(target.bundleId, body), change.changes, change.message);
   }
 
   async function toggleMute(target: Target) {
     const muted = !((target.destination ?? target.rule)?.muted ?? false);
-    await changeLevel(target, { muted }, `${levelName(target)} ${muted ? "muted" : "unmuted"}`);
+    const ref = refOfTarget(target);
+    // A row is one device, so only that one is muted.
+    const request = ref
+      ? putDestination(target.bundleId, ref, { muted })
+      : putAppMute(target.bundleId, { muted, createRule: true, appName: target.name });
+    await changeLevel(target, request, { muted }, `${levelName(target)} ${muted ? "muted" : "unmuted"}`);
   }
 
   /** "Music", or "Music on EarPods" for one of several devices: whose level a toast talks about. */
