@@ -114,10 +114,8 @@ struct MCPSection: View {
     }
 
     private func update(_ change: (inout MCPSettings) -> Void) {
-        var updated = model.store.settings
-        change(&updated.mcp)
         do {
-            try model.store.setSettings(updated)
+            try model.changeSettings { change(&$0.mcp) }
         } catch {
             Log.rules.error("Couldn't save MCP settings: \(error.localizedDescription, privacy: .public)")
         }

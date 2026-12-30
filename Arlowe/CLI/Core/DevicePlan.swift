@@ -9,15 +9,14 @@ enum DevicePlan {
         case .volume(let volume): API.PutVolume(volume: volume, muted: device.muted == true ? false : nil)
         }
         let unmuted = if case .volume = change, device.muted == true { " (unmuted)" } else { "" }
-        return Plan(requests: [PlannedRequest(action: .putDeviceVolume(uid: device.uid, body), label: device.name)],
+        return Plan(request: .putDeviceVolume(uid: device.uid, body),
                     message: "\(device.name) \(change.done)\(unmuted).")
     }
 
     /// `PUT /v1/default-output`; nothing when it already is the default.
     static func makeDefault(_ device: API.Device) -> Plan {
-        guard !device.isDefault else { return Plan(requests: [], message: "\(device.name) already is the default output.") }
-        return Plan(requests: [PlannedRequest(action: .putDefaultOutput(API.PutDefaultOutput(deviceUID: device.uid)),
-                                              label: device.name)],
+        guard !device.isDefault else { return Plan(request: nil, message: "\(device.name) already is the default output.") }
+        return Plan(request: .putDefaultOutput(API.PutDefaultOutput(deviceUID: device.uid)),
                     message: "\(device.name) is now the default output.")
     }
 }

@@ -16,25 +16,25 @@ struct KeysTests {
 
     @Test func setPutsTheDevice() {
         let plan = KeysPlan.set(.device(uid: "pods", name: "EarPods"), in: .fixture(devices: [speakers, pods]))
-        #expect(plan.requests.map(\.action) == [.putActiveDevice(API.PutActiveAudioDevice(deviceUID: "pods"))])
-        #expect(plan.requests[0].method == "PUT" && plan.requests[0].path == "/v1/active-device")
+        #expect(plan.request == .putActiveDevice(API.PutActiveAudioDevice(deviceUID: "pods")))
+        #expect(plan.request?.method == "PUT" && plan.request?.path == "/v1/active-device")
         #expect(plan.message == "The volume keys now control EarPods.")
     }
 
     @Test func setToTheSameDeviceChangesNothing() {
         let state = API.State.fixture(devices: [pods], activeAudioDevice: active())
         #expect(KeysPlan.set(.device(uid: "pods", name: "EarPods"), in: state)
-            == Plan(requests: [], message: "The volume keys already control EarPods."))
+            == Plan(request: nil, message: "The volume keys already control EarPods."))
     }
 
     @Test func setDefaultIsReset() {
         let state = API.State.fixture(devices: [pods], activeAudioDevice: active())
         let plan = KeysPlan.set(.systemDefault(currentName: "MacBook Pro Speakers"), in: state)
         #expect(plan == KeysPlan.reset(in: state))
-        #expect(plan.requests.map(\.action) == [.deleteActiveDevice])
-        #expect(plan.requests[0].method == "DELETE")
+        #expect(plan.request == .deleteActiveDevice)
+        #expect(plan.request?.method == "DELETE")
         #expect(plan.message == "The volume keys control the default output again.")
-        #expect(KeysPlan.reset(in: .fixture()) == Plan(requests: [], message: "The volume keys already control the default output."))
+        #expect(KeysPlan.reset(in: .fixture()) == Plan(request: nil, message: "The volume keys already control the default output."))
     }
 
     @Test(arguments: [

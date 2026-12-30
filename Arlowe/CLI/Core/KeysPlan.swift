@@ -8,10 +8,9 @@ enum KeysPlan {
             return reset(in: state)
         case .device(let uid, let name):
             if state.activeAudioDevice?.deviceUID == uid {
-                return Plan(requests: [], message: "The volume keys already control \(name).")
+                return Plan(request: nil, message: "The volume keys already control \(name).")
             }
-            return Plan(requests: [PlannedRequest(action: .putActiveDevice(API.PutActiveAudioDevice(deviceUID: uid)),
-                                                  label: name)],
+            return Plan(request: .putActiveDevice(API.PutActiveAudioDevice(deviceUID: uid)),
                         message: "The volume keys now control \(name).")
         }
     }
@@ -19,9 +18,9 @@ enum KeysPlan {
     /// `DELETE /v1/active-device`; nothing to send when none is set.
     static func reset(in state: API.State) -> Plan {
         guard state.activeAudioDevice != nil else {
-            return Plan(requests: [], message: "The volume keys already control the default output.")
+            return Plan(request: nil, message: "The volume keys already control the default output.")
         }
-        return Plan(requests: [PlannedRequest(action: .deleteActiveDevice, label: "the volume keys")],
+        return Plan(request: .deleteActiveDevice,
                     message: "The volume keys control the default output again.")
     }
 

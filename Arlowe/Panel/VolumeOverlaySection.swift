@@ -70,10 +70,8 @@ struct VolumeOverlaySection: View {
     }
 
     private func update(_ change: (inout Settings) -> Void) {
-        var updated = model.store.settings
-        change(&updated)
         do {
-            try model.store.setSettings(updated)
+            try model.changeSettings(change)
         } catch {
             Log.rules.error("Couldn't save Volume Overlay settings: \(error.localizedDescription, privacy: .public)")
         }

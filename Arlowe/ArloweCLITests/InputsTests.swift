@@ -49,31 +49,31 @@ struct InputsTests {
 
     @Test func volumeNeverUnmutesAMic() {
         let muted = InputPlan.level(.volume(0.5), input: pods)
-        #expect(muted.requests.map(\.action) == [.putInputVolume(uid: "pods:2", API.PutVolume(volume: 0.5, muted: nil))])
-        #expect(muted.requests[0].path == "/v1/input-devices/pods%3A2/volume")
+        #expect(muted.request == .putInputVolume(uid: "pods:2", API.PutVolume(volume: 0.5, muted: nil)))
+        #expect(muted.request?.path == "/v1/input-devices/pods%3A2/volume")
         #expect(muted.message == "EarPods set to 50% (still muted).")
         #expect(InputPlan.level(.volume(0.5), input: mic).message == "MacBook Pro Microphone set to 50%.")
     }
 
     @Test func muteAndUnmuteAreTheirOwnCommands() {
-        #expect(InputPlan.level(.mute, input: mic).requests.map(\.action)
-            == [.putInputVolume(uid: "mic", API.PutVolume(volume: nil, muted: true))])
-        #expect(InputPlan.level(.unmute, input: pods).requests.map(\.action)
-            == [.putInputVolume(uid: "pods:2", API.PutVolume(volume: nil, muted: false))])
+        #expect(InputPlan.level(.mute, input: mic).request
+            == .putInputVolume(uid: "mic", API.PutVolume(volume: nil, muted: true)))
+        #expect(InputPlan.level(.unmute, input: pods).request
+            == .putInputVolume(uid: "pods:2", API.PutVolume(volume: nil, muted: false)))
         #expect(InputPlan.level(.unmute, input: pods).message == "EarPods unmuted.")
     }
 
     @Test func makeDefault() {
         let plan = InputPlan.makeDefault(pods)
-        #expect(plan.requests.map(\.action) == [.putDefaultInput(API.PutDefaultInput(deviceUID: "pods:2"))])
-        #expect(plan.requests[0].path == "/v1/default-input")
+        #expect(plan.request == .putDefaultInput(API.PutDefaultInput(deviceUID: "pods:2")))
+        #expect(plan.request?.path == "/v1/default-input")
         #expect(plan.message == "EarPods is now the default input.")
-        #expect(InputPlan.makeDefault(mic) == Plan(requests: [], message: "MacBook Pro Microphone already is the default input."))
+        #expect(InputPlan.makeDefault(mic) == Plan(request: nil, message: "MacBook Pro Microphone already is the default input."))
     }
 
     @Test func hidingAnInputUsesTheInputList() {
         let plan = HidePlan.hide(uid: mic.uid, name: mic.name, isHidden: false, side: .input, inUse: mic.isDefault)
-        #expect(plan.requests[0].path == "/v1/hidden-inputs/mic")
+        #expect(plan.request?.path == "/v1/hidden-inputs/mic")
         #expect(plan.message == "MacBook Pro Microphone is hidden. It stays listed while something uses it.")
     }
 

@@ -1,51 +1,45 @@
 import Foundation
 
-/// One API request a command will make, as a value: plans return these, so tests check exactly what would be sent
-/// without a socket. `RequestSender` sends them.
-struct PlannedRequest: Equatable {
-    enum Action: Equatable {
-        /// `PUT /v1/rules/{bundleId}/output`: play the app only on a device, or also there.
-        case putAppOutput(bundleId: String, API.PutAppOutput)
-        /// `PUT /v1/rules/{bundleId}/volume`: the app's volume on one or all of its devices, unmuting it there.
-        case putAppVolume(bundleId: String, API.PutAppVolume)
-        /// `PUT /v1/rules/{bundleId}/mute`: mute or unmute the app on every device it plays on.
-        case putAppMute(bundleId: String, API.PutAppMute)
-        /// `PUT /v1/rules/{bundleId}/destinations/{device}`: add a device, or change the level on one.
-        case putDestination(bundleId: String, device: String, API.PutDestination)
-        /// `DELETE /v1/rules/{bundleId}`: stop routing the app.
-        case deleteRule(bundleId: String)
-        /// `DELETE /v1/rules/{bundleId}/destinations/{device}`: stop playing it on one device.
-        case deleteDestination(bundleId: String, device: String)
-        /// `PUT /v1/devices/{uid}/volume`: a device's own volume and/or mute.
-        case putDeviceVolume(uid: String, API.PutVolume)
-        /// `PUT /v1/default-output`: make a device the default output.
-        case putDefaultOutput(API.PutDefaultOutput)
-        /// `PUT /v1/input-devices/{uid}/volume`: an input's gain and/or mute.
-        case putInputVolume(uid: String, API.PutVolume)
-        /// `PUT /v1/default-input`: make an input the default input.
-        case putDefaultInput(API.PutDefaultInput)
-        /// `PUT /v1/active-device`: the volume keys control this device.
-        case putActiveDevice(API.PutActiveAudioDevice)
-        /// `DELETE /v1/active-device`: the volume keys are macOS's again.
-        case deleteActiveDevice
-        /// `PUT /v1/settings`: the app's preferences; fields left out keep their value.
-        case putSettings(API.PutSettings)
-        /// `PUT /v1/hidden-devices/{uid}` or `/v1/hidden-inputs/{uid}`: hide a device from the lists. No body.
-        case putHidden(DeviceSide, uid: String)
-        /// `DELETE` of the same: show it again.
-        case deleteHidden(DeviceSide, uid: String)
-        /// `PUT /v1/devices/{uid}/name`: Arlowe's own name for a device (outputs and inputs alike).
-        case putDeviceName(uid: String, API.PutDeviceName)
-        /// `DELETE /v1/devices/{uid}/name`: macOS's name again.
-        case deleteDeviceName(uid: String)
-    }
-
-    let action: Action
-    /// What it's about, for a partial-failure message: a device name.
-    let label: String
+/// The API request a command will make, as a value: plans return it, so tests check exactly what would be sent without a
+/// socket. `send` (RequestSending.swift) sends it.
+enum PlannedRequest: Equatable {
+    /// `PUT /v1/rules/{bundleId}/output`: play the app only on a device, or also there.
+    case putAppOutput(bundleId: String, API.PutAppOutput)
+    /// `PUT /v1/rules/{bundleId}/volume`: the app's volume on one or all of its devices, unmuting it there.
+    case putAppVolume(bundleId: String, API.PutAppVolume)
+    /// `PUT /v1/rules/{bundleId}/mute`: mute or unmute the app on every device it plays on.
+    case putAppMute(bundleId: String, API.PutAppMute)
+    /// `PUT /v1/rules/{bundleId}/destinations/{device}`: add a device, or change the level on one.
+    case putDestination(bundleId: String, device: String, API.PutDestination)
+    /// `DELETE /v1/rules/{bundleId}`: stop routing the app.
+    case deleteRule(bundleId: String)
+    /// `DELETE /v1/rules/{bundleId}/destinations/{device}`: stop playing it on one device.
+    case deleteDestination(bundleId: String, device: String)
+    /// `PUT /v1/devices/{uid}/volume`: a device's own volume and/or mute.
+    case putDeviceVolume(uid: String, API.PutVolume)
+    /// `PUT /v1/default-output`: make a device the default output.
+    case putDefaultOutput(API.PutDefaultOutput)
+    /// `PUT /v1/input-devices/{uid}/volume`: an input's gain and/or mute.
+    case putInputVolume(uid: String, API.PutVolume)
+    /// `PUT /v1/default-input`: make an input the default input.
+    case putDefaultInput(API.PutDefaultInput)
+    /// `PUT /v1/active-device`: the volume keys control this device.
+    case putActiveDevice(API.PutActiveAudioDevice)
+    /// `DELETE /v1/active-device`: the volume keys are macOS's again.
+    case deleteActiveDevice
+    /// `PUT /v1/settings`: the app's preferences; fields left out keep their value.
+    case putSettings(API.PutSettings)
+    /// `PUT /v1/hidden-devices/{uid}` or `/v1/hidden-inputs/{uid}`: hide a device from the lists. No body.
+    case putHidden(DeviceSide, uid: String)
+    /// `DELETE` of the same: show it again.
+    case deleteHidden(DeviceSide, uid: String)
+    /// `PUT /v1/devices/{uid}/name`: Arlowe's own name for a device (outputs and inputs alike).
+    case putDeviceName(uid: String, API.PutDeviceName)
+    /// `DELETE /v1/devices/{uid}/name`: macOS's name again.
+    case deleteDeviceName(uid: String)
 
     var method: String {
-        switch action {
+        switch self {
         case .putAppOutput, .putAppVolume, .putAppMute, .putDestination, .putDeviceVolume, .putDefaultOutput,
              .putInputVolume, .putDefaultInput, .putActiveDevice, .putSettings, .putHidden, .putDeviceName: "PUT"
         case .deleteRule, .deleteDestination, .deleteActiveDevice, .deleteHidden, .deleteDeviceName: "DELETE"
@@ -53,7 +47,7 @@ struct PlannedRequest: Equatable {
     }
 
     var path: String {
-        switch action {
+        switch self {
         case .deleteRule(let bundleId):
             Self.rule(bundleId)
         case .putAppOutput(let bundleId, _):
@@ -101,8 +95,10 @@ enum DeviceSide: Equatable {
     }
 }
 
-/// What a command will do: the requests, in order, and the line it prints once they're all done.
+/// What a command will do: the request, and the line it prints once that's done. One at most: a change to several devices
+/// is still one request, which the app carries out as a whole, so a command never stops halfway.
 struct Plan: Equatable {
-    var requests: [PlannedRequest]
+    /// nil when it already is as asked.
+    var request: PlannedRequest?
     var message: String
 }

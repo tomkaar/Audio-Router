@@ -426,7 +426,7 @@ struct StatusMenu: View {
             } onChange: { volume in
                 Self.perform { try model.setDestinationVolume(volume, bundleID: bundleID, output: output) }
             } onEnd: {
-                Self.perform { try model.store.save() }
+                Self.perform { try model.saveDestinationVolume() }
             }
         }
         .font(.callout)

@@ -10,15 +10,14 @@ enum InputPlan {
         case .volume(let volume): API.PutVolume(volume: volume, muted: nil)
         }
         let stillMuted = if case .volume = change, input.muted == true { " (still muted)" } else { "" }
-        return Plan(requests: [PlannedRequest(action: .putInputVolume(uid: input.uid, body), label: input.name)],
+        return Plan(request: .putInputVolume(uid: input.uid, body),
                     message: "\(input.name) \(change.done)\(stillMuted).")
     }
 
     /// `PUT /v1/default-input`; nothing when it already is the default.
     static func makeDefault(_ input: API.Device) -> Plan {
-        guard !input.isDefault else { return Plan(requests: [], message: "\(input.name) already is the default input.") }
-        return Plan(requests: [PlannedRequest(action: .putDefaultInput(API.PutDefaultInput(deviceUID: input.uid)),
-                                              label: input.name)],
+        guard !input.isDefault else { return Plan(request: nil, message: "\(input.name) already is the default input.") }
+        return Plan(request: .putDefaultInput(API.PutDefaultInput(deviceUID: input.uid)),
                     message: "\(input.name) is now the default input.")
     }
 }

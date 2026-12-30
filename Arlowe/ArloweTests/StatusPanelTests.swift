@@ -94,7 +94,7 @@ struct StatusPanelTests {
         #expect(model.store.rules[music]?.destination(for: output)?.volume == 0.3)
         #expect(try savedRule()?.volume == 0.8)  // not written while dragging
 
-        try model.store.save()  // the drag ends
+        try model.saveDestinationVolume()  // the drag ends
         #expect(try savedRule()?.volume == 0.3)
     }
 

@@ -8,19 +8,19 @@ struct SettingsTests {
 
     @Test func overlaySendsOnlyItsField() {
         let plan = SettingsPlan.overlay(.off, current: onTopRight)
-        #expect(plan.requests.map(\.action) == [.putSettings(API.PutSettings(showVolumeHUD: false, volumeHUDPosition: nil))])
-        #expect(plan.requests[0].method == "PUT" && plan.requests[0].path == "/v1/settings")
+        #expect(plan.request == .putSettings(API.PutSettings(showVolumeHUD: false, volumeHUDPosition: nil)))
+        #expect(plan.request?.method == "PUT" && plan.request?.path == "/v1/settings")
         #expect(plan.message == "The volume overlay is off. \(SettingsPlan.raycastNote)")
-        #expect(SettingsPlan.overlay(.on, current: onTopRight) == Plan(requests: [], message: "The volume overlay already is on."))
+        #expect(SettingsPlan.overlay(.on, current: onTopRight) == Plan(request: nil, message: "The volume overlay already is on."))
     }
 
     @Test func positionSendsOnlyItsFieldAndSaysWhenTheOverlayIsOff() {
         let plan = SettingsPlan.position(.topMiddle, current: offTopLeft)
-        #expect(plan.requests.map(\.action) == [.putSettings(API.PutSettings(showVolumeHUD: nil, volumeHUDPosition: .topMiddle))])
+        #expect(plan.request == .putSettings(API.PutSettings(showVolumeHUD: nil, volumeHUDPosition: .topMiddle)))
         #expect(plan.message == "The volume overlay shows at the top middle. It's off: `arlowe settings overlay on` shows it. \(SettingsPlan.raycastNote)")
         #expect(SettingsPlan.position(.topMiddle, current: onTopRight).message
             == "The volume overlay shows at the top middle. \(SettingsPlan.raycastNote)")
-        #expect(SettingsPlan.position(.topRight, current: onTopRight).requests.isEmpty)
+        #expect(SettingsPlan.position(.topRight, current: onTopRight).request == nil)
     }
 
     @Test func positionsMapToTheAPIAndBack() {

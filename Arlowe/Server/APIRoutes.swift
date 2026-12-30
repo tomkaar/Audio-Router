@@ -187,17 +187,15 @@ extension APIServer {
     private func putSettings(body: Data) throws(APIError) -> HTTPResponse {
         let put: API.PutSettings = try Self.decodeBody(body, example:
             #"{"showVolumeHUD": false}, {"volumeHUDPosition": "topLeft"} (topLeft, topMiddle, topRight), or {"mcp": {"enabled": true, "observe": true, "adjust": false, "route": false}}"#)
-        var updated = model.store.settings
-        if let show = put.showVolumeHUD { updated.showVolumeHUD = show }
-        if let position = put.volumeHUDPosition { updated.volumeHUDPosition = position }
-        if let mcp = put.mcp {
-            if let enabled = mcp.enabled { updated.mcp.enabled = enabled }
-            if let observe = mcp.observe { updated.mcp.observe = observe }
-            if let adjust = mcp.adjust { updated.mcp.adjust = adjust }
-            if let route = mcp.route { updated.mcp.route = route }
-        }
         do {
-            try model.store.setSettings(updated)
+            try model.changeSettings { settings in
+                if let show = put.showVolumeHUD { settings.showVolumeHUD = show }
+                if let position = put.volumeHUDPosition { settings.volumeHUDPosition = position }
+                if let enabled = put.mcp?.enabled { settings.mcp.enabled = enabled }
+                if let observe = put.mcp?.observe { settings.mcp.observe = observe }
+                if let adjust = put.mcp?.adjust { settings.mcp.adjust = adjust }
+                if let route = put.mcp?.route { settings.mcp.route = route }
+            }
         } catch {
             throw .settingsSaveFailed(error)
         }

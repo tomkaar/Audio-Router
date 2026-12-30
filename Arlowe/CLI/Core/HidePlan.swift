@@ -4,16 +4,16 @@
 enum HidePlan {
     /// Nothing to send when it already is hidden. `inUse`: it will stay listed, so the message says why.
     static func hide(uid: String, name: String, isHidden: Bool, side: DeviceSide, inUse: Bool) -> Plan {
-        guard !isHidden else { return Plan(requests: [], message: "\(name) already is hidden.") }
+        guard !isHidden else { return Plan(request: nil, message: "\(name) already is hidden.") }
         let note = inUse ? " It stays listed while something uses it." : ""
-        return Plan(requests: [PlannedRequest(action: .putHidden(side, uid: uid), label: name)],
+        return Plan(request: .putHidden(side, uid: uid),
                     message: "\(name) is hidden.\(note)")
     }
 
     /// Nothing to send when it isn't hidden.
     static func show(_ device: ListedDevice, side: DeviceSide) -> Plan {
-        guard device.isHidden else { return Plan(requests: [], message: "\(device.name) isn't hidden.") }
-        return Plan(requests: [PlannedRequest(action: .deleteHidden(side, uid: device.uid), label: device.name)],
+        guard device.isHidden else { return Plan(request: nil, message: "\(device.name) isn't hidden.") }
+        return Plan(request: .deleteHidden(side, uid: device.uid),
                     message: "\(device.name) is shown again.")
     }
 }

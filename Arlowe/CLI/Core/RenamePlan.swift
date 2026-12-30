@@ -10,18 +10,17 @@ enum RenamePlan {
     static func rename(_ device: API.Device, to newName: String) -> Plan {
         let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
         if name.isEmpty || name == device.systemName { return reset(device) }
-        guard name != device.name else { return Plan(requests: [], message: "\(device.name) already is called that.") }
-        return Plan(requests: [PlannedRequest(action: .putDeviceName(uid: device.uid, API.PutDeviceName(name: name)),
-                                              label: device.name)],
+        guard name != device.name else { return Plan(request: nil, message: "\(device.name) already is called that.") }
+        return Plan(request: .putDeviceName(uid: device.uid, API.PutDeviceName(name: name)),
                     message: "\(device.name) is now called \(name).")
     }
 
     /// `--reset`: nothing to send when it has macOS's name already.
     static func reset(_ device: API.Device) -> Plan {
         guard device.name != device.systemName else {
-            return Plan(requests: [], message: "\(device.name) already has macOS's name.")
+            return Plan(request: nil, message: "\(device.name) already has macOS's name.")
         }
-        return Plan(requests: [PlannedRequest(action: .deleteDeviceName(uid: device.uid), label: device.name)],
+        return Plan(request: .deleteDeviceName(uid: device.uid),
                     message: "\(device.name) is called \(device.systemName) again (macOS's name).")
     }
 }

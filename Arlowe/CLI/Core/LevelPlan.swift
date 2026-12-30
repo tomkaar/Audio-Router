@@ -19,7 +19,7 @@ enum LevelPlan {
             throw CLIError.ambiguous("\(app.name) plays on \(rule.destinations.count) devices (\(Words.list(levels))). Pick one with --device, or use --all.")
         }
 
-        let action: PlannedRequest.Action = switch (change, destination) {
+        let request: PlannedRequest = switch (change, destination) {
         case (.volume(let volume), _):
             .putAppVolume(bundleId: app.bundleId,
                           API.PutAppVolume(volume: volume, device: destination?.ref, allDevices: all ? true : nil,
@@ -30,7 +30,7 @@ enum LevelPlan {
         case (_, nil):
             .putAppMute(bundleId: app.bundleId, API.PutAppMute(muted: change == .mute, createRule: true))
         }
-        return Plan(requests: [PlannedRequest(action: action, label: app.name)],
+        return Plan(request: request,
                     message: message(change, app: app, destination: destination))
     }
 

@@ -17,9 +17,7 @@ extension AppModel {
 
     /// The panel's switch. Takes effect at once: the panel is open.
     func setShowSystemPlayers(_ show: Bool) throws {
-        var updated = store.settings
-        updated.showSystemPlayers = show
-        try store.setSettings(updated)
+        try changeSettings { $0.showSystemPlayers = show }
         if show { systemPlayers.start() } else { systemPlayers.stop() }
     }
 }

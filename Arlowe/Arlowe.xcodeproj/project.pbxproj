@@ -102,16 +102,6 @@
 			path = ArloweTests;
 			sourceTree = "<group>";
 		};
-		AA0000000000000000000070 /* Panel */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			path = Panel;
-			sourceTree = "<group>";
-		};
-		AA0000000000000000000071 /* Server */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			path = Server;
-			sourceTree = "<group>";
-		};
 		AA0000000000000000000020 /* AudioEngine */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = AudioEngine;
@@ -143,6 +133,16 @@
 		AA0000000000000000000059 /* MediaRemoteBridge */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = MediaRemoteBridge;
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000070 /* Panel */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Panel;
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000071 /* Server */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Server;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -251,10 +251,10 @@
 			);
 			fileSystemSynchronizedGroups = (
 				AA0000000000000000000005 /* App */,
-				AA0000000000000000000070 /* Panel */,
-				AA0000000000000000000071 /* Server */,
 				AA0000000000000000000020 /* AudioEngine */,
 				AA0000000000000000000021 /* Shared */,
+				AA0000000000000000000070 /* Panel */,
+				AA0000000000000000000071 /* Server */,
 			);
 			name = Arlowe;
 			packageProductDependencies = (

@@ -149,7 +149,7 @@ extension AppModel {
     // MARK: Menu bar panel
 
     /// The panel's slider for one device of a routed app, while it's dragged: the app plays at the new level at once,
-    /// but settings.json is written only by `store.save()` when the drag ends (see `RulesStore.preview`). Unmutes a muted
+    /// but settings.json is written only by `saveDestinationVolume` when the drag ends (see `RulesStore.preview`). Unmutes a muted
     /// destination, like the device slider.
     func setDestinationVolume(_ volume: Double, bundleID: String, output: Rule.Output) throws(RuleChangeError) {
         guard let key = existingRuleKey(for: bundleID), let rule = store.rules[key],
@@ -160,6 +160,11 @@ extension AppModel {
         changed.setVolume(volume, on: output)
         guard changed != rule else { return }
         store.preview(changed)
+    }
+
+    /// The drag ended: writes the level `setDestinationVolume` set.
+    func saveDestinationVolume() throws {
+        try store.save()
     }
 
     /// The panel's mute button for one device of a routed app.

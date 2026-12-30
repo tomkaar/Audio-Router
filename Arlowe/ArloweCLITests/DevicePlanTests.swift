@@ -8,32 +8,32 @@ struct DevicePlanTests {
 
     @Test func volumeUnmutesOnlyAMutedDevice() {
         let muted = DevicePlan.level(.volume(0.4), device: mutedPods)
-        #expect(muted.requests.map(\.action) == [.putDeviceVolume(uid: "pods", API.PutVolume(volume: 0.4, muted: false))])
+        #expect(muted.request == .putDeviceVolume(uid: "pods", API.PutVolume(volume: 0.4, muted: false)))
         #expect(muted.message == "EarPods set to 40% (unmuted).")
 
         let playing = DevicePlan.level(.volume(0.4), device: earPods)
-        #expect(playing.requests.map(\.action) == [.putDeviceVolume(uid: "pods", API.PutVolume(volume: 0.4, muted: nil))])
+        #expect(playing.request == .putDeviceVolume(uid: "pods", API.PutVolume(volume: 0.4, muted: nil)))
         #expect(playing.message == "EarPods set to 40%.")
 
         // Can't mute: never told to unmute, which it would refuse.
-        #expect(DevicePlan.level(.volume(0.4), device: hdmi).requests.map(\.action)
-            == [.putDeviceVolume(uid: "lg", API.PutVolume(volume: 0.4, muted: nil))])
+        #expect(DevicePlan.level(.volume(0.4), device: hdmi).request
+            == .putDeviceVolume(uid: "lg", API.PutVolume(volume: 0.4, muted: nil)))
     }
 
     @Test func muteAndUnmute() {
         let mute = DevicePlan.level(.mute, device: earPods)
-        #expect(mute.requests.map(\.action) == [.putDeviceVolume(uid: "pods", API.PutVolume(volume: nil, muted: true))])
-        #expect(mute.requests[0].path == "/v1/devices/pods/volume")
+        #expect(mute.request == .putDeviceVolume(uid: "pods", API.PutVolume(volume: nil, muted: true)))
+        #expect(mute.request?.path == "/v1/devices/pods/volume")
         #expect(mute.message == "EarPods muted.")
         #expect(DevicePlan.level(.unmute, device: mutedPods).message == "EarPods unmuted.")
     }
 
     @Test func makeDefault() {
         let plan = DevicePlan.makeDefault(earPods)
-        #expect(plan.requests.map(\.action) == [.putDefaultOutput(API.PutDefaultOutput(deviceUID: "pods"))])
-        #expect(plan.requests[0].path == "/v1/default-output")
+        #expect(plan.request == .putDefaultOutput(API.PutDefaultOutput(deviceUID: "pods")))
+        #expect(plan.request?.path == "/v1/default-output")
         #expect(plan.message == "EarPods is now the default output.")
-        #expect(DevicePlan.makeDefault(speakers) == Plan(requests: [], message: "MacBook Pro Speakers already is the default output."))
+        #expect(DevicePlan.makeDefault(speakers) == Plan(request: nil, message: "MacBook Pro Speakers already is the default output."))
     }
 
     @Test func defaultMeansTheCurrentDefaultDevice() throws {

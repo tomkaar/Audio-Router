@@ -5,8 +5,8 @@ import Testing
 struct HidePlanTests {
     @Test func hideSendsAPutWithoutBodyAndSaysWhenItStaysListed() {
         let plan = HidePlan.hide(uid: "lg", name: "LG ULTRAGEAR", isHidden: false, side: .output, inUse: false)
-        #expect(plan.requests.map(\.action) == [.putHidden(.output, uid: "lg")])
-        #expect(plan.requests[0].method == "PUT" && plan.requests[0].path == "/v1/hidden-devices/lg")
+        #expect(plan.request == .putHidden(.output, uid: "lg"))
+        #expect(plan.request?.method == "PUT" && plan.request?.path == "/v1/hidden-devices/lg")
         #expect(plan.message == "LG ULTRAGEAR is hidden.")
 
         let used = HidePlan.hide(uid: "pods", name: "EarPods", isHidden: false, side: .output, inUse: true)
@@ -15,16 +15,16 @@ struct HidePlanTests {
 
     @Test func hidingAHiddenDeviceChangesNothing() {
         #expect(HidePlan.hide(uid: "lg", name: "LG", isHidden: true, side: .output, inUse: false)
-            == Plan(requests: [], message: "LG already is hidden."))
+            == Plan(request: nil, message: "LG already is hidden."))
     }
 
     @Test func showDeletesAndInputsUseTheirOwnList() {
         let plan = HidePlan.show(ListedDevice(uid: "mic:1", name: "Mic", isHidden: true), side: .input)
-        #expect(plan.requests[0].method == "DELETE")
-        #expect(plan.requests[0].path == "/v1/hidden-inputs/mic%3A1")
+        #expect(plan.request?.method == "DELETE")
+        #expect(plan.request?.path == "/v1/hidden-inputs/mic%3A1")
         #expect(plan.message == "Mic is shown again.")
         #expect(HidePlan.show(ListedDevice(uid: "x", name: "X", isHidden: false), side: .output)
-            == Plan(requests: [], message: "X isn't hidden."))
+            == Plan(request: nil, message: "X isn't hidden."))
     }
 }
 
@@ -34,18 +34,18 @@ struct RenamePlanTests {
 
     @Test func renameSendsTheTrimmedName() {
         let plan = RenamePlan.rename(pods, to: "  Desk Buds ")
-        #expect(plan.requests.map(\.action) == [.putDeviceName(uid: "pods", API.PutDeviceName(name: "Desk Buds"))])
-        #expect(plan.requests[0].path == "/v1/devices/pods/name")
+        #expect(plan.request == .putDeviceName(uid: "pods", API.PutDeviceName(name: "Desk Buds")))
+        #expect(plan.request?.path == "/v1/devices/pods/name")
         #expect(plan.message == "EarPods is now called Desk Buds.")
-        #expect(RenamePlan.rename(renamed, to: "Desk Buds") == Plan(requests: [], message: "Desk Buds already is called that."))
+        #expect(RenamePlan.rename(renamed, to: "Desk Buds") == Plan(request: nil, message: "Desk Buds already is called that."))
     }
 
     @Test func resetDeletesTheNameOnlyWhenThereIsOne() {
         let plan = RenamePlan.reset(renamed)
-        #expect(plan.requests.map(\.action) == [.deleteDeviceName(uid: "pods")])
-        #expect(plan.requests[0].method == "DELETE")
+        #expect(plan.request == .deleteDeviceName(uid: "pods"))
+        #expect(plan.request?.method == "DELETE")
         #expect(plan.message == "Desk Buds is called EarPods again (macOS's name).")
-        #expect(RenamePlan.reset(pods) == Plan(requests: [], message: "EarPods already has macOS's name."))
+        #expect(RenamePlan.reset(pods) == Plan(request: nil, message: "EarPods already has macOS's name."))
     }
 
     @Test(arguments: ["", "   ", "EarPods"])

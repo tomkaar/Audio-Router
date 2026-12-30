@@ -13,55 +13,50 @@ struct MCPSettingsPlanTests {
 
     @Test func enableWhenOffSendsPutWithEnabledTrue() {
         let plan = MCPSettingsPlan.enable(true, current: settings(enabled: false))
-        #expect(plan.requests.count == 1)
-        #expect(plan.requests[0].action == .putSettings(API.PutSettings(mcp: API.PutMCPSettings(enabled: true))))
+        #expect(plan.request == .putSettings(API.PutSettings(mcp: API.PutMCPSettings(enabled: true))))
         #expect(plan.message.contains("enabled"))
     }
 
     @Test func enableWhenAlreadyOnSendsNothing() {
         let plan = MCPSettingsPlan.enable(true, current: settings(enabled: true))
-        #expect(plan.requests.isEmpty)
+        #expect(plan.request == nil)
         #expect(plan.message.contains("already"))
     }
 
     @Test func disableWhenOnSendsPutWithEnabledFalse() {
         let plan = MCPSettingsPlan.enable(false, current: settings(enabled: true))
-        #expect(plan.requests.count == 1)
-        #expect(plan.requests[0].action == .putSettings(API.PutSettings(mcp: API.PutMCPSettings(enabled: false))))
+        #expect(plan.request == .putSettings(API.PutSettings(mcp: API.PutMCPSettings(enabled: false))))
     }
 
     @Test func disableWhenAlreadyOffSendsNothing() {
         let plan = MCPSettingsPlan.enable(false, current: settings(enabled: false))
-        #expect(plan.requests.isEmpty)
+        #expect(plan.request == nil)
     }
 
     // MARK: - allow / deny
 
     @Test func allowObserveWhenOffSendsPutWithObserveTrue() {
         let plan = MCPSettingsPlan.allow(.observe, true, current: settings(enabled: true))
-        #expect(plan.requests.count == 1)
-        #expect(plan.requests[0].action == .putSettings(API.PutSettings(mcp: API.PutMCPSettings(observe: true))))
+        #expect(plan.request == .putSettings(API.PutSettings(mcp: API.PutMCPSettings(observe: true))))
         #expect(plan.message.contains("'observe' allowed"))
         #expect(!plan.message.contains("master is off"))
     }
 
     @Test func allowAdjustWhenMasterOffFlagsTheMasterState() {
         let plan = MCPSettingsPlan.allow(.adjust, true, current: settings(enabled: false))
-        #expect(plan.requests.count == 1)
-        #expect(plan.requests[0].action == .putSettings(API.PutSettings(mcp: API.PutMCPSettings(adjust: true))))
+        #expect(plan.request == .putSettings(API.PutSettings(mcp: API.PutMCPSettings(adjust: true))))
         #expect(plan.message.contains("master is off"))
     }
 
     @Test func denyRouteWhenOnSendsPutWithRouteFalse() {
         let plan = MCPSettingsPlan.allow(.route, false, current: settings(enabled: true, route: true))
-        #expect(plan.requests.count == 1)
-        #expect(plan.requests[0].action == .putSettings(API.PutSettings(mcp: API.PutMCPSettings(route: false))))
+        #expect(plan.request == .putSettings(API.PutSettings(mcp: API.PutMCPSettings(route: false))))
         #expect(plan.message.contains("denied"))
     }
 
     @Test func allowWhenAlreadyInDesiredStateSendsNothing() {
         let plan = MCPSettingsPlan.allow(.observe, true, current: settings(enabled: true, observe: true))
-        #expect(plan.requests.isEmpty)
+        #expect(plan.request == nil)
         #expect(plan.message.contains("already"))
     }
 

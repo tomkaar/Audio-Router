@@ -6,20 +6,20 @@ enum SettingsPlan {
 
     static func overlay(_ value: OnOff, current: API.Settings) -> Plan {
         guard value.isOn != current.showVolumeHUD else {
-            return Plan(requests: [], message: "The volume overlay already is \(value.rawValue).")
+            return Plan(request: nil, message: "The volume overlay already is \(value.rawValue).")
         }
         let body = API.PutSettings(showVolumeHUD: value.isOn, volumeHUDPosition: nil)
-        return Plan(requests: [PlannedRequest(action: .putSettings(body), label: "the volume overlay")],
+        return Plan(request: .putSettings(body),
                     message: "The volume overlay is \(value.rawValue). \(raycastNote)")
     }
 
     static func position(_ position: OverlayPosition, current: API.Settings) -> Plan {
         guard position.api != current.volumeHUDPosition else {
-            return Plan(requests: [], message: "The volume overlay already shows at the \(position.words).")
+            return Plan(request: nil, message: "The volume overlay already shows at the \(position.words).")
         }
         let off = current.showVolumeHUD ? "" : " It's off: `arlowe settings overlay on` shows it."
         let body = API.PutSettings(showVolumeHUD: nil, volumeHUDPosition: position.api)
-        return Plan(requests: [PlannedRequest(action: .putSettings(body), label: "the overlay's position")],
+        return Plan(request: .putSettings(body),
                     message: "The volume overlay shows at the \(position.words).\(off) \(raycastNote)")
     }
 }

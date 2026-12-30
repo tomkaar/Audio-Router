@@ -185,7 +185,7 @@ struct StatusDetailsMenu: View {
 
     private func useAsInput(_ uid: String) {
         do {
-            try deviceMonitor.setDefaultInput(uid: uid)
+            try model.setDefaultInput(uid: uid)
         } catch {
             Log.devices.error("Use as Input failed: \(error.description, privacy: .public)")
         }
