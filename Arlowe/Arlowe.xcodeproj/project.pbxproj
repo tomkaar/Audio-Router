@@ -17,6 +17,7 @@
 		AA0000000000000000000074 /* ArloweContracts in Frameworks */ = {isa = PBXBuildFile; productRef = AA0000000000000000000077 /* ArloweContracts */; };
 		AA0000000000000000000075 /* ArloweContracts in Frameworks */ = {isa = PBXBuildFile; productRef = AA0000000000000000000078 /* ArloweContracts */; };
 		AA0000000000000000000079 /* ArloweCore in Frameworks */ = {isa = PBXBuildFile; productRef = AA000000000000000000007A /* ArloweCore */; };
+		AA000000000000000000007B /* ArloweAudio in Frameworks */ = {isa = PBXBuildFile; productRef = AA000000000000000000007C /* ArloweAudio */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -106,11 +107,6 @@
 			path = ArloweTests;
 			sourceTree = "<group>";
 		};
-		AA0000000000000000000020 /* AudioEngine */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			path = AudioEngine;
-			sourceTree = "<group>";
-		};
 		AA0000000000000000000032 /* CLI */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
@@ -153,6 +149,7 @@
 			files = (
 				AA0000000000000000000073 /* ArloweContracts in Frameworks */,
 				AA0000000000000000000079 /* ArloweCore in Frameworks */,
+				AA000000000000000000007B /* ArloweAudio in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -199,7 +196,6 @@
 				AA0000000000000000000005 /* App */,
 				AA0000000000000000000070 /* Panel */,
 				AA0000000000000000000071 /* Server */,
-				AA0000000000000000000020 /* AudioEngine */,
 				AA0000000000000000000032 /* CLI */,
 				AA0000000000000000000050 /* MCP */,
 				AA0000000000000000000059 /* MediaRemoteBridge */,
@@ -253,7 +249,6 @@
 			);
 			fileSystemSynchronizedGroups = (
 				AA0000000000000000000005 /* App */,
-				AA0000000000000000000020 /* AudioEngine */,
 				AA0000000000000000000070 /* Panel */,
 				AA0000000000000000000071 /* Server */,
 			);
@@ -261,6 +256,7 @@
 			packageProductDependencies = (
 				AA0000000000000000000076 /* ArloweContracts */,
 				AA000000000000000000007A /* ArloweCore */,
+				AA000000000000000000007C /* ArloweAudio */,
 			);
 			productName = Arlowe;
 			productReference = AA0000000000000000000009 /* Arlowe.app */;
@@ -868,6 +864,10 @@
 		AA000000000000000000007A /* ArloweCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = ArloweCore;
+		};
+		AA000000000000000000007C /* ArloweAudio */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ArloweAudio;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

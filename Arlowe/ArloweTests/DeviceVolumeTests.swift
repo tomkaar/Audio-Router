@@ -1,6 +1,7 @@
 import CoreAudio
 import Testing
 @testable import Arlowe
+@testable import ArloweAudio
 @testable import ArloweCore
 
 /// The real HAL, read only: a test must never change the user's volume (the setters are covered through

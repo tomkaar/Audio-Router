@@ -13,21 +13,26 @@ import Observation
 /// read of the device list gives both lists: a device with a mic and a speaker (EarPods) is in both, under one UID.
 @MainActor
 @Observable
-final class CoreAudioDeviceMonitor: DeviceMonitor {
+public final class CoreAudioDeviceMonitor: DeviceMonitor {
     /// As CoreAudio lists them, sorted by name.
-    private(set) var outputs: [AudioDevice] = []
+    public private(set) var outputs: [AudioDevice] = []
     /// As CoreAudio lists them, sorted by name.
-    private(set) var inputs: [AudioDevice] = []
-    private(set) var defaultOutputUID: String?
-    private(set) var defaultInputUID: String?
+    public private(set) var inputs: [AudioDevice] = []
+    public private(set) var defaultOutputUID: String?
+    public private(set) var defaultInputUID: String?
     /// Set when the device list couldn't be read or listening couldn't start.
-    private(set) var lastError: String?
+    public private(set) var lastError: String?
 
     /// Makes a device the default input. The HAL in the app; tests record instead (they must never change the real
     /// default input).
     @ObservationIgnored private let writeDefaultInput: @MainActor (AudioDeviceID) throws -> Void
     /// Makes a device the default output; as `writeDefaultInput`, tests record instead.
     @ObservationIgnored private let writeDefaultOutput: @MainActor (AudioDeviceID) throws -> Void
+
+    /// The one the app uses: defaults are set on the HAL.
+    public convenience init() {
+        self.init(writeDefaultInput: Self.writeDefaultInputToHAL, writeDefaultOutput: Self.writeDefaultOutputToHAL)
+    }
 
     /// - Parameters:
     ///   - writeDefaultInput: what `setDefaultInput` does once the device is resolved; the HAL by default.
@@ -46,7 +51,7 @@ final class CoreAudioDeviceMonitor: DeviceMonitor {
     var isRunning: Bool { !listeners.isEmpty }
 
     /// Reads the current state and starts listening. Safe to call again (does nothing while running).
-    func start() {
+    public func start() {
         guard !isRunning else { return }
         refresh()
         do {
@@ -67,7 +72,7 @@ final class CoreAudioDeviceMonitor: DeviceMonitor {
         }
     }
 
-    func stop() {
+    public func stop() {
         listeners.forEach { $0.cancel() }
         listeners = []
         debouncer.cancel()
@@ -76,7 +81,7 @@ final class CoreAudioDeviceMonitor: DeviceMonitor {
     // MARK: - Default output
 
     /// `refresh()` makes `defaultOutputUID` follow at once; the listener confirms it a moment later.
-    func setDefaultOutput(_ device: AudioDevice) throws(DefaultOutputError) {
+    public func setDefaultOutput(_ device: AudioDevice) throws(DefaultOutputError) {
         // Resolved again from the UID: the ID in the list may be stale if the device was just replugged.
         guard let id = try? AudioObjectID.deviceID(forUID: device.uid) else { throw .notConnected(device.uid) }
         do {
@@ -96,7 +101,7 @@ final class CoreAudioDeviceMonitor: DeviceMonitor {
     // MARK: - Default input
 
     /// `refresh()` makes `defaultInputUID` follow at once; the listener confirms it a moment later.
-    func setDefaultInput(_ device: AudioDevice) throws(DefaultInputError) {
+    public func setDefaultInput(_ device: AudioDevice) throws(DefaultInputError) {
         // Resolved again from the UID: the ID in the list may be stale if the device was just replugged.
         guard let id = try? AudioObjectID.deviceID(forUID: device.uid) else { throw .notConnected(device.uid) }
         do {

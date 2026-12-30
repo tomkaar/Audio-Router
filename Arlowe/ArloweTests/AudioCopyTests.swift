@@ -2,6 +2,7 @@ import CoreAudio
 import Foundation
 import Testing
 @testable import Arlowe
+@testable import ArloweAudio
 @testable import ArloweCore
 
 /// Owns a C `AudioBufferList` and its sample memory, built from Swift arrays, for feeding `AudioCopy` in tests.

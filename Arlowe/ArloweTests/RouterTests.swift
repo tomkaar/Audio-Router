@@ -1,5 +1,6 @@
 import CoreAudio
 import Testing
+@testable import ArloweAudio
 @testable import Arlowe
 @testable import ArloweCore
 

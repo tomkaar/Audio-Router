@@ -1,6 +1,7 @@
 import Darwin
 import Testing
 @testable import Arlowe
+@testable import ArloweAudio
 
 struct ProcessLookupTests {
     @Test func readsOurOwnProcessName() {

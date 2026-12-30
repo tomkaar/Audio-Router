@@ -1,6 +1,7 @@
 import CoreAudio
 import Testing
 @testable import Arlowe
+@testable import ArloweAudio
 @testable import ArloweCore
 
 // Made-up process lists modelled on what the spike saw (the spike notes (docs/spike-notes.md, in git history before 2026-12-23), 1.5d).

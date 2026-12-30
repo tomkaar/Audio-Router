@@ -1,5 +1,6 @@
 import Testing
 @testable import Arlowe
+@testable import ArloweAudio
 @testable import ArloweCore
 
 struct AudioBackendTests {

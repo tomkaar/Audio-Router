@@ -1,4 +1,5 @@
 import AppKit
+import ArloweAudio
 import ArloweCore
 
 /// Runs cleanup once when the app ends normally, and turns "please stop" signals into a normal end.
@@ -46,7 +47,7 @@ final class Shutdown {
         hasRun = true
         Log.app.info("Shutting down (\(reason, privacy: .public))")
         actions.forEach { $0() }
-        RouteSession.waitForPendingTeardowns()
+        CoreAudioBackend.waitForPendingTeardowns()
         Log.app.info("Shutdown complete")
     }
 

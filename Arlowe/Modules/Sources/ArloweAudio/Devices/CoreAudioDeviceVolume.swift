@@ -20,11 +20,11 @@ import CoreAudio
 /// same two properties answer in input scope (spike 12.1: the built-in mic and the EarPods). A headset has both, one
 /// watcher each. In input scope, `.systemDefault` means the default *input*.
 @Observable
-final class CoreAudioDeviceVolume: DeviceVolumeControl {
-    var target: DeviceVolumeTarget? {
+public final class CoreAudioDeviceVolume: DeviceVolumeControl {
+    public var target: DeviceVolumeTarget? {
         didSet { if target != oldValue { refresh() } }
     }
-    private(set) var current: DeviceVolume?
+    public private(set) var current: DeviceVolume?
 
     @ObservationIgnored private let volumeSelector = kAudioHardwareServiceDeviceProperty_VirtualMainVolume
     @ObservationIgnored private let muteSelector = kAudioDevicePropertyMute
@@ -36,7 +36,7 @@ final class CoreAudioDeviceVolume: DeviceVolumeControl {
     @ObservationIgnored private var deviceListeners: [PropertyListener] = []
     @ObservationIgnored private var listenedDevice: AudioObjectID = .unknown
 
-    init(target: DeviceVolumeTarget?, scope: AudioScope = .output) {
+    public init(target: DeviceVolumeTarget?, scope: AudioScope = .output) {
         self.target = target  // `didSet` doesn't run during init: refresh() below does its work
         self.scope = scope
         let defaultSelector = scope == .input ? kAudioHardwarePropertyDefaultInputDevice
@@ -49,7 +49,7 @@ final class CoreAudioDeviceVolume: DeviceVolumeControl {
         refresh()
     }
 
-    func setVolume(_ volume: Double) throws(DeviceVolumeError) {
+    public func setVolume(_ volume: Double) throws(DeviceVolumeError) {
         let device = try settableDevice(volumeSelector, what: "volume control")
         do {
             try device.write(volumeSelector, scope: scope, value: Float32(min(max(volume, 0), 1)))
@@ -59,7 +59,7 @@ final class CoreAudioDeviceVolume: DeviceVolumeControl {
         refresh()  // so a PUT answers with the new value, without waiting for the listener
     }
 
-    func setMuted(_ muted: Bool) throws(DeviceVolumeError) {
+    public func setMuted(_ muted: Bool) throws(DeviceVolumeError) {
         let device = try settableDevice(muteSelector, what: "mute")
         do {
             try device.write(muteSelector, scope: scope, value: UInt32(muted ? 1 : 0))

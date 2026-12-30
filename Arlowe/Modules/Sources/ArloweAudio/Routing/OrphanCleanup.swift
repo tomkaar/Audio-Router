@@ -10,11 +10,11 @@ import CoreAudio
 ///   - A **public** aggregate survives `kill -9` of its creator and stays in Audio MIDI Setup until destroyed. That is
 ///     what this sweep removes. We never create public ones, so this is insurance: an older build, a bug, or an
 ///     experiment that forgot to set the private flag.
-enum OrphanCleanup {
+public enum OrphanCleanup {
     /// Destroys every visible aggregate named `Arlowe-*`. Call at launch, before any route starts (afterwards it
     /// would destroy our own live routes). Returns how many it destroyed.
     @discardableResult
-    static func destroyLeftoverAggregates() -> Int {
+    public static func destroyLeftoverAggregates() -> Int {
         let deviceIDs: [AudioDeviceID]
         do {
             deviceIDs = try AudioObjectID.readDeviceList()

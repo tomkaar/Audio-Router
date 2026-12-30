@@ -21,7 +21,7 @@ extension AudioObjectID {
 }
 
 /// Swift-friendly names for the three property scopes.
-enum AudioScope: Sendable {
+public enum AudioScope: Sendable {
     case global, input, output
 
     var rawValue: AudioObjectPropertyScope {

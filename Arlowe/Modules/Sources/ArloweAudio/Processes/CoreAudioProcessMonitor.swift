@@ -18,9 +18,9 @@ import Observation
 /// interesting logic is unit-tested without CoreAudio.
 @MainActor
 @Observable
-final class CoreAudioProcessMonitor: ProcessMonitor {
-    private(set) var apps: [AudioApp] = []
-    private(set) var lastError: String?
+public final class CoreAudioProcessMonitor: ProcessMonitor {
+    public private(set) var apps: [AudioApp] = []
+    public private(set) var lastError: String?
 
     var isRunning: Bool { listObserver != nil }
 
@@ -31,8 +31,10 @@ final class CoreAudioProcessMonitor: ProcessMonitor {
     /// Never list Arlowe Audio Router itself: our IOProc makes us an output client while routing.
     @ObservationIgnored private let excludedBundleIDs: Set<String> = Set([Bundle.main.bundleIdentifier].compactMap(\.self))
 
+    public init() {}
+
     /// Reads the current state and starts listening. Safe to call again (does nothing while running).
-    func start() {
+    public func start() {
         guard !isRunning else { return }
         do {
             listObserver = try PropertyListener(
@@ -49,7 +51,7 @@ final class CoreAudioProcessMonitor: ProcessMonitor {
         Log.processes.info("Process monitor started: \(self.apps.count) apps, \(self.playingApps.count) playing")
     }
 
-    func stop() {
+    public func stop() {
         listObserver?.cancel()
         listObserver = nil
         playingObservers.values.forEach { $0.cancel() }
