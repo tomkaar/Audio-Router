@@ -10,7 +10,7 @@ import SwiftUI
 /// the progress bar on the right. Clicking or dragging the bar seeks.
 struct NowPlayingSection: View {
     let media: MediaSessionManager
-    /// The other apps' players, already without the ones shown elsewhere (`AppModel.shownSystemPlayers`).
+    /// The other apps' players, already without the ones shown elsewhere (`PanelModel.shownSystemPlayers`).
     let otherPlayers: [SystemPlayers.Player]
     /// Where those come from: their covers, and where their buttons go.
     let systemPlayers: SystemPlayers

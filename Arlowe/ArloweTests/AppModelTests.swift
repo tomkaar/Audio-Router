@@ -95,7 +95,7 @@ struct AppModelTests {
         })
         #expect(await waitUntil { model.router.statuses["com.example.test"] == .active })
         #expect(model.store.rules["com.example.test"]?.helperBundleIDs == ["com.example.test.helper"])
-        #expect(model.arloweSignals.isPlaying)
+        #expect(PanelModel(app: model).arloweSignals.isPlaying)
     }
 
     @Test func theMonitorsRunWithTheModel() {

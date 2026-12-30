@@ -3,12 +3,12 @@ import ArloweCore
 import SwiftUI
 
 /// Arlowe, the character in the menu bar and the panel header, shows how the app is doing. One mood at a time: which one
-/// is `AppModel.arloweMood`'s call. Each mood is a template SVG in Assets.xcassets/Arlowe (`ArloweIdle`, `ArloweMuted`, …),
+/// is `PanelModel.arloweMood`'s call. Each mood is a template SVG in Assets.xcassets/Arlowe (`ArloweIdle`, `ArloweMuted`, …),
 /// so macOS tints it for light and dark menu bars, like any system icon.
 enum ArloweMood: String, CaseIterable, Sendable {
     case connecting, confused, muted, listening, idle, sleeping, happy, winking
 
-    /// What the mood is picked from: plain facts, gathered by `AppModel.arloweSignals`. Separate from the model so the
+    /// What the mood is picked from: plain facts, gathered by `PanelModel.arloweSignals`. Separate from the model so the
     /// order below is tested without CoreAudio.
     struct Signals: Equatable, Sendable {
         /// Something needs the user: a missing permission, a failed API, an unreadable settings.json, …

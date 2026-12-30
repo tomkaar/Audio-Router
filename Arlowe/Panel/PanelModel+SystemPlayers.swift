@@ -2,22 +2,22 @@ import Foundation
 
 /// The other apps' players in the panel's Currently Playing section: the setting, when the bridge runs, and which
 /// players are shown.
-extension AppModel {
+extension PanelModel {
     /// The other apps' players to show; none while the setting is off.
     var shownSystemPlayers: [SystemPlayers.Player] {
-        guard store.settings.showSystemPlayers else { return [] }
+        guard app.store.settings.showSystemPlayers else { return [] }
         // Shown elsewhere already: Spotify and Music by their providers.
         return SystemPlayers.shown(systemPlayers.players, excluding: media.providerBundleIDs)
     }
 
     /// When the panel opens. It closes with `systemPlayers.stop()`, so nothing is read while nobody looks.
     func startSystemPlayersIfOn() {
-        if store.settings.showSystemPlayers { systemPlayers.start() }
+        if app.store.settings.showSystemPlayers { systemPlayers.start() }
     }
 
     /// The panel's switch. Takes effect at once: the panel is open.
     func setShowSystemPlayers(_ show: Bool) throws {
-        try changeSettings { $0.showSystemPlayers = show }
+        try app.changeSettings { $0.showSystemPlayers = show }
         if show { systemPlayers.start() } else { systemPlayers.stop() }
     }
 }

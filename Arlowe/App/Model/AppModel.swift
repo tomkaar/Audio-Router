@@ -3,13 +3,13 @@ import ArloweCore
 import Foundation
 import Observation
 
-/// The whole app in one object: permission, monitors, rules and the Router, and the wiring that keeps routes in line
-/// with them. The panel (Panel/) and the socket API (Server/) read and change it; it knows about neither.
+/// What every way into the app shares, in one object: permission, monitors, rules and the Router, and the wiring that
+/// keeps routes in line with them. The panel (Panel/) and the socket API (Server/) read and change it; it knows about
+/// neither. What only the panel needs (players, updates, the login item) is in `PanelModel`.
 ///
 /// **Composition.** Devices, inputs, volume keys, and per-device settings each live in their own extension file
-/// (AppModel+DeviceVolumes, +InputVolumes, +VolumeKeys, +DeviceSettings). Rules, system players and Arlowe's mood
-/// too (+Rules, +SystemPlayers, +Mood). This file holds the stored properties, lifecycle (start/stop) and
-/// Router reconcile.
+/// (AppModel+DeviceVolumes, +InputVolumes, +VolumeKeys, +DeviceSettings). Rules and preferences too (+Rules, +Settings).
+/// This file holds the stored properties, lifecycle (start/stop) and Router reconcile.
 ///
 /// **What triggers a reconcile.** `reconcileAndTrack()` reads every Router input inside `withObservationTracking`, the
 /// mechanism SwiftUI uses to know when to re-render. Any later change to one of those values (a rule saved, a device
@@ -53,23 +53,6 @@ final class AppModel {
     @ObservationIgnored let hud: any VolumeHUDPresenting
     /// Whether the volume keys are ours right now, or why not. For the menu and the API.
     var volumeKeys: VolumeKeysStatus = .off
-    /// The login item toggle. Not part of routing; here so the menu finds everything in one place.
-    let launchAtLogin = LaunchAtLogin()
-    /// The `arlowe` link in /usr/local/bin, for the ⋯ menu's Install Command Line Tool item. Not part of routing.
-    let commandLineTool = CommandLineTool()
-    /// What Spotify and Music are playing, for the panel's "Currently Playing" section. Not part of routing; the
-    /// panel starts and stops its polling.
-    let media: MediaSessionManager
-    /// What every other app plays, if the user turned that on; see AppModel+SystemPlayers. The panel starts and stops
-    /// it, like `media`.
-    let systemPlayers: SystemPlayers
-    /// Whether a newer Arlowe Audio Router is on GitHub, for the panel's notice. Started by the app (not under tests).
-    let updates: UpdateChecker
-    /// Whether the API is up, as reported by `APIServer`. A value, not text, so Arlowe's mood can tell starting from
-    /// failed (see AppModel+Mood).
-    var apiState: APIState = .notStarted
-    /// One line for the menu: where the API listens, or why it doesn't.
-    var apiStatus: String { apiState.description }
 
     @ObservationIgnored private var permissionPolling: Task<Void, Never>?
     @ObservationIgnored private(set) var isStarted = false
@@ -87,18 +70,12 @@ final class AppModel {
         accessibility: AccessibilityPermission = AccessibilityPermission(),
         keyTap: any VolumeKeyTapping = CGEventVolumeKeyTap(),
         hud: any VolumeHUDPresenting = VolumeHUDController(),
-        media: MediaSessionManager = MediaSessionManager(),
-        systemPlayers: SystemPlayers = SystemPlayers(),
-        updates: UpdateChecker = UpdateChecker(),
         deviceVolume: @escaping @MainActor (DeviceVolumeTarget) -> any DeviceVolumeControl = { CoreAudioDeviceVolume(target: $0) },
         inputVolume: @escaping @MainActor (String) -> any DeviceVolumeControl = {
             CoreAudioDeviceVolume(target: .device(uid: $0), scope: .input)
         }
     ) {
         self.hud = hud
-        self.media = media
-        self.systemPlayers = systemPlayers
-        self.updates = updates
         self.makeDeviceVolume = deviceVolume
         self.makeInputVolume = inputVolume
         self.permission = permission
@@ -160,9 +137,6 @@ final class AppModel {
         permissionPolling?.cancel()
         permissionPolling = nil
         keyTap.stop()             // first: the keys must never stay taken by a quitting app
-        media.stopPolling()
-        systemPlayers.stop()
-        updates.stop()
         router.stopAll()
         deviceVolumes = [:]  // dropping the watchers removes their listeners
         inputVolumes = [:]
@@ -201,21 +175,5 @@ final class AppModel {
         }
         reconcileCount += 1
         router.reconcile(inputs)
-    }
-}
-
-/// The HTTP API's state, for the ⋯ menu and Arlowe's mood.
-enum APIState: Equatable, Sendable, CustomStringConvertible {
-    /// Before `APIServer.start` finishes, and for good in tests without a server.
-    case notStarted
-    case listening(socket: String)
-    case failed(String)
-
-    var description: String {
-        switch self {
-        case .notStarted: "not started"
-        case .listening(let socket): "listening on \(socket)"
-        case .failed(let error): error
-        }
     }
 }

@@ -2,18 +2,18 @@ import ArloweCore
 
 /// Which face Arlowe shows (see `ArloweMood`), for the menu bar icon and the panel header.
 ///
-/// Everything read here is observed (AppModel, both monitors, Router, the permission, the store and each
+/// Everything read here is observed (both models, both monitors, Router, the permission, the store and each
 /// device's `DeviceVolumeControl` are all @Observable), so a view that shows `arloweMood` redraws when any of it
 /// changes: no timer of its own.
-extension AppModel {
+extension PanelModel {
     var arloweMood: ArloweMood { ArloweMood.pick(arloweSignals) }
 
     var arloweSignals: ArloweMood.Signals {
-        let playing = processes.playingApps
+        let playing = app.processes.playingApps
         return ArloweMood.Signals(
             needsAttention: needsAttention,
             isStarting: apiState == .notStarted,
-            hasOutput: devices.defaultOutputUID != nil,
+            hasOutput: app.devices.defaultOutputUID != nil,
             isPlaying: !playing.isEmpty,
             isAudible: playing.contains { isAudible($0.identity.bundleID) }
         )
@@ -22,10 +22,10 @@ extension AppModel {
     /// The panel's warnings (StatusMenu's `notices`) plus a failed API, which only the ⋯ menu shows. Not the blue
     /// update notice: a new version isn't a problem.
     private var needsAttention: Bool {
-        if permission.status != .granted { return true }
+        if app.permission.status != .granted { return true }
         if case .failed = apiState { return true }
-        if store.activeAudioDevice != nil, volumeKeys == .needsAccessibility || volumeKeys == .tapFailed { return true }
-        return store.loadError != nil || devices.lastError != nil
+        if app.store.activeAudioDevice != nil, app.volumeKeys == .needsAccessibility || app.volumeKeys == .tapFailed { return true }
+        return app.store.loadError != nil || app.devices.lastError != nil
     }
 
     /// Whether a playing app can be heard anywhere. Follows its audio: a routed app plays on its rule's destinations
@@ -33,9 +33,9 @@ extension AppModel {
     /// zero. An app with no rule, or whose rule isn't routing right now (device missing, no permission, an error),
     /// plays untapped on the default output.
     private func isAudible(_ bundleID: String) -> Bool {
-        Self.devicesCarrying(rule: store.rules[bundleID],
-                             statuses: router.destinationStatuses[bundleID] ?? [:],
-                             defaultOutputUID: devices.defaultOutputUID)
+        Self.devicesCarrying(rule: app.store.rules[bundleID],
+                             statuses: app.router.destinationStatuses[bundleID] ?? [:],
+                             defaultOutputUID: app.devices.defaultOutputUID)
             .contains(where: deviceIsAudible)
     }
 
@@ -54,7 +54,7 @@ extension AppModel {
     /// still resolving, or it has no volume control, like most HDMI outputs) counts as audible: better to show
     /// listening than to claim silence we can't see.
     private func deviceIsAudible(_ uid: String) -> Bool {
-        guard let level = deviceLevel(uid: uid) else { return true }
+        guard let level = app.deviceLevel(uid: uid) else { return true }
         return level.muted != true && level.volume != 0
     }
 }

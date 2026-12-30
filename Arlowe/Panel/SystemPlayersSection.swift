@@ -6,11 +6,11 @@ import SwiftUI
 ///
 /// Turning it on asks first, because it relies on a way into macOS that Apple doesn't support. Turning it off doesn't.
 struct SystemPlayersSection: View {
-    let model: AppModel
+    let panel: PanelModel
     @State private var confirmingEnable = false
     @State private var isCollapsed = Collapsible.isCollapsed(.systemPlayers, default: true)
 
-    private var isOn: Bool { model.store.settings.showSystemPlayers }
+    private var isOn: Bool { panel.app.store.settings.showSystemPlayers }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -32,11 +32,11 @@ struct SystemPlayersSection: View {
                     .toggleStyle(.switch).controlSize(.mini).labelsHidden()
                 }
 
-                if isOn, model.systemPlayers.state == .unavailable {
+                if isOn, panel.systemPlayers.state == .unavailable {
                     Text("⚠ This doesn't work on this Mac right now. A macOS update may have blocked it.")
                         .font(.caption2).foregroundStyle(.orange)
                         .fixedSize(horizontal: false, vertical: true)
-                    Button("Try Again") { model.startSystemPlayersIfOn() }
+                    Button("Try Again") { panel.startSystemPlayersIfOn() }
                 }
             }
         }
@@ -80,7 +80,7 @@ struct SystemPlayersSection: View {
 
     private func set(_ show: Bool) {
         do {
-            try model.setShowSystemPlayers(show)
+            try panel.setShowSystemPlayers(show)
         } catch {
             Log.rules.error("Couldn't save the System Players setting: \(error.localizedDescription, privacy: .public)")
         }

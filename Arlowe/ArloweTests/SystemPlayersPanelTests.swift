@@ -13,8 +13,8 @@ import Testing
               album: "Album", isPlaying: playing, position: 5, positionDate: 1000, duration: duration, canPrevious: true, canNext: true, canSeek: true)
     }
 
-    /// A model whose bridge is a script with two players: Spotify, which has its own provider, and Podcasts.
-    private func makeModel(storage: FakeSettingsStorage = FakeSettingsStorage()) -> AppModel {
+    /// A panel whose bridge is a script with two players: Spotify, which has its own provider, and Podcasts.
+    private func makePanel(storage: FakeSettingsStorage = FakeSettingsStorage()) -> PanelModel {
         let line = ["com.spotify.client", "com.apple.podcasts"].enumerated().map { index, bundleID in
             #"{"pid":\#(index + 1),"bundleID":"\#(bundleID)","trackID":"t","title":"T","artist":"","album":"","isPlaying":true,"canPrevious":true,"canNext":true,"canSeek":true}"#
         }.joined(separator: ",")
@@ -24,13 +24,13 @@ import Testing
             process.arguments = ["-c", "echo '{\"players\":[\(line)]}'; cat > /dev/null"]
             return process
         })
-        return AppModel(permission: AudioCapturePermission(preflight: { 0 }),
+        let model = AppModel(permission: AudioCapturePermission(preflight: { 0 }),
                         store: RulesStore(storage: storage),
                         devices: FakeDeviceMonitor(), processes: FakeProcessMonitor(),
                         backend: FakeBackend(), systemVolume: FakeDeviceVolume(),
                         activeDeviceVolume: FakeDeviceVolume(target: nil, current: nil),
-                        accessibility: FakeAccessibility().permission(), keyTap: FakeVolumeKeyTap(),
-                        systemPlayers: bridge)
+                        accessibility: FakeAccessibility().permission(), keyTap: FakeVolumeKeyTap())
+        return PanelModel(app: model, systemPlayers: bridge)
     }
 
     @Test func appsShownElsewhereAreLeftOut() {
@@ -74,35 +74,35 @@ import Testing
     }
 
     @Test func offByDefaultAndOpeningThePanelStartsNothing() {
-        let model = makeModel()
-        #expect(model.store.settings.showSystemPlayers == false)
-        model.startSystemPlayersIfOn()
-        #expect(model.systemPlayers.state == .stopped)
-        #expect(model.shownSystemPlayers.isEmpty)
+        let panel = makePanel()
+        #expect(panel.app.store.settings.showSystemPlayers == false)
+        panel.startSystemPlayersIfOn()
+        #expect(panel.systemPlayers.state == .stopped)
+        #expect(panel.shownSystemPlayers.isEmpty)
     }
 
     @Test func theSwitchStartsAndStopsIt() async throws {
         let storage = FakeSettingsStorage()
-        let model = makeModel(storage: storage)
-        try model.setShowSystemPlayers(true)
-        #expect(await waitUntil { model.systemPlayers.state == .running })
-        #expect(model.shownSystemPlayers.map(\.bundleID) == ["com.apple.podcasts"])
+        let panel = makePanel(storage: storage)
+        try panel.setShowSystemPlayers(true)
+        #expect(await waitUntil { panel.systemPlayers.state == .running })
+        #expect(panel.shownSystemPlayers.map(\.bundleID) == ["com.apple.podcasts"])
         #expect(storage.saved.settings.showSystemPlayers)
 
         // The panel closes and opens again.
-        model.systemPlayers.stop()
-        model.startSystemPlayersIfOn()
-        #expect(await waitUntil { model.systemPlayers.state == .running })
+        panel.systemPlayers.stop()
+        panel.startSystemPlayersIfOn()
+        #expect(await waitUntil { panel.systemPlayers.state == .running })
 
-        try model.setShowSystemPlayers(false)
-        #expect(model.systemPlayers.state == .stopped)
-        #expect(model.shownSystemPlayers.isEmpty)
+        try panel.setShowSystemPlayers(false)
+        #expect(panel.systemPlayers.state == .stopped)
+        #expect(panel.shownSystemPlayers.isEmpty)
         #expect(storage.saved.settings.showSystemPlayers == false)
     }
 
     /// Raycast sends the settings it knows, again and again. That must not turn this one off, and can't turn it on.
     @Test func theAPILeavesTheSettingAlone() throws {
-        let model = makeModel()
+        let model = makePanel().app
         try model.store.setSettings(Settings(showSystemPlayers: true))
         let body = #"{"showVolumeHUD":false,"showSystemPlayers":false}"#
         var parser = HTTPRequestParser()

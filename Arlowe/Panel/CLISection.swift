@@ -6,10 +6,8 @@ import SwiftUI
 /// The actions and privilege dance live in `CommandLineTool`; this view only drives them. Status wording and the
 /// build-folder warning are kept close to what the `⋯` menu showed before (now limited to a diagnostic line there).
 struct CLISection: View {
-    let model: AppModel
+    let tool: CommandLineTool
     @State private var isCollapsed = Collapsible.isCollapsed(.commandLineTool, default: true)
-
-    private var tool: CommandLineTool { model.commandLineTool }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {

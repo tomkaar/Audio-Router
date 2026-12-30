@@ -9,8 +9,8 @@ import Foundation
 ///   StateEvents    the `GET /v1/events` stream
 ///   SocketServer   HTTP over the Unix socket
 ///
-/// It knows the model; the model doesn't know it. The one thing it tells the model is whether the API is up
-/// (`AppModel.apiState`), which the menu bar icon and the ⋯ menu show.
+/// It knows the model; the model doesn't know it. Whether the API is up it reports to `onStateChange`: the app passes that
+/// on to the panel, which shows it. The server doesn't know the panel either.
 @MainActor
 final class APIServer {
     let model: AppModel
@@ -21,21 +21,25 @@ final class APIServer {
         self?.handle(request) ?? .error(.internalServerError, code: "shutting_down", message: "Arlowe Audio Router is quitting")
     }
     private let socketURL: URL
+    private let onStateChange: @MainActor (APIState) -> Void
 
     /// Opens nothing until `start()`, so tests can call `handle` without a socket.
-    init(model: AppModel, socketURL: URL = SocketServer.defaultSocketURL) {
+    /// - Parameter onStateChange: told once `start()` knows whether the API is up.
+    init(model: AppModel, socketURL: URL = SocketServer.defaultSocketURL,
+         onStateChange: @escaping @MainActor (APIState) -> Void = { _ in }) {
         self.model = model
         self.socketURL = socketURL
+        self.onStateChange = onStateChange
     }
 
-    /// Opens the socket in the background and reports to the model how that went.
+    /// Opens the socket in the background and reports how that went.
     func start() {
         Task {
             do {
                 try await socket.start()
-                model.apiState = .listening(socket: socketURL.lastPathComponent)
+                onStateChange(.listening(socket: socketURL.lastPathComponent))
             } catch {
-                model.apiState = .failed(String(describing: error))
+                onStateChange(.failed(String(describing: error)))
                 Log.api.error("API not available: \(String(describing: error), privacy: .public)")
             }
         }
@@ -44,5 +48,21 @@ final class APIServer {
     func stop() {
         events.finishAll()   // end open event streams cleanly before the socket closes their connections
         socket.stop()
+    }
+}
+
+/// The HTTP API's state, for whoever shows it (the panel's ⋯ menu and Arlowe's mood).
+enum APIState: Equatable, Sendable, CustomStringConvertible {
+    /// Before `APIServer.start` finishes, and for good in tests without a server.
+    case notStarted
+    case listening(socket: String)
+    case failed(String)
+
+    var description: String {
+        switch self {
+        case .notStarted: "not started"
+        case .listening(let socket): "listening on \(socket)"
+        case .failed(let error): error
+        }
     }
 }

@@ -47,8 +47,8 @@ The app's tests read the Mac's real output devices, but never change a real volu
 
 | Folder | What |
 |---|---|
-| `Arlowe/App/` | The menu bar app: `Model/` (`AppModel`, the hub), `Media/`, `VolumeKeys/`, `HUD/`, `Permission/`, `Support/` |
-| `Arlowe/Panel/` | The menu bar panel. Uses `AppModel` directly, not the API |
+| `Arlowe/App/` | The menu bar app: `Model/` (`AppModel`, what every way into the app shares), `Media/`, `VolumeKeys/`, `HUD/`, `Permission/`, `Support/` |
+| `Arlowe/Panel/` | The menu bar panel. Uses `AppModel` directly, not the API. What only the panel needs, like the players and the update check, is in `PanelModel` |
 | `Arlowe/Server/` | The socket API: turns HTTP requests into calls on `AppModel`, and its state into JSON |
 | `Arlowe/Modules/` | A local Swift package for the parts that stand on their own. `ArloweContracts` is what the app **and** the command agree on: the API's types and the socket client. `ArloweCore` is what the app decides and remembers: the rules, the settings and the router, without any CoreAudio or UI. `ArloweAudio` is the CoreAudio side: reading devices and audio processes, and playing the routes (taps, aggregate devices) |
 | `Arlowe/MediaRemoteBridge/` | The library that reads [system players](/docs/how-it-works#system-players), loaded by `perl` and not by the app. Built as `MediaRemoteBridge.dylib` into the app's `Contents/Frameworks` |

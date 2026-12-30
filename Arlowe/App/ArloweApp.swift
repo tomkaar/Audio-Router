@@ -6,10 +6,10 @@ import SwiftUI
 /// `MenuBarExtra` (a Control Center–style panel). No Dock icon. The main UI is the Raycast extension; the panel shows
 /// status and levels. Started by `Main` (Main.swift).
 ///
-/// The one place that knows every part: it creates the model, then gives it to the two ways in, the panel (Panel/) and
-/// the socket API (Server/). Both know the model; the model knows neither of them.
+/// The one place that knows every part: it creates the shared model, then gives it to the two ways in, the panel (Panel/)
+/// and the socket API (Server/). Both know the model; the model knows neither of them, and they don't know each other.
 struct ArloweApp: App {
-    @State private var model: AppModel
+    @State private var panel: PanelModel
     @State private var api: APIServer
     @State private var shutdown: Shutdown
     /// For the panel's "Show settings.json".
@@ -20,8 +20,9 @@ struct ArloweApp: App {
         let settings = SettingsFile()
         settingsFile = settings.url
         let model = AppModel(store: RulesStore(storage: settings))
-        _model = State(initialValue: model)
-        let api = APIServer(model: model)
+        let panel = PanelModel(app: model)
+        _panel = State(initialValue: panel)
+        let api = APIServer(model: model) { panel.apiState = $0 }
         _api = State(initialValue: api)
         let shutdown = Shutdown(handleSignals: !AppEnvironment.isRunningTests)
         _shutdown = State(initialValue: shutdown)
@@ -34,19 +35,20 @@ struct ArloweApp: App {
         OrphanCleanup.destroyLeftoverAggregates()
         model.start()
         api.start()  // after the model: by the time Raycast can ask, the state it gets back is already reconciled
-        model.updates.start()  // here, not in model.start(): tests start models too, and must never ask GitHub
+        panel.updates.start()  // only here: tests make panel models too, and must never ask GitHub
         shutdown.onTerminate { model.stop() }  // first: it gives the volume keys back to macOS
+        shutdown.onTerminate { panel.stop() }
         shutdown.onTerminate { api.stop() }
     }
 
     var body: some Scene {
-        // The label is a view, so it redraws by itself whenever what `arloweMood` reads changes (AppModel is
+        // The label is a view, so it redraws by itself whenever what `arloweMood` reads changes (both models are
         // @Observable). It's an `NSImage` because the menu bar ignores SwiftUI sizing; see `ArloweMood.menuBarImage`.
         MenuBarExtra {
-            StatusMenu(model: model, settingsFile: settingsFile)
+            StatusMenu(panel: panel, settingsFile: settingsFile)
         } label: {
-            Image(nsImage: model.arloweMood.menuBarImage)
-                .accessibilityLabel(model.arloweMood.accessibilityLabel)
+            Image(nsImage: panel.arloweMood.menuBarImage)
+                .accessibilityLabel(panel.arloweMood.accessibilityLabel)
         }
         // A panel, not a menu: real views, so levels update live and can be dragged (see StatusMenu).
         .menuBarExtraStyle(.window)

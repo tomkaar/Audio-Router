@@ -37,21 +37,21 @@ struct ArloweMoodTests {
         #expect(ArloweMood.pick(all) == .confused)
     }
 
-    // MARK: Where a playing app is heard (`AppModel.devicesCarrying`)
+    // MARK: Where a playing app is heard (`PanelModel.devicesCarrying`)
 
     private let spotify = "com.spotify.client"
     private let speakers = "BuiltInSpeakerDevice"
     private let earPods = "EarPods"
 
     @Test func unroutedAppPlaysOnTheDefault() {
-        #expect(AppModel.devicesCarrying(rule: nil, statuses: [:], defaultOutputUID: speakers) == [speakers])
+        #expect(PanelModel.devicesCarrying(rule: nil, statuses: [:], defaultOutputUID: speakers) == [speakers])
     }
 
     /// The bug this was written for: music routed to the EarPods, speakers (the default) at zero. Only the EarPods
     /// count, so the muted speakers don't make Arlowe muted.
     @Test func routedAppPlaysOnItsDestinationNotTheDefault() {
         let rule = Rule(bundleID: spotify, deviceUID: earPods)
-        let carrying = AppModel.devicesCarrying(rule: rule, statuses: [.device(uid: earPods): .active],
+        let carrying = PanelModel.devicesCarrying(rule: rule, statuses: [.device(uid: earPods): .active],
                                                 defaultOutputUID: speakers)
         #expect(carrying == [earPods])
     }
@@ -59,7 +59,7 @@ struct ArloweMoodTests {
     @Test func ruleMutedOrAtZeroIsHeardNowhere() {
         for rule in [Rule(bundleID: spotify, deviceUID: earPods, muted: true),
                      Rule(bundleID: spotify, deviceUID: earPods, volume: 0)] {
-            let carrying = AppModel.devicesCarrying(rule: rule, statuses: [.device(uid: earPods): .active],
+            let carrying = PanelModel.devicesCarrying(rule: rule, statuses: [.device(uid: earPods): .active],
                                                     defaultOutputUID: speakers)
             #expect(carrying.isEmpty)
         }
@@ -68,7 +68,7 @@ struct ArloweMoodTests {
     /// A rule that isn't routing (device unplugged, no permission, an error) leaves the app on the default output.
     @Test func ruleNotRoutingFallsBackToTheDefault() {
         let rule = Rule(bundleID: spotify, deviceUID: earPods)
-        let carrying = AppModel.devicesCarrying(rule: rule, statuses: [.device(uid: earPods): .deviceMissing],
+        let carrying = PanelModel.devicesCarrying(rule: rule, statuses: [.device(uid: earPods): .deviceMissing],
                                                 defaultOutputUID: speakers)
         #expect(carrying == [speakers])
     }
@@ -77,7 +77,7 @@ struct ArloweMoodTests {
     @Test func multiDeviceRuleCountsEachActiveDestination() {
         let rule = Rule(bundleID: spotify, deviceUID: earPods, muted: true,
                         extraDestinations: [Rule.Destination(output: .systemDefault)])
-        let carrying = AppModel.devicesCarrying(rule: rule,
+        let carrying = PanelModel.devicesCarrying(rule: rule,
                                                 statuses: [.device(uid: earPods): .active, .systemDefault: .active],
                                                 defaultOutputUID: speakers)
         #expect(carrying == [speakers])

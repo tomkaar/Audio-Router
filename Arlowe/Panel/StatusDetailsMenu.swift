@@ -9,21 +9,22 @@ import SwiftUI
 /// A real menu (a SwiftUI `Menu`), not panel rows: it's long lists of text, which a menu shows compactly. It holds no
 /// levels, so it doesn't flicker while open (a menu rebuilds when what it shows changes).
 struct StatusDetailsMenu: View {
-    let model: AppModel
+    let panel: PanelModel
 
+    private var model: AppModel { panel.app }
     private var deviceMonitor: AudioDevices { model.devices }
     private var processMonitor: any ProcessMonitor { model.processes }
 
     var body: some View {
         Menu {
-            Text(verbatim: "API: \(model.apiStatus)")
+            Text(verbatim: "API: \(panel.apiState.description)")
             Text(verbatim: "System Audio Recording: \(permissionLine)")
             if let active = model.store.activeAudioDevice {
                 Text(verbatim: "Volume keys: \(model.deviceName(uid: active.deviceUID, remembered: active.deviceName) ?? active.deviceUID) · \(volumeKeysLine)")
             }
             Text(verbatim: "Updates: \(updatesLine)")
-            Button("Check for Updates Now") { Task { await model.updates.checkNow(userInitiated: true) } }
-                .disabled(model.updates.isChecking)
+            Button("Check for Updates Now") { Task { await panel.updates.checkNow(userInitiated: true) } }
+                .disabled(panel.updates.isChecking)
 
             Divider()
 
@@ -66,14 +67,14 @@ struct StatusDetailsMenu: View {
     /// Install / Uninstall buttons live in the panel's `CLISection`.
     @ViewBuilder private var commandLineToolItems: some View {
         Text(verbatim: "Command line tool: \(commandLineToolLine)")
-        if let error = model.commandLineTool.lastError {
+        if let error = panel.commandLineTool.lastError {
             Text(verbatim: "⚠ \(error)")
         }
     }
 
     /// "installed (arlowe)", "not installed", or the warning when the link points elsewhere.
     private var commandLineToolLine: String {
-        switch model.commandLineTool.status {
+        switch panel.commandLineTool.status {
         case .notInstalled: "not installed"
         case .installed: "installed (\(CommandLineTool.linkPath))"
         case .otherCopy(let path):
@@ -84,7 +85,7 @@ struct StatusDetailsMenu: View {
 
     /// "up to date (checked 14:02)", "0.4.0 available", "checking…", or why the last check failed.
     private var updatesLine: String {
-        let updates = model.updates
+        let updates = panel.updates
         if updates.isChecking { return "checking…" }
         guard let checked = updates.lastChecked else { return "not checked yet" }
         let time = checked.formatted(date: .omitted, time: .shortened)

@@ -6,15 +6,16 @@ import SwiftUI
 /// routed apps with each destination's level, and notices when something needs the user. Real views, not menu items,
 /// so the levels can update live while it's open (a menu would rebuild and flicker) and can become sliders.
 ///
-/// Everything comes from `AppModel`. Its parts are `@Observable`, so SwiftUI re-renders whenever a level, a rule's
+/// Everything comes from `AppModel`, or from `PanelModel` for what only the panel shows. Their parts are `@Observable`, so SwiftUI re-renders whenever a level, a rule's
 /// status, the device list or the playing apps change. Permissions and the login item are read again each time the
 /// panel opens. The details for checking how routing works (taps, UIDs, processes) are in the ⋯ menu
 /// (`StatusDetailsMenu`).
 struct StatusMenu: View {
-    let model: AppModel
+    let panel: PanelModel
     /// Where settings.json is, for showing it in Finder.
     let settingsFile: URL
 
+    private var model: AppModel { panel.app }
     private var deviceMonitor: AudioDevices { model.devices }
 
     /// Whether Output Devices and Routed Apps are collapsed (their titles were clicked). Remembered; see `Collapsible`.
@@ -27,8 +28,8 @@ struct StatusMenu: View {
         VStack(alignment: .leading, spacing: 14) {
             header
             updateNotice
-            NowPlayingSection(media: model.media, otherPlayers: model.shownSystemPlayers,
-                              systemPlayers: model.systemPlayers)
+            NowPlayingSection(media: panel.media, otherPlayers: panel.shownSystemPlayers,
+                              systemPlayers: panel.systemPlayers)
             notices
             devicesSection
             InputDevicesSection(model: model)
@@ -36,9 +37,9 @@ struct StatusMenu: View {
             Divider()
             // System Players, MCP, CLI and Volume Overlay are settings-ish accordions; tighter than the 14 pt rhythm between other sections.
             VStack(alignment: .leading, spacing: 6) {
-                SystemPlayersSection(model: model)
+                SystemPlayersSection(panel: panel)
                 MCPSection(model: model)
-                CLISection(model: model)
+                CLISection(tool: panel.commandLineTool)
                 VolumeOverlaySection(model: model)
             }
             Divider()
@@ -54,19 +55,19 @@ struct StatusMenu: View {
         // And losing key means it closed: stop asking the players what they're playing, and drop a rename that
         // wasn't finished (it would still be open next time; Esc may close the panel before the field sees it).
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in
-            model.media.stopPolling()
-            model.systemPlayers.stop()
+            panel.media.stopPolling()
+            panel.systemPlayers.stop()
             renamingUID = nil
         }
     }
 
     private func refresh() {
-        model.media.startPolling()
-        model.startSystemPlayersIfOn()
+        panel.media.startPolling()
+        panel.startSystemPlayersIfOn()
         model.permission.refresh()
         model.accessibility.refresh()
-        model.launchAtLogin.refresh()  // the user may have changed it in System Settings
-        model.commandLineTool.refresh()  // or the link, in a terminal
+        panel.launchAtLogin.refresh()  // the user may have changed it in System Settings
+        panel.commandLineTool.refresh()  // or the link, in a terminal
     }
 
     // MARK: - Header and notices
@@ -75,25 +76,25 @@ struct StatusMenu: View {
         // Centered, not on the text baseline: an image has no baseline, so SwiftUI would line up its *bottom* with the
         // text's baseline and Arlowe would sit too high. The title and version keep their shared baseline inside.
         HStack(alignment: .center, spacing: 6) {
-            ArloweView(mood: model.arloweMood)
+            ArloweView(mood: panel.arloweMood)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text("Arlowe Audio Router").font(.headline)
                 Text(verbatim: AppEnvironment.version).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            StatusDetailsMenu(model: model)
+            StatusDetailsMenu(panel: panel)
         }
     }
 
     /// A newer Arlowe Audio Router on GitHub (see `UpdateChecker`): first thing under the header, in blue, not with the
     /// warnings below.
     @ViewBuilder private var updateNotice: some View {
-        if let update = model.updates.notice {
+        if let update = panel.updates.notice {
             Notice(title: "Arlowe Audio Router \(update.version) is available",
-                   detail: "You have \(model.updates.currentVersion). Download it from GitHub and replace the app in Applications.",
+                   detail: "You have \(panel.updates.currentVersion). Download it from GitHub and replace the app in Applications.",
                    symbol: "arrow.down.circle.fill", tint: .blue) {
                 Button("Download…") { NSWorkspace.shared.open(update.pageURL) }
-                Button("Skip This Version") { model.updates.skip(update.version) }
+                Button("Skip This Version") { panel.updates.skip(update.version) }
             }
         }
     }
@@ -583,7 +584,7 @@ struct StatusMenu: View {
 
     private var footer: some View {
         VStack(alignment: .leading, spacing: 8) {
-            let launchAtLogin = model.launchAtLogin
+            let launchAtLogin = panel.launchAtLogin
             HStack {
                 Text("Launch at Login")
                 Spacer()
