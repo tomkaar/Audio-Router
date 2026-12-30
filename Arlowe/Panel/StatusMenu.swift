@@ -75,7 +75,7 @@ struct StatusMenu: View {
             ArloweView(mood: model.arloweMood)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text("Arlowe Audio Router").font(.headline)
-                Text(verbatim: ArloweApp.version).font(.caption).foregroundStyle(.secondary)
+                Text(verbatim: AppEnvironment.version).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
             StatusDetailsMenu(model: model)

@@ -51,7 +51,7 @@ final class UpdateChecker {
     private static let skippedVersionKey = "skippedUpdateVersion"
 
     init(
-        currentVersion: String = ArloweApp.version,
+        currentVersion: String = AppEnvironment.version,
         defaults: UserDefaults = .standard,
         fetch: @escaping @Sendable (URLRequest) async throws -> (Data, URLResponse) = { try await URLSession.shared.data(for: $0) }
     ) {

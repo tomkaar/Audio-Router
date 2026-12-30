@@ -37,8 +37,7 @@ struct StatusPanelTests {
                 FakeDeviceVolume(target: .device(uid: uid),
                                  current: DeviceVolume(deviceUID: uid, deviceName: uid, volume: 0.5, muted: false))
             },
-            writeDefaultInput: { [inputWrites] id in inputWrites.ids.append(id) },
-            socketURL: nil
+            writeDefaultInput: { [inputWrites] id in inputWrites.ids.append(id) }
         )
         model.start(requestPermission: false, permissionPollInterval: nil)
         let uid = try AudioObjectID.readDefaultOutputDevice().readDeviceUID()

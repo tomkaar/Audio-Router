@@ -6,7 +6,7 @@
 // remembers nothing: every request starts from the same state. A PUT answers with what the
 // app would answer after the change, but the next GET /v1/state shows the sample again.
 //
-// The behaviour follows openapi.yaml and Arlowe/App/Server/APIRoutes.swift, including the
+// The behaviour follows openapi.yaml and Arlowe/Server/APIRoutes.swift, including the
 // error codes and messages. The HTTP route enforces its request-body limit.
 
 type Json = Record<string, unknown>

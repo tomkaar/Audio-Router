@@ -10,6 +10,6 @@ struct SmokeTests {
     }
 
     @Test func hasAVersion() {
-        #expect(ArloweApp.version != "?")
+        #expect(AppEnvironment.version != "?")
     }
 }

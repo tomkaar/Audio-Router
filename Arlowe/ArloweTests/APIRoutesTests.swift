@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import Arlowe
 
-/// The routes, called the way the server calls them: raw HTTP text → parser → `handleAPI`. No socket (that's
+/// The routes, called the way the server calls them: raw HTTP text → parser → `APIServer.handle`. No socket (that's
 /// SocketServerTests); FakeBackend instead of real taps; a temporary settings.json.
 @MainActor
 struct APIRoutesTests {
@@ -15,6 +15,7 @@ struct APIRoutesTests {
     let inputWrites = DeviceWrites()
     let outputWrites = DeviceWrites()
     let model: AppModel
+    let api: APIServer
     let speakers: AudioDevice
 
     init() throws {
@@ -40,9 +41,9 @@ struct APIRoutesTests {
             },
             writeDefaultInput: { [inputWrites] id in inputWrites.ids.append(id) },
             // Nor the real default output.
-            writeDefaultOutput: { [outputWrites] id in outputWrites.ids.append(id) },
-            socketURL: nil
+            writeDefaultOutput: { [outputWrites] id in outputWrites.ids.append(id) }
         )
+        api = APIServer(model: model)  // never started: no socket
         model.start(requestPermission: false, permissionPollInterval: nil)
         // The default output: certainly connected, so routable.
         let uid = try AudioObjectID.readDefaultOutputDevice().readDeviceUID()
@@ -58,7 +59,7 @@ struct APIRoutesTests {
             Issue.record("test request didn't parse: \(raw)")
             throw CancellationError()
         }
-        return model.handleAPI(request)
+        return api.handle(request)
     }
 
     private func decode<T: Decodable>(_ type: T.Type, _ response: HTTPResponse) throws -> T {
@@ -79,7 +80,7 @@ struct APIRoutesTests {
         let response = try call("GET", "/v1/state")
         #expect(response.status == .ok)
         let state = try decode(API.State.self, response)
-        #expect(state.version == ArloweApp.version)
+        #expect(state.version == AppEnvironment.version)
         #expect(state.permission == "granted")
         #expect(state.devices.contains { $0.uid == speakers.uid && $0.isDefault })
         #expect(state.devices.filter(\.isDefault).count == 1)
@@ -598,7 +599,7 @@ struct APIRoutesTests {
         let path = deviceNamePath(speakers.uid)
         #expect(errorCode(try call("PUT", path, body: "nope")) == "invalid_body")
         #expect(errorCode(try call("PUT", path, body: #"{"name":null}"#)) == "invalid_body")
-        let long = String(repeating: "x", count: AppModel.maxDeviceNameLength + 1)
+        let long = String(repeating: "x", count: APIServer.maxDeviceNameLength + 1)
         #expect(errorCode(try call("PUT", path, body: #"{"name":"\#(long)"}"#)) == "invalid_name")
         #expect(try call("GET", path).status == .methodNotAllowed)
 
@@ -929,6 +930,6 @@ struct APIRoutesTests {
         ("", false), ("has space", false), ("a/b", false), ("åäö.app", false),
     ])
     func bundleIDValidation(bundleID: String, valid: Bool) {
-        #expect(AppModel.isValidBundleID(bundleID) == valid)
+        #expect(APIServer.isValidBundleID(bundleID) == valid)
     }
 }

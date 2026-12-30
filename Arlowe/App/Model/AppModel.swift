@@ -3,12 +3,12 @@ import Foundation
 import Observation
 
 /// The whole app in one object: permission, monitors, rules and the Router, and the wiring that keeps routes in line
-/// with them. The menu (and in phase 3 the socket API) read from here.
+/// with them. The panel (Panel/) and the socket API (Server/) read and change it; it knows about neither.
 ///
 /// **Composition.** Devices, inputs, volume keys, and per-device settings each live in their own extension file
 /// (AppModel+DeviceVolumes, +InputVolumes, +VolumeKeys, +DeviceSettings). Rules, system players and Arlowe's mood
-/// too (+Rules, +SystemPlayers, +Mood). This file holds the stored properties, lifecycle (start/stop), Router
-/// reconcile, and the HTTP server.
+/// too (+Rules, +SystemPlayers, +Mood). This file holds the stored properties, lifecycle (start/stop) and
+/// Router reconcile.
 ///
 /// **What triggers a reconcile.** `reconcileAndTrack()` reads every Router input inside `withObservationTracking`, the
 /// mechanism SwiftUI uses to know when to re-render. Any later change to one of those values (a rule saved, a device
@@ -43,8 +43,6 @@ final class AppModel {
     /// with a mic and a speaker has one watcher in each.
     var inputVolumes: [String: any DeviceVolumeControl] = [:]
     @ObservationIgnored let makeInputVolume: @MainActor (String) -> any DeviceVolumeControl
-    /// Subscribers of `GET /v1/events`. Created lazily: its snapshot closure needs `self`.
-    @ObservationIgnored private(set) lazy var stateEvents = StateEvents { [unowned self] in self.encodedStateForAPI() }
     /// Accessibility, which taking over the volume keys needs (phase 10).
     let accessibility: AccessibilityPermission
     /// Takes the volume keys while an active audio device is set; see `trackVolumeKeys`.
@@ -65,10 +63,9 @@ final class AppModel {
     let systemPlayers: SystemPlayers
     /// Whether a newer Arlowe Audio Router is on GitHub, for the panel's notice. Started by the app (not under tests).
     let updates: UpdateChecker
-    /// The HTTP API on the Unix socket (routes in Server/APIRoutes.swift). nil when disabled (tests).
-    @ObservationIgnored private(set) var server: SocketServer?
-    /// Whether the API is up. A value, not text, so Arlowe's mood can tell starting from failed (see AppModel+Mood).
-    private(set) var apiState: APIState = .notStarted
+    /// Whether the API is up, as reported by `APIServer`. A value, not text, so Arlowe's mood can tell starting from
+    /// failed (see AppModel+Mood).
+    var apiState: APIState = .notStarted
     /// One line for the menu: where the API listens, or why it doesn't.
     var apiStatus: String { apiState.description }
 
@@ -94,8 +91,7 @@ final class AppModel {
             CoreAudioDeviceVolume(target: .device(uid: $0), scope: .input)
         },
         writeDefaultInput: @escaping @MainActor (AudioDeviceID) throws -> Void = DeviceMonitor.writeDefaultInputToHAL,
-        writeDefaultOutput: @escaping @MainActor (AudioDeviceID) throws -> Void = DeviceMonitor.writeDefaultOutputToHAL,
-        socketURL: URL? = SocketServer.defaultSocketURL
+        writeDefaultOutput: @escaping @MainActor (AudioDeviceID) throws -> Void = DeviceMonitor.writeDefaultOutputToHAL
     ) {
         self.hud = hud
         self.media = media
@@ -122,14 +118,8 @@ final class AppModel {
                 Log.routing.error("Couldn't save learned helpers for \(bundleID, privacy: .public): \(error.localizedDescription, privacy: .public)")
             }
         }
-        // These two last: their handlers capture `self`, which Swift only allows once every stored property is set.
+        // Last: its handler captures `self`, which Swift only allows once every stored property is set.
         keyTap.handler = { [weak self] press in self?.handleVolumeKey(press) ?? false }
-        // `weak`: the server must not keep the model alive (the model owns the server).
-        self.server = socketURL.map { url in
-            SocketServer(socketURL: url) { [weak self] request in
-                self?.handleAPI(request) ?? .error(.internalServerError, code: "shutting_down", message: "Arlowe Audio Router is quitting")
-            }
-        }
     }
 
     /// The startup sequence (rules were loaded by `RulesStore.init`; the orphan sweep ran before this, see the app).
@@ -150,7 +140,6 @@ final class AppModel {
         trackDeviceVolumes()
         trackInputVolumes()
         trackRuledDeviceNames()
-        startServer()
 
         if let interval = permissionPollInterval {
             permissionPolling = Task { [weak self] in
@@ -173,8 +162,6 @@ final class AppModel {
         media.stopPolling()
         systemPlayers.stop()
         updates.stop()
-        stateEvents.finishAll()   // end open event streams cleanly before the server closes their connections
-        server?.stop()
         router.stopAll()
         deviceVolumes = [:]  // dropping the watchers removes their listeners
         inputVolumes = [:]
@@ -201,20 +188,6 @@ final class AppModel {
         router.reconcile(inputs)
     }
 
-    /// Last in the startup sequence: by the time Raycast can ask, the state it gets back is already reconciled.
-    private func startServer() {
-        guard let server else { return }
-        Task {
-            do {
-                try await server.start()
-                apiState = .listening(socket: server.socketURL.lastPathComponent)
-            } catch {
-                apiState = .failed(String(describing: error))
-                Log.api.error("API not available: \(String(describing: error), privacy: .public)")
-            }
-        }
-    }
-
     private func reconcileAndTrack() {
         guard isStarted else { return }
         // Reading `inputs` inside the tracking closure registers interest in exactly the properties it touched.
@@ -232,7 +205,7 @@ final class AppModel {
 
 /// The HTTP API's state, for the ⋯ menu and Arlowe's mood.
 enum APIState: Equatable, Sendable, CustomStringConvertible {
-    /// Before `startServer` finishes, and for good under tests (no server).
+    /// Before `APIServer.start` finishes, and for good in tests without a server.
     case notStarted
     case listening(socket: String)
     case failed(String)

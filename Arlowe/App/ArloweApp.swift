@@ -3,14 +3,20 @@ import SwiftUI
 /// Entry point. Arlowe Audio Router is a menu-bar-only agent (`LSUIElement` in Config/Info.plist), so its only scene is a
 /// `MenuBarExtra` (a Control Center–style panel). No Dock icon. The main UI is the Raycast extension; the panel shows
 /// status and levels. Started by `Main` (Main.swift).
+///
+/// The one place that knows every part: it creates the model, then gives it to the two ways in, the panel (Panel/) and
+/// the socket API (Server/). Both know the model; the model knows neither of them.
 struct ArloweApp: App {
     @State private var model: AppModel
+    @State private var api: APIServer
     @State private var shutdown: Shutdown
 
     init() {
-        Log.app.info("Arlowe Audio Router \(Self.version, privacy: .public) starting (tests: \(AppEnvironment.isRunningTests))")
+        Log.app.info("Arlowe Audio Router \(AppEnvironment.version, privacy: .public) starting (tests: \(AppEnvironment.isRunningTests))")
         let model = AppModel()
         _model = State(initialValue: model)
+        let api = APIServer(model: model)
+        _api = State(initialValue: api)
         let shutdown = Shutdown(handleSignals: !AppEnvironment.isRunningTests)
         _shutdown = State(initialValue: shutdown)
 
@@ -21,8 +27,10 @@ struct ArloweApp: App {
         // Before any route exists: afterwards the sweep would destroy our own live aggregates.
         OrphanCleanup.destroyLeftoverAggregates()
         model.start()
+        api.start()  // after the model: by the time Raycast can ask, the state it gets back is already reconciled
         model.updates.start()  // here, not in model.start(): tests start models too, and must never ask GitHub
-        shutdown.onTerminate { model.stop() }
+        shutdown.onTerminate { model.stop() }  // first: it gives the volume keys back to macOS
+        shutdown.onTerminate { api.stop() }
     }
 
     var body: some Scene {
@@ -36,11 +44,5 @@ struct ArloweApp: App {
         }
         // A panel, not a menu: real views, so levels update live and can be dragged (see StatusMenu).
         .menuBarExtraStyle(.window)
-    }
-
-    /// Marketing version from the bundle (MARKETING_VERSION build setting).
-    /// `nonisolated`: `App` is @MainActor, so members would otherwise be main-actor-only. Bundle reads are thread-safe.
-    nonisolated static var version: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
     }
 }

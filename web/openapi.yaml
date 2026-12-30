@@ -1,4 +1,4 @@
-# The contract of Arlowe Audio Router's socket API (v1): the app (Arlowe/App/Server/), the
+# The contract of Arlowe Audio Router's socket API (v1): the app (Arlowe/Server/), the
 # `arlowe` command (Arlowe/Shared/) and the Raycast extension (raycast-extension/src/api.ts)
 # all speak it. The docs site turns it into the API reference at /docs/api.
 #

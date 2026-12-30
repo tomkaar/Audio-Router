@@ -1,7 +1,7 @@
 import Foundation
 
-/// The API's routes, on the model they read and change. The socket server calls `handleAPI` on the main actor, so
-/// routes touch AppModel directly, no locking.
+/// The API's routes, translating requests for the model. The socket server calls `handle` on the main actor, so routes
+/// touch AppModel directly, no locking.
 ///
 ///   GET    /v1/state               everything Raycast shows
 ///   PUT    /v1/rules/{bundleId}    route an app or change its rule:
@@ -23,8 +23,8 @@ import Foundation
 ///                                  show it again
 ///   PUT    /v1/settings            the helper's preferences: body {"showVolumeHUD"?, "volumeHUDPosition"?}
 ///   GET    /v1/events              Server-Sent Events: `state` (the /v1/state JSON) on connect and on every change
-extension AppModel {
-    func handleAPI(_ request: HTTPRequest) -> HTTPResponse {
+extension APIServer {
+    func handle(_ request: HTTPRequest) -> HTTPResponse {
         // Rows are walked in declaration order; a path matches at most one row. Each closure captures `self`,
         // so handlers stay as methods and the table is a thin wiring layer. Throwing an `APIError` from a
         // handler lets `Route.dispatch` convert to the (status, code, message) that `APIRoutesTests` pins.
@@ -33,7 +33,7 @@ extension AppModel {
                 try Self.respond(json: self.stateForAPI())
             }),
             Route("/v1/events", get: { _, _ in
-                .eventStream(self.stateEvents.subscribe())
+                .eventStream(self.events.subscribe())
             }),
 
             Route("/v1/system-volume", put: { req, _ in
@@ -89,7 +89,7 @@ extension AppModel {
     // PUT /v1/system-volume: sets volume/mute on the default output.
     private func putSystemVolume(body: Data) throws(APIError) -> HTTPResponse {
         let put = try Self.decodeVolumeBody(body)
-        try Self.apply(put, to: systemVolume, noDevice: .noDefaultOutput)
+        try Self.apply(put, to: model.systemVolume, noDevice: .noDefaultOutput)
         guard let current = systemVolumeForAPI() else { throw .noDefaultOutput }
         return try Self.respond(json: current)
     }
@@ -97,7 +97,7 @@ extension AppModel {
     // PUT /v1/devices/{uid}/volume: same for any connected output, through its own watcher.
     private func putDeviceVolume(uid: String, body: Data) throws(APIError) -> HTTPResponse {
         let put = try Self.decodeVolumeBody(body)
-        guard let device = devices.device(withUID: uid), let watcher = deviceVolumes[uid] else {
+        guard let device = model.devices.device(withUID: uid), let watcher = model.deviceVolumes[uid] else {
             throw .deviceNotFound(uid: uid, kind: .output)
         }
         try Self.apply(put, to: watcher, noDevice: .deviceNotFound(uid: uid, kind: .output))
@@ -107,7 +107,7 @@ extension AppModel {
     // PUT /v1/input-devices/{uid}/volume: input gain and mute (setting gain never unmutes).
     private func putInputVolume(uid: String, body: Data) throws(APIError) -> HTTPResponse {
         let put = try Self.decodeVolumeBody(body)
-        guard let device = devices.inputDevice(withUID: uid), let watcher = inputVolumes[uid] else {
+        guard let device = model.devices.inputDevice(withUID: uid), let watcher = model.inputVolumes[uid] else {
             throw .deviceNotFound(uid: uid, kind: .input)
         }
         try Self.apply(put, to: watcher, noDevice: .deviceNotFound(uid: uid, kind: .input))
@@ -119,11 +119,11 @@ extension AppModel {
         let put: API.PutDefaultOutput = try Self.decodeBody(body, example: #"{"deviceUID": "…"}"#)
         guard !put.deviceUID.isEmpty else { throw .invalidBodyShape(expected: #"{"deviceUID": "…"}"#) }
         do {
-            try setDefaultOutput(uid: put.deviceUID)
+            try model.setDefaultOutput(uid: put.deviceUID)
         } catch {
             throw APIError.from(error)
         }
-        guard let device = devices.device(withUID: put.deviceUID) else {
+        guard let device = model.devices.device(withUID: put.deviceUID) else {
             throw .deviceInBodyNotConnected(uid: put.deviceUID, kind: .output)
         }
         return try Self.respond(json: deviceForAPI(device))
@@ -134,11 +134,11 @@ extension AppModel {
         let put: API.PutDefaultInput = try Self.decodeBody(body, example: #"{"deviceUID": "…"}"#)
         guard !put.deviceUID.isEmpty else { throw .invalidBodyShape(expected: #"{"deviceUID": "…"}"#) }
         do {
-            try setDefaultInput(uid: put.deviceUID)
+            try model.setDefaultInput(uid: put.deviceUID)
         } catch {
             throw APIError.from(error)
         }
-        guard let input = devices.inputDevice(withUID: put.deviceUID) else {
+        guard let input = model.devices.inputDevice(withUID: put.deviceUID) else {
             throw .deviceInBodyNotConnected(uid: put.deviceUID, kind: .input)
         }
         return try Self.respond(json: inputDeviceForAPI(input))
@@ -149,7 +149,7 @@ extension AppModel {
         let put: API.PutActiveAudioDevice = try Self.decodeBody(body, example: #"{"deviceUID": "…"}"#)
         guard !put.deviceUID.isEmpty else { throw .invalidBodyShape(expected: #"{"deviceUID": "…"}"#) }
         do {
-            try setActiveAudioDevice(uid: put.deviceUID)
+            try model.setActiveAudioDevice(uid: put.deviceUID)
         } catch {
             throw APIError.from(error)
         }
@@ -160,7 +160,7 @@ extension AppModel {
     // DELETE /v1/active-device: 204 whether or not one was set.
     private func deleteActiveAudioDevice() throws(APIError) -> HTTPResponse {
         do {
-            try resetActiveAudioDevice()
+            try model.resetActiveAudioDevice()
         } catch {
             throw APIError.from(error)
         }
@@ -171,7 +171,7 @@ extension AppModel {
     private func putSettings(body: Data) throws(APIError) -> HTTPResponse {
         let put: API.PutSettings = try Self.decodeBody(body, example:
             #"{"showVolumeHUD": false}, {"volumeHUDPosition": "topLeft"} (topLeft, topMiddle, topRight), or {"mcp": {"enabled": true, "observe": true, "adjust": false, "route": false}}"#)
-        var updated = store.settings
+        var updated = model.store.settings
         if let show = put.showVolumeHUD { updated.showVolumeHUD = show }
         if let position = put.volumeHUDPosition { updated.volumeHUDPosition = position }
         if let mcp = put.mcp {
@@ -181,7 +181,7 @@ extension AppModel {
             if let route = mcp.route { updated.mcp.route = route }
         }
         do {
-            try store.setSettings(updated)
+            try model.store.setSettings(updated)
         } catch {
             throw .settingsSaveFailed(error)
         }
@@ -194,19 +194,19 @@ extension AppModel {
         guard put.name.count <= Self.maxDeviceNameLength else {
             throw .invalidName(maxLength: Self.maxDeviceNameLength)
         }
-        guard devices.anyDevice(withUID: uid) != nil else {
+        guard model.devices.anyDevice(withUID: uid) != nil else {
             throw .deviceNotFound(uid: uid, kind: .any)
         }
         do {
-            try setDeviceName(put.name, uid: uid)
+            try model.setDeviceName(put.name, uid: uid)
         } catch {
             throw .settingsSaveFailed(error)
         }
         // Answered as an output if it is one (as before inputs), else as the input it is.
-        if let output = devices.device(withUID: uid) {
+        if let output = model.devices.device(withUID: uid) {
             return try Self.respond(json: deviceForAPI(output))
         }
-        guard let input = devices.inputDevice(withUID: uid) else {
+        guard let input = model.devices.inputDevice(withUID: uid) else {
             throw .deviceNotFound(uid: uid, kind: .any)
         }
         return try Self.respond(json: inputDeviceForAPI(input))
@@ -215,7 +215,7 @@ extension AppModel {
     // DELETE /v1/devices/{uid}/name — any UID, connected or not; 204 whether or not it was renamed.
     private func deleteDeviceName(uid: String) throws(APIError) -> HTTPResponse {
         do {
-            try setDeviceName(nil, uid: uid)
+            try model.setDeviceName(nil, uid: uid)
         } catch {
             throw .settingsSaveFailed(error)
         }
@@ -226,11 +226,11 @@ extension AppModel {
     private func hideInput(uid: String) throws(APIError) -> HTTPResponse {
         guard !uid.isEmpty else { throw .invalidDevice(message: "Give a device UID") }
         do {
-            try setInputHidden(true, uid: uid)
+            try model.setInputHidden(true, uid: uid)
         } catch {
             throw .settingsSaveFailed(error)
         }
-        guard let hidden = store.hiddenInputs.first(where: { $0.deviceUID == uid }) else {
+        guard let hidden = model.store.hiddenInputs.first(where: { $0.deviceUID == uid }) else {
             throw .savedButMissing(what: "hidden input")
         }
         return try Self.respond(json: hiddenInputForAPI(hidden))
@@ -240,7 +240,7 @@ extension AppModel {
     private func showInput(uid: String) throws(APIError) -> HTTPResponse {
         guard !uid.isEmpty else { throw .invalidDevice(message: "Give a device UID") }
         do {
-            try setInputHidden(false, uid: uid)
+            try model.setInputHidden(false, uid: uid)
         } catch {
             throw .settingsSaveFailed(error)
         }
@@ -251,11 +251,11 @@ extension AppModel {
     private func hideDevice(uid: String) throws(APIError) -> HTTPResponse {
         guard !uid.isEmpty else { throw .invalidDevice(message: "Give a device UID") }
         do {
-            try setDeviceHidden(true, uid: uid)
+            try model.setDeviceHidden(true, uid: uid)
         } catch {
             throw .settingsSaveFailed(error)
         }
-        guard let hidden = store.hiddenDevices.first(where: { $0.deviceUID == uid }) else {
+        guard let hidden = model.store.hiddenDevices.first(where: { $0.deviceUID == uid }) else {
             throw .savedButMissing(what: "hidden device")
         }
         return try Self.respond(json: hiddenDeviceForAPI(hidden))
@@ -265,7 +265,7 @@ extension AppModel {
     private func showDevice(uid: String) throws(APIError) -> HTTPResponse {
         guard !uid.isEmpty else { throw .invalidDevice(message: "Give a device UID") }
         do {
-            try setDeviceHidden(false, uid: uid)
+            try model.setDeviceHidden(false, uid: uid)
         } catch {
             throw .settingsSaveFailed(error)
         }
@@ -288,7 +288,7 @@ extension AppModel {
                 throw .invalidBody(message: "deviceUID must not be empty")
             }
             // Route only to what's connected: a typo'd UID would otherwise sit at "device-missing" forever.
-            guard devices.device(withUID: uid) != nil else {
+            guard model.devices.device(withUID: uid) != nil else {
                 throw .deviceInBodyNotConnected(uid: uid, kind: .output)
             }
         }
@@ -298,8 +298,8 @@ extension AppModel {
 
         // Bundle IDs are case-insensitive: update an existing rule whatever its spelling. Learned helpers are always
         // kept; so is the volume unless given (moving Music to other headphones shouldn't reset how loud it is).
-        let key = existingRuleKey(for: bundleID) ?? bundleID
-        let existing = store.rules[key]
+        let key = model.existingRuleKey(for: bundleID) ?? bundleID
+        let existing = model.store.rules[key]
         let requested: Rule.Output? = if let uid = put.deviceUID { .device(uid: uid) }
                                       else if put.followsSystemDefault == true { .systemDefault }
                                       else { nil }
@@ -310,20 +310,20 @@ extension AppModel {
         let rule = Rule(
             bundleID: key,
             output: output,
-            appName: put.appName ?? existing?.appName ?? processes.app(withBundleID: key)?.name,
+            appName: put.appName ?? existing?.appName ?? model.processes.app(withBundleID: key)?.name,
             helperBundleIDs: existing?.helperBundleIDs ?? [],
             volume: put.volume ?? existing?.volume ?? 1,
             muted: put.muted ?? existing?.muted ?? false,
             extraDestinations: Array(existing?.extraDestinations ?? [])
         )
         do {
-            try store.upsert(rule)
+            try model.store.upsert(rule)
         } catch {
             throw .settingsSaveFailed(error)
         }
         // Reconcile now, so the response carries the rule's real status (the observation-triggered reconcile comes
         // a moment later and then finds nothing to do).
-        reconcileNow()
+        model.reconcileNow()
         return try Self.respond(json: ruleForAPI(rule))
     }
 
@@ -331,7 +331,7 @@ extension AppModel {
     private func deleteRule(bundleID: String) throws(APIError) -> HTTPResponse {
         guard Self.isValidBundleID(bundleID) else { throw .invalidBundleID(bundleID) }
         do {
-            try removeRule(bundleID: bundleID)
+            try model.removeRule(bundleID: bundleID)
         } catch {
             throw APIError.from(error, bundleID: bundleID)
         }
@@ -358,7 +358,7 @@ extension AppModel {
         }
         let rule: Rule
         do {
-            rule = try setDestination(bundleID: bundleID, output: output, volume: put.volume, muted: put.muted)
+            rule = try model.setDestination(bundleID: bundleID, output: output, volume: put.volume, muted: put.muted)
         } catch {
             throw APIError.from(error, bundleID: bundleID)
         }
@@ -373,7 +373,7 @@ extension AppModel {
         }
         let output: Rule.Output = device == "default" ? .systemDefault : .device(uid: device)
         do {
-            try removeDestination(bundleID: bundleID, output: output)
+            try model.removeDestination(bundleID: bundleID, output: output)
         } catch {
             throw APIError.from(error, bundleID: bundleID)
         }

@@ -55,8 +55,7 @@ struct VolumeKeysModelTests {
             activeDeviceVolume: activeVolume,
             accessibility: accessibility.permission(),
             keyTap: keyTap,
-            hud: hud,
-            socketURL: nil
+            hud: hud
         )
         model.start(requestPermission: false, permissionPollInterval: nil)
     }

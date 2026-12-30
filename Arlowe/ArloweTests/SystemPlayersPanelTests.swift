@@ -29,7 +29,7 @@ import Testing
                         backend: FakeBackend(), systemVolume: FakeDeviceVolume(),
                         activeDeviceVolume: FakeDeviceVolume(target: nil, current: nil),
                         accessibility: FakeAccessibility().permission(), keyTap: FakeVolumeKeyTap(),
-                        systemPlayers: bridge, socketURL: nil)
+                        systemPlayers: bridge)
     }
 
     @Test func appsShownElsewhereAreLeftOut() {
@@ -109,7 +109,7 @@ import Testing
             Issue.record("the test's request didn't parse")
             return
         }
-        #expect(model.handleAPI(put).status == .ok)
+        #expect(APIServer(model: model).handle(put).status == .ok)
         #expect(model.store.settings == Settings(showVolumeHUD: false, showSystemPlayers: true))
     }
 }
