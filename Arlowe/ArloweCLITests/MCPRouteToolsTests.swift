@@ -103,6 +103,7 @@ struct MCPRouteToolsTests {
 
         #expect(result.isError)
         #expect(text(of: result.content[0]).contains(MCPToolResult.ErrorCode.unknownDevice.rawValue))
+        #expect(text(of: result.content[0]).contains("or pass 'default' to follow the system default"))
         #expect(fake.puts.isEmpty)
     }
 
@@ -159,6 +160,8 @@ struct MCPRouteToolsTests {
 
         #expect(!result.isError)
         #expect(fake.puts[0].path == "/v1/default-output")
+        #expect(String(decoding: fake.puts[0].body, as: UTF8.self) == "{\"deviceUID\":\"u1\"}")
+        #expect(text(of: result.content[0]).contains("System default output → Speakers"))
         #expect(text(of: result.content[0]).contains("Speakers"))
     }
 
@@ -169,6 +172,7 @@ struct MCPRouteToolsTests {
         let result = await SetDefaultOutputTool.run(context: ctx, arguments: .init(deviceUID: "nope"))
         #expect(result.isError)
         #expect(text(of: result.content[0]).contains(MCPToolResult.ErrorCode.unknownDevice.rawValue))
+        #expect(text(of: result.content[0]).contains("list_audio_devices"))
         #expect(fake.puts.isEmpty)
     }
 
@@ -184,6 +188,7 @@ struct MCPRouteToolsTests {
 
         #expect(!result.isError)
         #expect(fake.puts[0].path == "/v1/default-input")
+        #expect(String(decoding: fake.puts[0].body, as: UTF8.self) == "{\"deviceUID\":\"i1\"}")
         let text = text(of: result.content[0])
         #expect(text.contains("System default input → MacBook Microphone"))
     }

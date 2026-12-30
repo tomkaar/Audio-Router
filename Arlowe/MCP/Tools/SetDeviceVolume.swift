@@ -7,38 +7,10 @@ import MCP
 enum SetDeviceVolumeTool {
     static let name = "set_device_volume"
 
-    struct Arguments: Decodable, Sendable {
-        let deviceUID: String
-        let volume: Double?
-        let muted: Bool?
-    }
-
-    struct Payload: Encodable, Sendable {
-        let deviceUID: String
-        let name: String
-        let volume: Double?
-        let muted: Bool?
-    }
+    typealias Arguments = DeviceTools.VolumeArguments
 
     static func run(context: MCPToolContext, arguments: Arguments) async -> CallTool.Result {
-        if let bad = MCPToolResult.validateVolumeArgs(
-            toolName: name, volume: arguments.volume, muted: arguments.muted,
-            hint: "Pass `{\"deviceUID\":\"…\",\"volume\": 0.5}`, add `muted`, or both."
-        ) { return bad }
-        return await MCPToolResult.withApp(context) {
-            let state = try await context.appClient.fetchState()
-            _ = try MCPToolResult.requireOutputDevice(uid: arguments.deviceUID, in: state)
-            let device: API.Device = try await context.appClient.putAndDecode(
-                "/v1/devices/\(percentEncode(arguments.deviceUID))/volume",
-                body: API.PutVolume(volume: arguments.volume, muted: arguments.muted)
-            )
-            let payload = Payload(deviceUID: device.uid, name: device.name, volume: device.volume, muted: device.muted)
-            let parts = [
-                device.volume.map { "volume \(Int(($0 * 100).rounded()))%" },
-                device.muted.map { $0 ? "muted" : "unmuted" },
-            ].compactMap { $0 }
-            return MCPToolResult.ok(summary: "\(device.name) \(parts.joined(separator: ", ")).", payload: payload)
-        }
+        await DeviceTools.setVolume(side: .output, toolName: name, context: context, arguments: arguments)
     }
 
     static let tool = Tool(

@@ -7,37 +7,8 @@ import MCP
 enum ListAudioDevicesTool {
     static let name = "list_audio_devices"
 
-    struct Payload: Encodable, Sendable {
-        let devices: [Device]
-
-        struct Device: Encodable, Sendable {
-            let deviceUID: String
-            let name: String
-            let transport: String
-            let isDefault: Bool
-            let volume: Double?
-            let muted: Bool?
-            let isHidden: Bool
-        }
-    }
-
     static func run(context: MCPToolContext) async -> CallTool.Result {
-        await MCPToolResult.withState(context) { state in
-            let devices = state.devices.map { d in
-                Payload.Device(
-                    deviceUID: d.uid,
-                    name: d.name,
-                    transport: d.transport,
-                    isDefault: d.isDefault,
-                    volume: d.volume,
-                    muted: d.muted,
-                    isHidden: d.isHidden
-                )
-            }
-            let defaultName = devices.first { $0.isDefault }?.name ?? "none"
-            let line = "\(devices.count) output device\(devices.count == 1 ? "" : "s"); default: \(defaultName)."
-            return MCPToolResult.ok(summary: line, payload: Payload(devices: devices))
-        }
+        await DeviceTools.list(side: .output, context: context)
     }
 
     static let tool = Tool(

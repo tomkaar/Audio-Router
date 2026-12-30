@@ -33,8 +33,8 @@ enum SetApplicationOutputTool {
                 putRule = API.PutRule(deviceUID: nil, followsSystemDefault: true, appName: nil, volume: nil, muted: nil)
             } else {
                 let state = try await context.appClient.fetchState()
-                _ = try MCPToolResult.requireOutputDevice(
-                    uid: arguments.deviceUID, in: state,
+                _ = try MCPToolResult.requireDevice(
+                    uid: arguments.deviceUID, side: .output, in: state,
                     hint: "Call list_audio_devices for the current UIDs, or pass 'default' to follow the system default."
                 )
                 putRule = API.PutRule(deviceUID: arguments.deviceUID, followsSystemDefault: false, appName: nil, volume: nil, muted: nil)

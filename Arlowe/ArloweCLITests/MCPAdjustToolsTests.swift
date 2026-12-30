@@ -198,6 +198,8 @@ struct MCPAdjustToolsTests {
 
         #expect(!result.isError)
         #expect(fake.calls[0].path == "/v1/devices/u1/volume")
+        #expect(String(decoding: fake.calls[0].body, as: UTF8.self) == "{\"volume\":0.7}")
+        #expect(text(of: result.content[0]).hasPrefix("Speakers volume 50%, unmuted.")) // from the device fixture (0.5)
     }
 
     @Test func setDeviceVolumeRejectsUnknownDeviceBeforeTouchingApp() async {
@@ -208,6 +210,8 @@ struct MCPAdjustToolsTests {
             context: ctx, arguments: .init(deviceUID: "nope", volume: 0.5, muted: nil))
         #expect(result.isError)
         #expect(text(of: result.content[0]).contains(MCPToolResult.ErrorCode.unknownDevice.rawValue))
+        #expect(text(of: result.content[0]).contains("No output device with UID 'nope'."))
+        #expect(text(of: result.content[0]).contains("list_audio_devices"))
         #expect(fake.calls.isEmpty)
     }
 
@@ -218,6 +222,7 @@ struct MCPAdjustToolsTests {
         let result = await SetDeviceVolumeTool.run(
             context: ctx, arguments: .init(deviceUID: "u1", volume: nil, muted: nil))
         #expect(result.isError)
+        #expect(text(of: result.content[0]).contains("set_device_volume needs at least one"))
         #expect(text(of: result.content[0]).contains(MCPToolResult.ErrorCode.invalidVolume.rawValue))
     }
 
@@ -234,6 +239,7 @@ struct MCPAdjustToolsTests {
 
         #expect(!result.isError)
         #expect(fake.calls[0].path == "/v1/input-devices/i1/volume")
+        #expect(String(decoding: fake.calls[0].body, as: UTF8.self) == "{\"volume\":0.7}")
         #expect(text(of: result.content[0]).contains("gain 50%")) // from the device fixture (0.5)
     }
 
@@ -262,6 +268,7 @@ struct MCPAdjustToolsTests {
             context: ctx, arguments: .init(deviceUID: "nope", volume: 0.5, muted: nil))
         #expect(result.isError)
         #expect(text(of: result.content[0]).contains(MCPToolResult.ErrorCode.unknownDevice.rawValue))
+        #expect(text(of: result.content[0]).contains("No input device with UID 'nope'."))
         #expect(text(of: result.content[0]).contains("list_input_devices"))
         #expect(fake.calls.isEmpty)
     }
@@ -273,6 +280,7 @@ struct MCPAdjustToolsTests {
         let result = await SetInputVolumeTool.run(
             context: ctx, arguments: .init(deviceUID: "i1", volume: nil, muted: nil))
         #expect(result.isError)
+        #expect(text(of: result.content[0]).contains("set_input_volume needs at least one"))
         #expect(text(of: result.content[0]).contains(MCPToolResult.ErrorCode.invalidVolume.rawValue))
     }
 

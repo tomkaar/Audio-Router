@@ -6,27 +6,10 @@ import MCP
 enum SetDefaultOutputTool {
     static let name = "set_default_output"
 
-    struct Arguments: Decodable, Sendable {
-        let deviceUID: String
-    }
-
-    struct Payload: Encodable, Sendable {
-        let deviceUID: String
-        let name: String
-    }
+    typealias Arguments = DeviceTools.DefaultArguments
 
     static func run(context: MCPToolContext, arguments: Arguments) async -> CallTool.Result {
-        await MCPToolResult.withApp(context) {
-            let state = try await context.appClient.fetchState()
-            _ = try MCPToolResult.requireOutputDevice(uid: arguments.deviceUID, in: state)
-            let device: API.Device = try await context.appClient.putAndDecode(
-                "/v1/default-output", body: API.PutDefaultOutput(deviceUID: arguments.deviceUID)
-            )
-            return MCPToolResult.ok(
-                summary: "System default output → \(device.name).",
-                payload: Payload(deviceUID: device.uid, name: device.name)
-            )
-        }
+        await DeviceTools.setDefault(side: .output, context: context, arguments: arguments)
     }
 
     static let tool = Tool(

@@ -118,6 +118,7 @@ struct MCPObserveToolsTests {
         #expect(!result.isError)
         let text = text(of: result.content[0])
         #expect(text.contains("default: Speakers"))
+        #expect(text.contains("2 output devices"))
         #expect(text.contains("\"isHidden\":true"))
         #expect(text.contains("\"transport\":\"hdmi\""))
     }

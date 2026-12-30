@@ -7,27 +7,10 @@ import MCP
 enum SetDefaultInputTool {
     static let name = "set_default_input"
 
-    struct Arguments: Decodable, Sendable {
-        let deviceUID: String
-    }
-
-    struct Payload: Encodable, Sendable {
-        let deviceUID: String
-        let name: String
-    }
+    typealias Arguments = DeviceTools.DefaultArguments
 
     static func run(context: MCPToolContext, arguments: Arguments) async -> CallTool.Result {
-        await MCPToolResult.withApp(context) {
-            let state = try await context.appClient.fetchState()
-            _ = try MCPToolResult.requireInputDevice(uid: arguments.deviceUID, in: state)
-            let device: API.Device = try await context.appClient.putAndDecode(
-                "/v1/default-input", body: API.PutDefaultInput(deviceUID: arguments.deviceUID)
-            )
-            return MCPToolResult.ok(
-                summary: "System default input → \(device.name).",
-                payload: Payload(deviceUID: device.uid, name: device.name)
-            )
-        }
+        await DeviceTools.setDefault(side: .input, context: context, arguments: arguments)
     }
 
     static let tool = Tool(

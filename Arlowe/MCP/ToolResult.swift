@@ -114,28 +114,14 @@ enum MCPToolResult {
         return nil
     }
 
-    /// Looks up an output device by UID and throws `MCPToolFailure` with `unknown_device` when it's missing.
+    /// Looks up a device by UID on one side and throws `MCPToolFailure` with `unknown_device` when it's missing.
     /// Call from inside `withApp` so the throw turns into the right CallTool.Result.
-    static func requireOutputDevice(uid: String, in state: API.State,
-                                    hint: String = "Call list_audio_devices to see the current UIDs.") throws -> API.Device {
-        guard let device = state.devices.first(where: { $0.uid == uid }) else {
+    static func requireDevice(uid: String, side: DeviceSide, in state: API.State, hint: String? = nil) throws -> API.Device {
+        guard let device = side.devices(in: state).first(where: { $0.uid == uid }) else {
             throw MCPToolFailure(result: failure(
                 .unknownDevice,
-                summary: "No output device with UID '\(uid)'.",
-                hint: hint
-            ))
-        }
-        return device
-    }
-
-    /// Same as `requireOutputDevice` for input (microphone) devices.
-    static func requireInputDevice(uid: String, in state: API.State,
-                                   hint: String = "Call list_input_devices to see the current UIDs.") throws -> API.Device {
-        guard let device = state.inputDevices.first(where: { $0.uid == uid }) else {
-            throw MCPToolFailure(result: failure(
-                .unknownDevice,
-                summary: "No input device with UID '\(uid)'.",
-                hint: hint
+                summary: "No \(side.noun) device with UID '\(uid)'.",
+                hint: hint ?? "Call \(side.listToolName) to see the current UIDs."
             ))
         }
         return device
