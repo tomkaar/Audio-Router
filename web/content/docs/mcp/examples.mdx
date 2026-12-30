@@ -94,5 +94,6 @@ If a tool call fails, the response's `error.code` tells you which bucket the pro
 - `unknown_app` — call `list_applications`; the agent may have guessed the bundle id.
 - `unknown_device` — call `list_audio_devices`; the device may have been unplugged.
 - `needs_rule` — the app has no rule, so there's no volume/mute to change. Route it first.
+- `needs_device` — the app plays on several devices. The message lists them; the agent picks one, sets them all, or asks you.
 - `arlowe_not_allowed` — the tier the model needs is off. `arlowe mcp allow <tier>` or flip it in the panel.
 - `arlowe_app_refused` — the App returned a specific error; the message spells out why (`invalid_body`, `device_not_found`, …).

@@ -64,7 +64,9 @@ A refused request changes nothing, and has this body:
 | 404 | `device_not_found` | The path names a device that isn't connected |
 | 400 | `no_default_output` | There's no default output, for `PUT /v1/system-volume` |
 | 400 | `volume_unsupported` | The device has no volume or mute control |
-| 404 | `rule_not_found` | Adding a device to an app that has no rule |
+| 404 | `rule_not_found` | Adding a device to an app that has no rule, or setting its volume or mute without `createRule` |
+| 404 | `destination_not_found` | Setting an app's volume on a device it doesn't play on |
+| 409 | `several_devices` | Setting the volume of an app on several devices without `device` or `allDevices` |
 | 400 | `bad_request` | Malformed HTTP |
 | 404 | `not_found` | No such path |
 | 405 | `method_not_allowed` | The path exists, the method doesn't. The `Allow` header lists the ones that do |

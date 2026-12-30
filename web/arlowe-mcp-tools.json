@@ -537,7 +537,7 @@
       "destructiveHint": false,
       "idempotentHint": true
     },
-    "description": "Set the Arlowe rule's volume for one app, 0–1. Requires a rule to exist. Perceptual (0.5 sounds about half as loud). Does not unmute. Fails with `needs_rule` when the app has no rule and `invalid_volume` when out of range.",
+    "description": "Set one app's volume, 0–1, and unmute it. Requires a rule to exist. Perceptual (0.5 sounds about half as loud). For an app on several devices, pass `deviceUID` for one of them or `allDevices` for all; without either it fails with `needs_device` and lists them. Fails with `needs_rule` when the app has no rule and `invalid_volume` when out of range.",
     "doc": {
       "argumentExample": {
         "bundleId": "com.spotify.client",
@@ -554,6 +554,16 @@
           "code": "invalid_volume",
           "description": "The `volume` argument was outside 0–1. Scale percentages to the 0–1 range first (50% → 0.5).",
           "title": "Invalid volume"
+        },
+        {
+          "code": "needs_device",
+          "description": "The app plays on several devices, and the call didn't say which. The message lists them: pass one as `deviceUID`, or `allDevices: true`.",
+          "title": "Several devices"
+        },
+        {
+          "code": "unknown_device",
+          "description": "The app doesn't play on the given `deviceUID`. The hint lists the devices it does play on.",
+          "title": "Not one of its devices"
         },
         {
           "code": "arlowe_not_running",
@@ -575,11 +585,11 @@
             "type": "string"
           },
           "deviceName": {
-            "description": "The main destination's device, as the panel labels it.",
+            "description": "The device that changed, as the panel labels it. With allDevices, the main one.",
             "type": "string"
           },
           "muted": {
-            "description": "Whether the rule is silenced. Unchanged by this call.",
+            "description": "Always false after this call: setting a volume unmutes.",
             "type": "boolean"
           },
           "name": {
@@ -587,7 +597,7 @@
             "type": "string"
           },
           "volume": {
-            "description": "The rule's new volume, 0–1.",
+            "description": "The new volume, 0–1.",
             "type": "number"
           }
         },
@@ -613,12 +623,20 @@
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "allDevices": {
+          "description": "true to set it on every device the app plays on.",
+          "type": "boolean"
+        },
         "bundleId": {
           "description": "The app's bundle id.",
           "type": "string"
         },
+        "deviceUID": {
+          "description": "Only on this one of the app's devices: its UID, or the literal 'default' if the rule follows the system default. Not with allDevices.",
+          "type": "string"
+        },
         "volume": {
-          "description": "Rule volume, 0–1.",
+          "description": "Volume, 0–1.",
           "maximum": 1,
           "minimum": 0,
           "type": "number"

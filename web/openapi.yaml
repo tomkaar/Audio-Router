@@ -109,6 +109,37 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "500": { $ref: "#/components/responses/Error" }
 
+  /v1/rules/{bundleId}/volume:
+    parameters:
+      - $ref: "#/components/parameters/BundleId"
+    put:
+      tags: [rules]
+      operationId: putAppVolume
+      summary: Set an app's volume
+      description: |
+        Set the app's volume, and unmute it there. For an app on several devices, say which one with `device`, or
+        set them all with `allDevices`; without either it gives `409`, because different levels per device are
+        usually on purpose.
+
+        An app without a rule gives `404`, unless `createRule` is `true`: then it gets a rule that follows the
+        system default output.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PutAppVolume" }
+            example: { volume: 0.5, allDevices: true }
+      responses:
+        "200":
+          description: The whole rule, after the change.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Rule" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+
   /v1/rules/{bundleId}/mute:
     parameters:
       - $ref: "#/components/parameters/BundleId"
@@ -659,6 +690,15 @@ components:
         appName: { type: string, description: Remembered for when the app isn't running. }
         volume: { $ref: "#/components/schemas/Volume" }
         muted: { type: boolean }
+
+    PutAppVolume:
+      type: object
+      required: [volume]
+      properties:
+        volume: { $ref: "#/components/schemas/Volume" }
+        device: { type: string, description: "One of the devices the app plays on: its `uid`, or `default` for the system default. Not with `allDevices`." }
+        allDevices: { type: boolean, description: "Every device the app plays on. Default: `false`." }
+        createRule: { type: boolean, description: "Make a rule that follows the system default if the app has none. Default: `false`." }
 
     PutAppMute:
       type: object

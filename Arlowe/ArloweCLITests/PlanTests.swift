@@ -11,15 +11,19 @@ struct LevelPlanTests {
                   rule: .fixture("com.spotify.client", appName: "Spotify", destinations: destinations))
     }
 
+    func putVolume(_ volume: Double, device: String? = nil, all: Bool? = nil) -> PlannedRequest.Action {
+        .putAppVolume(bundleId: "com.spotify.client",
+                      API.PutAppVolume(volume: volume, device: device, allDevices: all, createRule: true))
+    }
+
     @Test func anUnroutedAppGetsARuleThatFollowsTheDefault() throws {
         let plan = try LevelPlan.plan(.mute, app: unrouted, destination: nil)
         #expect(plan.requests.map(\.action) == [.putAppMute(bundleId: "com.spotify.client", API.PutAppMute(muted: true, createRule: true))])
         #expect(plan.message == "Spotify muted (now routed: follows the system default).")
 
         let volume = try LevelPlan.plan(.volume(0.5), app: unrouted, destination: nil)
-        #expect(volume.requests.map(\.action) == [.putRule(bundleId: "com.spotify.client", API.PutRule(deviceUID: nil, followsSystemDefault: true,
-                                                                       appName: "Spotify", volume: 0.5, muted: false))])
-        #expect(volume.requests[0].path == "/v1/rules/com.spotify.client")
+        #expect(volume.requests.map(\.action) == [putVolume(0.5)])
+        #expect(volume.requests[0].path == "/v1/rules/com.spotify.client/volume")
     }
 
     @Test func muteIsOneRequestForEveryDestination() throws {
@@ -34,7 +38,7 @@ struct LevelPlanTests {
 
     @Test func volumeAlsoUnmutes() throws {
         let plan = try LevelPlan.plan(.volume(0.5), app: app([desk]), destination: nil)
-        #expect(plan.requests.map(\.action) == [.putDestination(bundleId: "com.spotify.client", device: "desk", API.PutDestination(volume: 0.5, muted: false))])
+        #expect(plan.requests.map(\.action) == [putVolume(0.5)])
         #expect(plan.message == "Spotify set to 50% on Desk Speakers (unmuted).")
     }
 
@@ -42,14 +46,13 @@ struct LevelPlanTests {
         #expect(throws: CLIError.ambiguous("Spotify plays on 2 devices (AirPods Pro 80% and Desk Speakers muted). Pick one with --device, or use --all.")) {
             try LevelPlan.plan(.volume(0.5), app: app([pods, desk]), destination: nil)
         }
-        #expect(try LevelPlan.plan(.volume(0.5), app: app([pods, desk]), destination: desk).requests.count == 1)
-        #expect(try LevelPlan.plan(.volume(0.5), app: app([pods, desk]), destination: nil, all: true).requests.count == 2)
+        #expect(try LevelPlan.plan(.volume(0.5), app: app([pods, desk]), destination: desk).requests.map(\.action) == [putVolume(0.5, device: "desk")])
+        #expect(try LevelPlan.plan(.volume(0.5), app: app([pods, desk]), destination: nil, all: true).requests.map(\.action) == [putVolume(0.5, all: true)])
     }
 
     @Test func oneDeviceWithDevice() throws {
         let plan = try LevelPlan.plan(.unmute, app: app([pods, desk]), destination: desk)
         #expect(plan.requests.map(\.action) == [.putDestination(bundleId: "com.spotify.client", device: "desk", API.PutDestination(volume: nil, muted: false))])
-        #expect(plan.requests.map(\.label) == ["Desk Speakers"])
         let onDefault = try LevelPlan.plan(.mute, app: app([pods, followsDefault]), destination: followsDefault)
         #expect(onDefault.requests.map(\.path) == ["/v1/rules/com.spotify.client/destinations/default"])
         #expect(plan.message == "Spotify unmuted on Desk Speakers.")

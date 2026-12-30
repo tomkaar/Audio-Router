@@ -11,6 +11,35 @@ extension AppModel {
         store.rules.keys.first { $0.caseInsensitiveCompare(bundleID) == .orderedSame }
     }
 
+    /// Sets the app's volume on the devices `target` names, in one change, and unmutes it there.
+    /// - Parameter createRule: for an app without a rule, make one that follows the system default, so there is a volume
+    ///   to set. Off (or with `.one`): `ruleNotFound`.
+    /// - Returns: the rule as saved.
+    @discardableResult
+    func setAppVolume(_ volume: Double, bundleID: String, on target: VolumeTarget = .onlyDevice,
+                      createRule: Bool = false) throws(RuleChangeError) -> Rule {
+        guard let key = existingRuleKey(for: bundleID), var rule = store.rules[key] else {
+            if case .one = target { throw .ruleNotFound(bundleID) }
+            guard createRule else { throw .ruleNotFound(bundleID) }
+            let rule = Rule(bundleID: bundleID, output: .systemDefault,
+                            appName: processes.app(withBundleID: bundleID)?.name, volume: volume)
+            try save { try store.upsert(rule) }
+            return rule
+        }
+        switch target {
+        case .onlyDevice:
+            guard rule.destinations.count == 1 else { throw .severalDevices(bundleID, rule.destinations.count) }
+            rule.setVolume(volume)
+        case .one(let output):
+            guard rule.destination(for: output) != nil else { throw .destinationNotFound(bundleID, output) }
+            rule.setVolume(volume, on: output)
+        case .every:
+            rule.setVolume(volume)
+        }
+        try save { try store.upsert(rule) }
+        return rule
+    }
+
     /// Mutes or unmutes the app on every device it plays on, in one change: it's silent everywhere or nowhere, never
     /// halfway. Its volumes stay as they are. (One device only: `setDestination`.)
     /// - Parameter createRule: for an app without a rule, make one that follows the system default, so there is
@@ -94,14 +123,14 @@ extension AppModel {
     /// but settings.json is written only by `store.save()` when the drag ends (see `RulesStore.preview`). Unmutes a muted
     /// destination, like the device slider.
     func setDestinationVolume(_ volume: Double, bundleID: String, output: Rule.Output) throws(RuleChangeError) {
-        guard let key = existingRuleKey(for: bundleID), var rule = store.rules[key],
-              var destination = rule.destination(for: output) else {
+        guard let key = existingRuleKey(for: bundleID), let rule = store.rules[key],
+              rule.destination(for: output) != nil else {
             throw .destinationNotFound(bundleID, output)
         }
-        destination.volume = volume  // clamped to 0…1 by Destination
-        destination.muted = false
-        guard rule.set(destination) else { return }
-        store.preview(rule)
+        var changed = rule
+        changed.setVolume(volume, on: output)
+        guard changed != rule else { return }
+        store.preview(changed)
     }
 
     /// The panel's mute button for one device of a routed app.
@@ -136,12 +165,23 @@ extension AppModel {
     }
 }
 
+/// Which of an app's devices a volume change is for.
+enum VolumeTarget: Equatable {
+    /// The one device it plays on. With several it's refused: a split like 80/40 was chosen on purpose, so the caller
+    /// has to say which, or all.
+    case onlyDevice
+    case one(Rule.Output)
+    case every
+}
+
 /// Why a change to a rule's destinations didn't happen. The API turns each into its error code.
 enum RuleChangeError: Error, Equatable, CustomStringConvertible {
     /// No rule for this app (removed from elsewhere, or never made).
     case ruleNotFound(String)
     /// The rule doesn't play on that device (removed from elsewhere while the panel was open).
     case destinationNotFound(String, Rule.Output)
+    /// A volume for an app on this many devices, without saying which.
+    case severalDevices(String, Int)
     /// Adding a device that isn't connected.
     case deviceNotFound(String)
     case saveFailed(String)
@@ -150,6 +190,7 @@ enum RuleChangeError: Error, Equatable, CustomStringConvertible {
         switch self {
         case .ruleNotFound(let bundleID): "No rule for \(bundleID)"
         case .destinationNotFound(let bundleID, let output): "\(bundleID) doesn't play on \(output.description)"
+        case .severalDevices(let bundleID, let count): "\(bundleID) plays on \(count) devices"
         case .deviceNotFound(let uid): "No connected output device with UID \(uid)"
         case .saveFailed(let message): "Couldn't save settings.json: \(message)"
         }

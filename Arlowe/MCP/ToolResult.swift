@@ -17,6 +17,8 @@ enum MCPToolResult {
         case invalidVolume = "invalid_volume"
         /// Changing something requires a rule to exist first (e.g. no `set_application_volume` without routing it).
         case needsRule = "needs_rule"
+        /// The app plays on several devices, and the call didn't say which one (or all) to change.
+        case needsDevice = "needs_device"
         /// The App answered the call, but refused it. The payload carries the App's own code/message.
         case appRefused = "arlowe_app_refused"
         /// The current MCP settings don't allow this tool's tier.
@@ -162,6 +164,28 @@ enum MCPToolResult {
             ))
         }
         return rule
+    }
+
+    /// For a volume: an app on several devices needs `deviceUID` or `allDevices`, and `deviceUID` must be one it plays
+    /// on. The App refuses these too; checked here first, the answer can list the devices to choose from.
+    static func requireDeviceChoice(deviceUID: String?, allDevices: Bool, rule: API.Rule) throws {
+        let choices = rule.destinations.map { "'\($0.ref)' (\(LevelText.destination($0)))" }.joined(separator: ", ")
+        let name = rule.appName ?? rule.bundleId
+        if let deviceUID {
+            guard rule.destinations.contains(where: { $0.ref == deviceUID }) else {
+                throw MCPToolFailure(result: failure(
+                    .unknownDevice,
+                    summary: "\(name) doesn't play on '\(deviceUID)'.",
+                    hint: "It plays on: \(choices)."
+                ))
+            }
+        } else if rule.destinations.count > 1, !allDevices {
+            throw MCPToolFailure(result: failure(
+                .needsDevice,
+                summary: "\(name) plays on \(rule.destinations.count) devices: \(choices).",
+                hint: "Pass one of these as deviceUID, or allDevices: true to set them all. Ask the user if it's unclear."
+            ))
+        }
     }
 
     private struct ErrorPayload: Encodable {

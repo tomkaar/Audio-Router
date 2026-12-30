@@ -33,6 +33,11 @@ enum DeviceTarget: Equatable {
     }
 }
 
+extension API.Destination {
+    /// How requests name it: its UID, or `default` (as `DeviceTarget.ref`).
+    var ref: String { followsSystemDefault ? "default" : deviceUID ?? "" }
+}
+
 /// A device `show` can name: a connected one, or a hidden one that's unplugged (known only by its UID and the name
 /// Arlowe remembered).
 struct ListedDevice: Equatable {

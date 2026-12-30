@@ -7,6 +7,9 @@ import Foundation
 ///   PUT    /v1/rules/{bundleId}    route an app or change its rule:
 ///                                  body {"deviceUID"? | "followsSystemDefault"?, "appName"?, "volume"?, "muted"?}
 ///   DELETE /v1/rules/{bundleId}    stop routing it (the app follows the system default again)
+///   PUT    /v1/rules/{bundleId}/volume
+///                                  set the app's volume, and unmute it:
+///                                  body {"volume", "device"? | "allDevices"?, "createRule"?}
 ///   PUT    /v1/rules/{bundleId}/mute
 ///                                  mute or unmute the app on every device it plays on: body {"muted", "createRule"?}
 ///   PUT    /v1/rules/{bundleId}/destinations/{deviceUID | default}
@@ -75,6 +78,9 @@ extension APIServer {
             Route("/v1/rules/{bundleID}",
                   put: { req, cap in try self.putRule(bundleID: cap("bundleID"), body: req.body) },
                   delete: { _, cap in try self.deleteRule(bundleID: cap("bundleID")) }),
+            Route("/v1/rules/{bundleID}/volume", put: { req, cap in
+                try self.putAppVolume(bundleID: cap("bundleID"), body: req.body)
+            }),
             Route("/v1/rules/{bundleID}/mute", put: { req, cap in
                 try self.putAppMute(bundleID: cap("bundleID"), body: req.body)
             }),
@@ -343,6 +349,27 @@ extension APIServer {
         return HTTPResponse(status: .noContent)
     }
 
+    // PUT /v1/rules/{bundleId}/volume: on the app's only device, one of them, or all. Unmutes there.
+    private func putAppVolume(bundleID: String, body: Data) throws(APIError) -> HTTPResponse {
+        guard Self.isValidBundleID(bundleID) else { throw .invalidBundleID(bundleID) }
+        let put: API.PutAppVolume = try Self.decodeBody(body, example: #"{"volume": 0.5}"#)
+        guard (0...1).contains(put.volume) else { throw .invalidVolume(got: put.volume) }
+        let target: VolumeTarget
+        switch (put.device, put.allDevices ?? false) {
+        case (_?, true): throw .invalidBody(message: "Give device or allDevices, not both")
+        case (let device?, false): target = .one(try Self.output(device))
+        case (nil, true): target = .every
+        case (nil, false): target = .onlyDevice
+        }
+        let rule: Rule
+        do {
+            rule = try model.setAppVolume(put.volume, bundleID: bundleID, on: target, createRule: put.createRule ?? false)
+        } catch {
+            throw APIError.from(error, bundleID: bundleID)
+        }
+        return try Self.respond(json: ruleForAPI(rule))
+    }
+
     // PUT /v1/rules/{bundleId}/mute: every device the app plays on, in one change.
     private func putAppMute(bundleID: String, body: Data) throws(APIError) -> HTTPResponse {
         guard Self.isValidBundleID(bundleID) else { throw .invalidBundleID(bundleID) }
@@ -359,10 +386,7 @@ extension APIServer {
     // PUT /v1/rules/{bundleId}/destinations/{device}: also plays the app on `output`, or changes its level there.
     private func putDestination(bundleID: String, device: String, body: Data) throws(APIError) -> HTTPResponse {
         guard Self.isValidBundleID(bundleID) else { throw .invalidBundleID(bundleID) }
-        guard !device.isEmpty else {
-            throw .invalidDevice(message: #"Give a device UID, or "default""#)
-        }
-        let output: Rule.Output = device == "default" ? .systemDefault : .device(uid: device)
+        let output = try Self.output(device)
 
         // An empty body means "no changes": add the device at full volume, or leave it as it is.
         let put: API.PutDestination
@@ -386,10 +410,7 @@ extension APIServer {
     // DELETE /v1/rules/{bundleId}/destinations/{device}: 204 always; removing the last destination removes the rule.
     private func deleteDestination(bundleID: String, device: String) throws(APIError) -> HTTPResponse {
         guard Self.isValidBundleID(bundleID) else { throw .invalidBundleID(bundleID) }
-        guard !device.isEmpty else {
-            throw .invalidDevice(message: #"Give a device UID, or "default""#)
-        }
-        let output: Rule.Output = device == "default" ? .systemDefault : .device(uid: device)
+        let output = try Self.output(device)
         do {
             try model.removeDestination(bundleID: bundleID, output: output)
         } catch {
@@ -443,6 +464,12 @@ extension APIServer {
     }
 
     // MARK: - Shared validation
+
+    /// How requests name one of an app's devices: a UID, or `default` for the system default.
+    private static func output(_ device: String) throws(APIError) -> Rule.Output {
+        guard !device.isEmpty else { throw .invalidDevice(message: #"Give a device UID, or "default""#) }
+        return device == "default" ? .systemDefault : .device(uid: device)
+    }
 
     /// Reverse-DNS style: letters, digits, '.', '-', '_'. Also keeps '/' and spaces out of settings.json keys.
     static func isValidBundleID(_ bundleID: String) -> Bool {

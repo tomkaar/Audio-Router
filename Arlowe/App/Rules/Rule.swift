@@ -94,6 +94,15 @@ struct Rule: Codable, Hashable, Sendable, Identifiable {
         return true
     }
 
+    /// Sets the volume of the destination for `output`, or of every one when nil. Always unmutes what it sets, like the
+    /// volume keys: whoever picks a volume expects to hear it.
+    mutating func setVolume(_ volume: Double, on output: Output? = nil) {
+        for index in destinations.indices where output == nil || destinations[index].output == output {
+            destinations[index].volume = volume  // clamped to 0…1 by Destination
+            destinations[index].muted = false
+        }
+    }
+
     /// Mutes or unmutes every destination. Each keeps its own volume.
     mutating func setMuted(_ muted: Bool) {
         for index in destinations.indices { destinations[index].muted = muted }

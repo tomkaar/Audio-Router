@@ -23,7 +23,11 @@ enum APIError: Error {
     // 404 Not Found — a path targets a missing resource
     case deviceNotFound(uid: String, kind: DeviceKind)             // UID came from the path: 404
     case ruleNotFound(bundleID: String)
+    case destinationNotFound(message: String)                      // the app has a rule, but doesn't play there
     case routeNotFound(method: String, path: String)
+
+    // 409 Conflict
+    case severalDevices(bundleID: String, count: Int)
 
     // 405 Method Not Allowed
     case methodNotAllowed(allow: [String])
@@ -82,6 +86,11 @@ extension APIError {
         case .ruleNotFound(let bundleID):
             return .error(.notFound, code: "rule_not_found",
                           message: "No rule for \(bundleID): route it first with PUT /v1/rules/\(bundleID)")
+        case .destinationNotFound(let message):
+            return .error(.notFound, code: "destination_not_found", message: message)
+        case .severalDevices(let bundleID, let count):
+            return .error(.conflict, code: "several_devices",
+                          message: "\(bundleID) plays on \(count) devices: give device, or allDevices: true")
         case .routeNotFound(let method, let path):
             return .error(.notFound, code: "not_found", message: "No route for \(method) \(path)")
         case .methodNotAllowed(let allow):
@@ -130,7 +139,9 @@ extension APIError {
     /// carries the bundle for the ruleNotFound variant.
     static func from(_ error: RuleChangeError, bundleID: String) -> APIError {
         switch error {
-        case .ruleNotFound, .destinationNotFound: .ruleNotFound(bundleID: bundleID)
+        case .ruleNotFound: .ruleNotFound(bundleID: bundleID)
+        case .destinationNotFound: .destinationNotFound(message: error.description)
+        case .severalDevices(_, let count): .severalDevices(bundleID: bundleID, count: count)
         case .deviceNotFound(let uid): .deviceInBodyNotConnected(uid: uid, kind: .output)
         case .saveFailed: .saveFailed(message: error.description)
         }

@@ -227,6 +227,65 @@ struct APIRoutesTests {
         #expect(try call("DELETE", destinationPath("com.example.app", speakers.uid)).status == .noContent)
     }
 
+    // MARK: PUT /v1/rules/{bundleId}/volume
+
+    private func putAppVolume(_ body: String, bundleID: String = "com.example.app") throws -> HTTPResponse {
+        try call("PUT", "/v1/rules/\(bundleID)/volume", body: body)
+    }
+
+    @Test func volumeAlsoUnmutesTheApp() throws {
+        try model.store.upsert(Rule(bundleID: "com.example.app", deviceUID: speakers.uid, volume: 0.3, muted: true))
+        let rule = try decode(API.Rule.self, putAppVolume(#"{"volume":0.5}"#, bundleID: "COM.example.app"))
+        #expect(rule.bundleId == "com.example.app")
+        #expect(rule.volume == 0.5)
+        #expect(!rule.muted)
+        #expect(backend.running.first?.volume == 0.5)  // reconciled already
+        #expect(RulesStore(fileURL: model.store.fileURL).rules["com.example.app"]?.volume == 0.5)
+    }
+
+    /// A split like 80/40 was chosen on purpose: the request has to say which device, or all.
+    @Test func volumeOnSeveralDevicesNeedsToKnowWhich() throws {
+        try model.store.upsert(Rule(bundleID: "com.example.app", deviceUID: speakers.uid, volume: 0.8, muted: true,
+                                    extraDestinations: [.init(output: .systemDefault, volume: 0.4, muted: true)]))
+        let refused = try putAppVolume(#"{"volume":0.5}"#)
+        #expect(refused.status == .conflict)
+        #expect(errorCode(refused) == "several_devices")
+        #expect(model.store.rules["com.example.app"]?.destinations.map(\.volume) == [0.8, 0.4])
+
+        // One: the other keeps its volume and its mute.
+        let one = try decode(API.Rule.self, putAppVolume(#"{"volume":0.5,"device":"default"}"#))
+        #expect(one.destinations.map(\.volume) == [0.8, 0.5])
+        #expect(one.destinations.map(\.muted) == [true, false])
+
+        let every = try decode(API.Rule.self, putAppVolume(#"{"volume":0.6,"allDevices":true}"#))
+        #expect(every.destinations.map(\.volume) == [0.6, 0.6])
+        #expect(every.destinations.map(\.muted) == [false, false])
+    }
+
+    @Test func volumeCreatesARuleOnlyWhenAsked() throws {
+        #expect(errorCode(try putAppVolume(#"{"volume":0.5}"#)) == "rule_not_found")
+        #expect(errorCode(try putAppVolume(#"{"volume":0.5,"device":"x","createRule":true}"#)) == "rule_not_found")
+        #expect(model.store.rules.isEmpty)
+
+        let rule = try decode(API.Rule.self, putAppVolume(#"{"volume":0.5,"createRule":true}"#))
+        #expect(rule.followsSystemDefault)
+        #expect(rule.volume == 0.5)
+        #expect(!rule.muted)
+    }
+
+    @Test func appVolumeErrors() throws {
+        try model.store.upsert(Rule(bundleID: "com.example.app", deviceUID: speakers.uid))
+        #expect(errorCode(try putAppVolume("{}")) == "invalid_body")
+        #expect(errorCode(try putAppVolume(#"{"volume":1.5}"#)) == "invalid_volume")
+        #expect(errorCode(try putAppVolume(#"{"volume":0.5,"device":"x","allDevices":true}"#)) == "invalid_body")
+        #expect(errorCode(try putAppVolume(#"{"volume":0.5,"device":""}"#)) == "invalid_device")
+        #expect(errorCode(try putAppVolume(#"{"volume":0.5}"#, bundleID: "bad%20id")) == "invalid_bundle_id")
+        let elsewhere = try putAppVolume(#"{"volume":0.5,"device":"Elsewhere"}"#)
+        #expect(elsewhere.status == .notFound)
+        #expect(errorCode(elsewhere) == "destination_not_found")
+        #expect(model.store.rules["com.example.app"]?.volume == 1)
+    }
+
     // MARK: PUT /v1/rules/{bundleId}/mute
 
     @Test func muteSilencesEveryDeviceAndKeepsTheVolumes() throws {

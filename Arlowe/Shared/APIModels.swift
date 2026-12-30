@@ -225,6 +225,20 @@ enum API {
         let muted: Bool?
     }
 
+    /// Body of `PUT /v1/rules/{bundleId}/volume`. Also unmutes the app where the volume is set.
+    struct PutAppVolume: Codable, Equatable, Sendable {
+        /// 0…1.
+        let volume: Double
+        /// One of the devices the app plays on: its UID, or `default` for the system default. An app on several
+        /// devices needs this or `allDevices` (`several_devices` otherwise).
+        let device: String?
+        /// Every device the app plays on. Not with `device`.
+        let allDevices: Bool?
+        /// An app without a rule: true makes one that follows the system default, so there's a volume to set.
+        /// Left out or false: `rule_not_found`.
+        let createRule: Bool?
+    }
+
     /// Body of `PUT /v1/rules/{bundleId}/mute`: the app on every device it plays on.
     struct PutAppMute: Codable, Equatable, Sendable {
         let muted: Bool

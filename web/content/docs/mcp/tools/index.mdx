@@ -34,9 +34,10 @@ Tools are gated by three tiers — [`observe`](./observe), [`adjust`](./adjust) 
 |---|---|
 | `arlowe_not_running` | The Arlowe Audio Router App isn't running — nothing to read or change. |
 | `unknown_app` | The `bundleId` has no running process and no rule. |
-| `unknown_device` | The `deviceUID` isn't in the current device list. |
+| `unknown_device` | The `deviceUID` isn't in the current device list, or isn't one the app plays on. |
 | `invalid_volume` | A `volume` argument was outside 0–1, or `set_system_volume`/`set_device_volume` was called without either `volume` or `muted`. |
 | `needs_rule` | `set_application_volume`/`mute` was called for an app with no rule. |
+| `needs_device` | `set_application_volume` was called for an app on several devices without `deviceUID` or `allDevices`. The message lists them. |
 | `arlowe_app_refused` | The App returned a 4xx/5xx; the payload carries the App's own `code` and `message`. |
 | `arlowe_not_allowed` | The tool's tier was flipped off between `tools/list` and the call. Call `get_permissions` to find out which. |
 

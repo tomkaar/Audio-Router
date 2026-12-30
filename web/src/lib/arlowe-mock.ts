@@ -265,6 +265,31 @@ function putRule(bundleId: string, body: string | undefined): MockResponse {
   return ok(ruleFrom(existing?.bundleId ?? bundleId, appName, [main, ...others]))
 }
 
+function putAppVolume(bundleId: string, body: string | undefined): MockResponse {
+  const put = parseBody(body, '{"volume": 0.5}', { volume: "number", device: "string", allDevices: "boolean", createRule: "boolean" })
+  if (isResponse(put)) return put
+  if (typeof put.volume !== "number") return fail(400, "invalid_body", 'Expected a JSON body like {"volume": 0.5}')
+  const badVolume = checkVolume(put.volume)
+  if (badVolume) return badVolume
+  const { volume, device } = put
+  if (device !== undefined && put.allDevices === true) return fail(400, "invalid_body", "Give device or allDevices, not both")
+  if (device === "") return fail(400, "invalid_device", 'Give a device UID, or "default"')
+
+  const rule = rules.find((r) => r.bundleId.toLowerCase() === bundleId.toLowerCase())
+  if (!rule) {
+    if (put.createRule !== true || device !== undefined)
+      return fail(404, "rule_not_found", `No rule for ${bundleId}: route it first with PUT /v1/rules/${bundleId}`)
+    const app = apps.find((a) => a.bundleId.toLowerCase() === bundleId.toLowerCase())
+    return ok(ruleFrom(bundleId, app?.name, [destinationFor({ followsSystemDefault: true }, { volume, muted: false }, !!app)]))
+  }
+  const isTarget = (d: Destination) => device === undefined || (device === "default" ? d.followsSystemDefault : d.deviceUID === device)
+  if (!rule.destinations.some(isTarget))
+    return fail(404, "destination_not_found", `${bundleId} doesn't play on ${device === "default" ? "system default" : device}`)
+  if (device === undefined && put.allDevices !== true && rule.destinations.length > 1)
+    return fail(409, "several_devices", `${bundleId} plays on ${rule.destinations.length} devices: give device, or allDevices: true`)
+  return ok(ruleFrom(rule.bundleId, rule.appName, rule.destinations.map((d) => (isTarget(d) ? { ...d, volume, muted: false } : d))))
+}
+
 function putAppMute(bundleId: string, body: string | undefined): MockResponse {
   const put = parseBody(body, '{"muted": true}', { muted: "boolean", createRule: "boolean" })
   if (isResponse(put)) return put
@@ -453,13 +478,14 @@ export function handleMockRequest(method: string, path: string, body?: string): 
       return ok({ ...sampleState.settings, ...flat, mcp })
     }
 
-    case resource === "rules" && (segments.length === 3 || (segments.length === 4 && sub === "mute") || (segments.length === 5 && sub === "destinations")): {
+    case resource === "rules" && (segments.length === 3 || (segments.length === 4 && (sub === "volume" || sub === "mute")) || (segments.length === 5 && sub === "destinations")): {
       if (!BUNDLE_ID.test(id)) return fail(400, "invalid_bundle_id", `"${id}" is not a bundle ID (letters, digits, '.', '-', '_')`)
       if (segments.length === 3) {
         if (method === "PUT") return putRule(id, body)
         if (method === "DELETE") return empty(204)
         return methodNotAllowed(["PUT", "DELETE"])
       }
+      if (sub === "volume") return method === "PUT" ? putAppVolume(id, body) : methodNotAllowed(["PUT"])
       if (sub === "mute") return method === "PUT" ? putAppMute(id, body) : methodNotAllowed(["PUT"])
       if (!extra) return fail(400, "invalid_device", 'Give a device UID, or "default"')
       if (method === "PUT") return putDestination(id, extra, body)

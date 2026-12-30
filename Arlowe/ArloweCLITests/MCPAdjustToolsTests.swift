@@ -87,8 +87,49 @@ struct MCPAdjustToolsTests {
 
         #expect(!result.isError)
         #expect(fake.calls.count == 1)
-        #expect(fake.calls[0].path == "/v1/rules/a")
+        #expect(fake.calls[0].path == "/v1/rules/a/volume")
+        #expect(try JSONDecoder().decode(API.PutAppVolume.self, from: fake.calls[0].body)
+            == API.PutAppVolume(volume: 0.5, device: nil, allDevices: nil, createRule: nil))
         #expect(text(of: result.content[0]).contains("volume → 50%"))
+    }
+
+    private static let twoDevices = API.Rule.fixture("a", appName: "Spotify", destinations: [
+        .fixture("AirPods Pro", uid: "pods", volume: 0.8), .fixture("Desk Speakers", uid: "desk", volume: 0.4),
+    ])
+
+    /// Never guesses: the answer lists the devices, so the model can pick one or ask.
+    @Test func setApplicationVolumeOnSeveralDevicesNeedsToKnowWhich() async {
+        let fake = FakePut()
+        let ctx = Self.context(state: Self.state(rules: [Self.twoDevices]), fake: fake)
+
+        let refused = await SetApplicationVolumeTool.run(context: ctx, arguments: .init(bundleId: "a", volume: 0.5))
+        #expect(refused.isError)
+        let message = text(of: refused.content[0])
+        #expect(message.contains(MCPToolResult.ErrorCode.needsDevice.rawValue))
+        #expect(message.contains("'pods' (AirPods Pro 80%), 'desk' (Desk Speakers 40%)"))
+
+        let elsewhere = await SetApplicationVolumeTool.run(context: ctx, arguments: .init(bundleId: "a", volume: 0.5, deviceUID: "tv"))
+        #expect(elsewhere.isError)
+        #expect(text(of: elsewhere.content[0]).contains(MCPToolResult.ErrorCode.unknownDevice.rawValue))
+        #expect(fake.calls.isEmpty)
+    }
+
+    @Test func setApplicationVolumeOnOneOrEveryDevice() async throws {
+        let fake = FakePut()
+        fake.responseBody = try JSONEncoder().encode(API.Rule.fixture("a", appName: "Spotify", destinations: [
+            .fixture("AirPods Pro", uid: "pods", volume: 0.8), .fixture("Desk Speakers", uid: "desk", volume: 0.5),
+        ]))
+        let ctx = Self.context(state: Self.state(rules: [Self.twoDevices]), fake: fake)
+
+        // Reports the device that changed, not the main one.
+        let one = await SetApplicationVolumeTool.run(context: ctx, arguments: .init(bundleId: "a", volume: 0.5, deviceUID: "desk"))
+        #expect(text(of: one.content[0]).contains("Spotify volume → 50% on Desk Speakers."))
+        let every = await SetApplicationVolumeTool.run(context: ctx, arguments: .init(bundleId: "a", volume: 0.8, allDevices: true))
+        #expect(text(of: every.content[0]).contains("on every device"))
+
+        let sent = try fake.calls.map { try JSONDecoder().decode(API.PutAppVolume.self, from: $0.body) }
+        #expect(sent == [API.PutAppVolume(volume: 0.5, device: "desk", allDevices: nil, createRule: nil),
+                         API.PutAppVolume(volume: 0.8, device: nil, allDevices: true, createRule: nil)])
     }
 
     @Test func setApplicationVolumeRejectsOutOfRange() async {
