@@ -255,12 +255,12 @@ paths:
       summary: Set the system volume
       description: |
         The default output device's own volume and mute, as the macOS volume slider sets them. Both fields are
-        optional and independent: setting the volume doesn't unmute.
+        optional and independent: setting the volume doesn't unmute, unless you add `unmute: true`.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/PutVolume" }
+            schema: { $ref: "#/components/schemas/PutOutputVolume" }
             example: { volume: 0.5, muted: false }
       responses:
         "200":
@@ -280,12 +280,12 @@ paths:
       summary: Set a device's volume
       description: |
         Any connected output's own volume and mute, default or not, as Control Center sets them. Both fields are
-        optional and independent.
+        optional and independent: setting the volume doesn't unmute, unless you add `unmute: true`.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/PutVolume" }
+            schema: { $ref: "#/components/schemas/PutOutputVolume" }
             example: { volume: 0.5, muted: false }
       responses:
         "200":
@@ -744,6 +744,13 @@ components:
       properties:
         muted: { type: boolean }
         createRule: { type: boolean, description: "Make a rule that follows the system default if the app has none. Default: `false`." }
+
+    PutOutputVolume:
+      type: object
+      properties:
+        volume: { $ref: "#/components/schemas/Volume" }
+        muted: { type: boolean }
+        unmute: { type: boolean, description: "Also unmute the device if it's muted. A device that can't mute ignores it, where `muted: false` is refused. `muted` wins if you give both. Default: `false`." }
 
     PutVolume:
       type: object

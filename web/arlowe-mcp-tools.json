@@ -750,7 +750,7 @@
       "destructiveHint": false,
       "idempotentHint": true
     },
-    "description": "Set the macOS system volume and/or mute on the default output. At least one of `volume` (0–1) or `muted` is required; both are independent. Fails with `invalid_volume` when neither is given or `volume` is out of range.",
+    "description": "Set the macOS system volume and/or mute on the default output. At least one of `volume` (0–1) or `muted` is required. Setting `volume` also unmutes, unless `muted` is given too. Fails with `invalid_volume` when neither is given or `volume` is out of range.",
     "doc": {
       "argumentExample": {
         "volume": 0.3
@@ -832,7 +832,7 @@
       "destructiveHint": false,
       "idempotentHint": true
     },
-    "description": "Set an output device's own volume and/or mute, as Control Center does for it. Validates the deviceUID against list_audio_devices before sending the change. Fails with `unknown_device` or `invalid_volume`.",
+    "description": "Set an output device's own volume and/or mute, as Control Center does for it. Setting `volume` also unmutes, unless `muted` is given too. Validates the deviceUID against list_audio_devices before sending the change. Fails with `unknown_device` or `invalid_volume`.",
     "doc": {
       "argumentExample": {
         "deviceUID": "AppleUSBAudioEngine:Apple, Inc.:EarPods:JX3QK72GHF:1",

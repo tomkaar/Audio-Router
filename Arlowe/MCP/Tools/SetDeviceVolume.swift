@@ -16,8 +16,8 @@ enum SetDeviceVolumeTool {
     static let tool = Tool(
         name: name,
         description: """
-            Set an output device's own volume and/or mute, as Control Center does for it. Validates the \
-            deviceUID against list_audio_devices before sending the change. Fails with `unknown_device` or \
+            Set an output device's own volume and/or mute, as Control Center does for it. Setting `volume` \
+            also unmutes, unless `muted` is given too. Validates the deviceUID against list_audio_devices before sending the change. Fails with `unknown_device` or \
             `invalid_volume`.
             """,
         inputSchema: [

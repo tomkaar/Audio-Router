@@ -9,6 +9,13 @@ extension AppModel {
         inputVolumes[uid]?.current.flatMap { $0.deviceUID == uid ? $0 : nil }
     }
 
+    /// Changes a connected input's gain, mute, or both. What's nil stays as it is: a new gain never unmutes (see
+    /// `setInputVolume`), so unlike `changeDeviceLevel` there's no way to ask for it.
+    func changeInputLevel(uid: String, volume: Double? = nil, muted: Bool? = nil) throws(DeviceVolumeError) {
+        guard let watcher = inputVolumes[uid] else { throw .noDevice("\(uid) isn't connected") }
+        try Self.change(watcher, volume: volume, muted: muted, unmute: false)
+    }
+
     /// Sets an input's gain. Unlike an output's slider this never unmutes: turning a muted mic up must not start
     /// sending your voice; unmuting is always its own, deliberate step.
     func setInputVolume(_ volume: Double, uid: String) throws(DeviceVolumeError) {

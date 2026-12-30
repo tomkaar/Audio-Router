@@ -142,7 +142,22 @@ enum API {
         let muted: Bool?
     }
 
-    /// Body of `PUT /v1/system-volume` and `PUT /v1/devices/{deviceUID}/volume`. Both optional and independent.
+    /// Body of `PUT /v1/system-volume` and `PUT /v1/devices/{deviceUID}/volume`. All optional.
+    struct PutOutputVolume: Codable, Equatable, Sendable {
+        let volume: Double?
+        let muted: Bool?
+        /// True: also unmute the device if it's muted, for a volume that should be heard. Unlike `muted: false`, a
+        /// device that can't mute doesn't refuse it. Left out: a volume leaves the mute alone. `muted` wins if given.
+        let unmute: Bool?
+
+        init(volume: Double? = nil, muted: Bool? = nil, unmute: Bool? = nil) {
+            self.volume = volume
+            self.muted = muted
+            self.unmute = unmute
+        }
+    }
+
+    /// Body of `PUT /v1/input-devices/{deviceUID}/volume`. Both optional and independent: a new gain never unmutes a mic.
     struct PutVolume: Codable, Equatable, Sendable {
         let volume: Double?
         let muted: Bool?

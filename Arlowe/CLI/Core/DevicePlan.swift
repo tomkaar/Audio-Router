@@ -1,12 +1,12 @@
 /// `devices volume | mute | unmute | default`: requests on a device itself.
 enum DevicePlan {
-    /// Volume and mute through `PUT /v1/devices/{uid}/volume`. Setting a volume also unmutes (decision 14.5a), but
-    /// `muted: false` goes along only when the device *is* muted: a device that can't mute (often HDMI) would refuse it.
+    /// Volume and mute through `PUT /v1/devices/{uid}/volume`. Setting a volume also unmutes (decision 14.5a),
+    /// which the app does if the device is muted.
     static func level(_ change: LevelPlan.Change, device: API.Device) -> Plan {
-        let body: API.PutVolume = switch change {
-        case .mute: API.PutVolume(volume: nil, muted: true)
-        case .unmute: API.PutVolume(volume: nil, muted: false)
-        case .volume(let volume): API.PutVolume(volume: volume, muted: device.muted == true ? false : nil)
+        let body: API.PutOutputVolume = switch change {
+        case .mute: API.PutOutputVolume(muted: true)
+        case .unmute: API.PutOutputVolume(muted: false)
+        case .volume(let volume): API.PutOutputVolume(volume: volume, unmute: true)
         }
         let unmuted = if case .volume = change, device.muted == true { " (unmuted)" } else { "" }
         return Plan(request: .putDeviceVolume(uid: device.uid, body),

@@ -3,7 +3,7 @@ import MCP
 
 /// `set_system_volume`: the macOS volume slider's value (Phase 16.8). Changes the default output device's own
 /// volume or mute — the same thing the slider does. At least one of `volume` and `muted` must be given; both are
-/// allowed and independent (setting volume doesn't unmute).
+/// allowed. Setting a volume also unmutes, unless `muted` is given too.
 enum SetSystemVolumeTool {
     static let name = "set_system_volume"
 
@@ -25,7 +25,7 @@ enum SetSystemVolumeTool {
         ) { return bad }
         return await MCPToolResult.withApp(context) {
             let sv: API.SystemVolume = try await context.appClient.putAndDecode(
-                "/v1/system-volume", body: API.PutVolume(volume: arguments.volume, muted: arguments.muted)
+                "/v1/system-volume", body: DeviceTools.outputVolume(arguments.volume, muted: arguments.muted)
             )
             let payload = Payload(deviceName: sv.deviceName, volume: sv.volume, muted: sv.muted)
             let parts = [
@@ -40,8 +40,8 @@ enum SetSystemVolumeTool {
         name: name,
         description: """
             Set the macOS system volume and/or mute on the default output. At least one of `volume` (0–1) \
-            or `muted` is required; both are independent. Fails with `invalid_volume` when neither is given \
-            or `volume` is out of range.
+            or `muted` is required. Setting `volume` also unmutes, unless `muted` is given too. Fails with \
+            `invalid_volume` when neither is given or `volume` is out of range.
             """,
         inputSchema: [
             "type": "object",

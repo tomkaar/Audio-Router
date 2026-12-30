@@ -65,10 +65,13 @@ enum DeviceTools {
         return await MCPToolResult.withApp(context) {
             let state = try await context.appClient.fetchState()
             _ = try MCPToolResult.requireDevice(uid: arguments.deviceUID, side: side, in: state)
-            let device: API.Device = try await context.appClient.putAndDecode(
-                side.volumePath(uid: arguments.deviceUID),
-                body: API.PutVolume(volume: arguments.volume, muted: arguments.muted)
-            )
+            let path = side.volumePath(uid: arguments.deviceUID)
+            let device: API.Device = switch side {
+            case .output:
+                try await context.appClient.putAndDecode(path, body: outputVolume(arguments.volume, muted: arguments.muted))
+            case .input:  // a new gain never unmutes a mic
+                try await context.appClient.putAndDecode(path, body: API.PutVolume(volume: arguments.volume, muted: arguments.muted))
+            }
             let parts = [
                 device.volume.map { "\(side.levelNoun) \(Int(($0 * 100).rounded()))%" },
                 device.muted.map { $0 ? "muted" : "unmuted" },
@@ -78,6 +81,11 @@ enum DeviceTools {
                 payload: VolumePayload(deviceUID: device.uid, name: device.name, volume: device.volume, muted: device.muted)
             )
         }
+    }
+
+    /// An output's new level. A volume should be heard, so it also unmutes, unless the call says what the mute should be.
+    static func outputVolume(_ volume: Double?, muted: Bool?) -> API.PutOutputVolume {
+        API.PutOutputVolume(volume: volume, muted: muted, unmute: volume != nil && muted == nil ? true : nil)
     }
 
     struct ListPayload: Encodable, Sendable {

@@ -16,7 +16,7 @@ enum PlannedRequest: Equatable {
     /// `DELETE /v1/rules/{bundleId}/destinations/{device}`: stop playing it on one device.
     case deleteDestination(bundleId: String, device: String)
     /// `PUT /v1/devices/{uid}/volume`: a device's own volume and/or mute.
-    case putDeviceVolume(uid: String, API.PutVolume)
+    case putDeviceVolume(uid: String, API.PutOutputVolume)
     /// `PUT /v1/default-output`: make a device the default output.
     case putDefaultOutput(API.PutDefaultOutput)
     /// `PUT /v1/input-devices/{uid}/volume`: an input's gain and/or mute.

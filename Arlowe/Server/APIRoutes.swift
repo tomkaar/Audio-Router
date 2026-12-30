@@ -104,29 +104,38 @@ extension APIServer {
 
     // PUT /v1/system-volume: sets volume/mute on the default output.
     private func putSystemVolume(body: Data) throws(APIError) -> HTTPResponse {
-        let put = try Self.decodeVolumeBody(body)
-        try Self.apply(put, to: model.systemVolume, noDevice: .noDefaultOutput)
+        let put = try Self.decodeOutputVolume(body)
+        do {
+            try model.changeSystemLevel(volume: put.volume, muted: put.muted, unmute: put.unmute ?? false)
+        } catch {
+            throw APIError.from(error, noDevice: .noDefaultOutput)
+        }
         guard let current = systemVolumeForAPI() else { throw .noDefaultOutput }
         return try Self.respond(json: current)
     }
 
-    // PUT /v1/devices/{uid}/volume: same for any connected output, through its own watcher.
+    // PUT /v1/devices/{uid}/volume: same for any connected output.
     private func putDeviceVolume(uid: String, body: Data) throws(APIError) -> HTTPResponse {
-        let put = try Self.decodeVolumeBody(body)
-        guard let device = model.devices.device(withUID: uid), let watcher = model.deviceVolumes[uid] else {
-            throw .deviceNotFound(uid: uid, kind: .output)
+        let put = try Self.decodeOutputVolume(body)
+        guard let device = model.devices.device(withUID: uid) else { throw .deviceNotFound(uid: uid, kind: .output) }
+        do {
+            try model.changeDeviceLevel(uid: uid, volume: put.volume, muted: put.muted, unmute: put.unmute ?? false)
+        } catch {
+            throw APIError.from(error, noDevice: .deviceNotFound(uid: uid, kind: .output))
         }
-        try Self.apply(put, to: watcher, noDevice: .deviceNotFound(uid: uid, kind: .output))
         return try Self.respond(json: deviceForAPI(device))
     }
 
     // PUT /v1/input-devices/{uid}/volume: input gain and mute (setting gain never unmutes).
     private func putInputVolume(uid: String, body: Data) throws(APIError) -> HTTPResponse {
-        let put = try Self.decodeVolumeBody(body)
-        guard let device = model.devices.inputDevice(withUID: uid), let watcher = model.inputVolumes[uid] else {
-            throw .deviceNotFound(uid: uid, kind: .input)
+        let put: API.PutVolume = try Self.decodeBody(body, example: Self.volumeExample)
+        try Self.checkVolume(put.volume)
+        guard let device = model.devices.inputDevice(withUID: uid) else { throw .deviceNotFound(uid: uid, kind: .input) }
+        do {
+            try model.changeInputLevel(uid: uid, volume: put.volume, muted: put.muted)
+        } catch {
+            throw APIError.from(error, noDevice: .deviceNotFound(uid: uid, kind: .input))
         }
-        try Self.apply(put, to: watcher, noDevice: .deviceNotFound(uid: uid, kind: .input))
         return try Self.respond(json: inputDeviceForAPI(device))
     }
 
@@ -302,9 +311,7 @@ extension APIServer {
                 throw .invalidBody(message: "deviceUID must not be empty")
             }
         }
-        if let volume = put.volume, !(0...1).contains(volume) {
-            throw .invalidVolume(got: volume)
-        }
+        try Self.checkVolume(put.volume)
 
         let output: Rule.Output? = if let uid = put.deviceUID { .device(uid: uid) }
                                    else if put.followsSystemDefault == true { .systemDefault }
@@ -348,7 +355,7 @@ extension APIServer {
     private func putAppVolume(bundleID: String, body: Data) throws(APIError) -> HTTPResponse {
         guard Self.isValidBundleID(bundleID) else { throw .invalidBundleID(bundleID) }
         let put: API.PutAppVolume = try Self.decodeBody(body, example: #"{"volume": 0.5}"#)
-        guard (0...1).contains(put.volume) else { throw .invalidVolume(got: put.volume) }
+        try Self.checkVolume(put.volume)
         let target: VolumeTarget
         switch (put.device, put.allDevices ?? false) {
         case (_?, true): throw .invalidBody(message: "Give device or allDevices, not both")
@@ -390,9 +397,7 @@ extension APIServer {
         } else {
             put = try Self.decodeBody(body, example: #"{"volume": 0.5, "muted": false}"#)
         }
-        if let volume = put.volume, !(0...1).contains(volume) {
-            throw .invalidVolume(got: volume)
-        }
+        try Self.checkVolume(put.volume)
         let rule: Rule
         do {
             rule = try model.setDestination(bundleID: bundleID, output: output, volume: put.volume, muted: put.muted)
@@ -426,27 +431,18 @@ extension APIServer {
         }
     }
 
-    /// Decode a `PutVolume` body and check the volume is in 0…1. Shared by the three volume routes.
-    private static func decodeVolumeBody(_ body: Data) throws(APIError) -> API.PutVolume {
-        let put: API.PutVolume = try decodeBody(body, example: #"{"volume": 0.5, "muted": false}"#)
-        if let volume = put.volume, !(0...1).contains(volume) {
-            throw .invalidVolume(got: volume)
-        }
+    private static let volumeExample = #"{"volume": 0.5, "muted": false}"#
+
+    /// Decode the body of the two output volume routes and check the volume.
+    private static func decodeOutputVolume(_ body: Data) throws(APIError) -> API.PutOutputVolume {
+        let put: API.PutOutputVolume = try decodeBody(body, example: volumeExample)
+        try checkVolume(put.volume)
         return put
     }
 
-    /// Set what's given on `control`: volume first, then mute. A mute failure after a volume change still leaves
-    /// the volume changed; both stay independent. `noDevice` says which `APIError` the caller wants for the
-    /// `DeviceVolumeError.noDevice` case — 400 `.noDefaultOutput` for /v1/system-volume, 404 `.deviceNotFound`
-    /// for the path-targeted routes.
-    private static func apply(_ put: API.PutVolume, to control: any DeviceVolumeControl,
-                              noDevice: APIError) throws(APIError) {
-        do throws(DeviceVolumeError) {
-            if let volume = put.volume { try control.setVolume(volume) }
-            if let muted = put.muted { try control.setMuted(muted) }
-        } catch {
-            throw APIError.from(error, noDevice: noDevice)
-        }
+    /// Out of 0…1 is an error, not clamped: it's a client bug, better reported than guessed.
+    private static func checkVolume(_ volume: Double?) throws(APIError) {
+        if let volume, !(0...1).contains(volume) { throw .invalidVolume(got: volume) }
     }
 
     /// Encode `value` as JSON; wrap a JSON encoder failure as `.encodingFailed`.

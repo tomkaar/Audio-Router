@@ -6,23 +6,23 @@ struct DevicePlanTests {
     let hdmi = API.Device.fixture("LG ULTRAGEAR", uid: "lg", volume: 0.5, muted: nil)  // no mute control
     let speakers = API.Device.fixture("MacBook Pro Speakers", uid: "spk", isDefault: true)
 
-    @Test func volumeUnmutesOnlyAMutedDevice() {
+    @Test func volumeAlsoUnmutes() {
         let muted = DevicePlan.level(.volume(0.4), device: mutedPods)
-        #expect(muted.request == .putDeviceVolume(uid: "pods", API.PutVolume(volume: 0.4, muted: false)))
+        #expect(muted.request == .putDeviceVolume(uid: "pods", API.PutOutputVolume(volume: 0.4, unmute: true)))
         #expect(muted.message == "EarPods set to 40% (unmuted).")
 
         let playing = DevicePlan.level(.volume(0.4), device: earPods)
-        #expect(playing.request == .putDeviceVolume(uid: "pods", API.PutVolume(volume: 0.4, muted: nil)))
+        #expect(playing.request == .putDeviceVolume(uid: "pods", API.PutOutputVolume(volume: 0.4, unmute: true)))
         #expect(playing.message == "EarPods set to 40%.")
 
-        // Can't mute: never told to unmute, which it would refuse.
+        // Can't mute: `unmute` is fine, `muted: false` it would refuse.
         #expect(DevicePlan.level(.volume(0.4), device: hdmi).request
-            == .putDeviceVolume(uid: "lg", API.PutVolume(volume: 0.4, muted: nil)))
+            == .putDeviceVolume(uid: "lg", API.PutOutputVolume(volume: 0.4, unmute: true)))
     }
 
     @Test func muteAndUnmute() {
         let mute = DevicePlan.level(.mute, device: earPods)
-        #expect(mute.request == .putDeviceVolume(uid: "pods", API.PutVolume(volume: nil, muted: true)))
+        #expect(mute.request == .putDeviceVolume(uid: "pods", API.PutOutputVolume(muted: true)))
         #expect(mute.request?.path == "/v1/devices/pods/volume")
         #expect(mute.message == "EarPods muted.")
         #expect(DevicePlan.level(.unmute, device: mutedPods).message == "EarPods unmuted.")

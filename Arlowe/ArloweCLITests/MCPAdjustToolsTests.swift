@@ -253,8 +253,26 @@ struct MCPAdjustToolsTests {
 
         #expect(!result.isError)
         #expect(fake.calls[0].path == "/v1/devices/u1/volume")
-        #expect(String(decoding: fake.calls[0].body, as: UTF8.self) == "{\"volume\":0.7}")
+        #expect(try sentOutputVolume(fake) == API.PutOutputVolume(volume: 0.7, unmute: true))
         #expect(text(of: result.content[0]).hasPrefix("Speakers volume 50%, unmuted.")) // from the device fixture (0.5)
+    }
+
+    private func sentOutputVolume(_ fake: FakePut) throws -> API.PutOutputVolume {
+        try JSONDecoder().decode(API.PutOutputVolume.self, from: try #require(fake.calls.last).body)
+    }
+
+    /// A volume also unmutes, unless the call says what the mute should be; muting alone sends no `unmute`.
+    @Test func anOutputVolumeUnmutesUnlessToldOtherwise() async throws {
+        let fake = FakePut()
+        let device = Self.device(uid: "u1", name: "Speakers", isDefault: true)
+        let ctx = Self.context(state: Self.state(devices: [device]), fake: fake)
+
+        _ = await SetSystemVolumeTool.run(context: ctx, arguments: .init(volume: 0.5, muted: nil))
+        #expect(try sentOutputVolume(fake) == API.PutOutputVolume(volume: 0.5, unmute: true))
+        _ = await SetSystemVolumeTool.run(context: ctx, arguments: .init(volume: 0.5, muted: true))
+        #expect(try sentOutputVolume(fake) == API.PutOutputVolume(volume: 0.5, muted: true))
+        _ = await SetDeviceVolumeTool.run(context: ctx, arguments: .init(deviceUID: "u1", volume: nil, muted: true))
+        #expect(try sentOutputVolume(fake) == API.PutOutputVolume(muted: true))
     }
 
     @Test func setDeviceVolumeRejectsUnknownDeviceBeforeTouchingApp() async {

@@ -9,14 +9,37 @@ extension AppModel {
         deviceVolumes[uid]?.current.flatMap { $0.deviceUID == uid ? $0 : nil }
     }
 
-    /// The menu bar panel's device slider. Also unmutes a muted device, as macOS's own slider does: dragging and still
-    /// hearing nothing would look broken. (The API keeps the two apart; there the client decides.)
-    func setDeviceVolume(_ volume: Double, uid: String) throws(DeviceVolumeError) {
-        guard let watcher = deviceVolumes[uid], let level = deviceLevel(uid: uid) else {
-            throw .noDevice("\(uid) isn't connected")
+    /// Changes a connected output's own volume, mute, or both. What's nil stays as it is.
+    /// - Parameter unmute: setting a volume should be heard, so also unmute if it's muted. (`muted` wins if given.) A
+    ///   device that can't mute never is, so this never fails on one, as `muted: false` would.
+    func changeDeviceLevel(uid: String, volume: Double? = nil, muted: Bool? = nil,
+                           unmute: Bool = false) throws(DeviceVolumeError) {
+        guard let watcher = deviceVolumes[uid] else { throw .noDevice("\(uid) isn't connected") }
+        try Self.change(watcher, volume: volume, muted: muted, unmute: unmute)
+    }
+
+    /// The same for the default output, whichever device that is.
+    func changeSystemLevel(volume: Double? = nil, muted: Bool? = nil, unmute: Bool = false) throws(DeviceVolumeError) {
+        try Self.change(systemVolume, volume: volume, muted: muted, unmute: unmute)
+    }
+
+    /// Volume first, then mute: if muting fails, the volume has changed.
+    static func change(_ control: any DeviceVolumeControl, volume: Double?, muted: Bool?,
+                       unmute: Bool) throws(DeviceVolumeError) {
+        let wasMuted = control.current?.muted == true
+        if let volume { try control.setVolume(volume) }
+        if let muted {
+            try control.setMuted(muted)
+        } else if unmute, wasMuted {
+            try control.setMuted(false)
         }
-        try watcher.setVolume(min(max(volume, 0), 1))
-        if level.muted == true { try watcher.setMuted(false) }
+    }
+
+    /// The menu bar panel's device slider. Also unmutes a muted device, as macOS's own slider does: dragging and still
+    /// hearing nothing would look broken.
+    func setDeviceVolume(_ volume: Double, uid: String) throws(DeviceVolumeError) {
+        guard deviceLevel(uid: uid) != nil else { throw .noDevice("\(uid) isn't connected") }
+        try changeDeviceLevel(uid: uid, volume: min(max(volume, 0), 1), unmute: true)
     }
 
     /// The menu bar panel's mute button next to a device's slider.

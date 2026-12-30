@@ -714,6 +714,26 @@ struct APIRoutesTests {
         #expect(listed?.muted == true)
     }
 
+    /// `unmute`: only a muted device is unmuted, one that can't mute doesn't refuse it, and `muted` wins. Without it a
+    /// volume leaves the mute alone, as clients from before it expect.
+    @Test func anOutputVolumeUnmutesWhenAsked() throws {
+        let watcher = try #require(model.deviceVolumes[speakers.uid] as? FakeDeviceVolume)
+        for (path, device) in [(deviceVolumePath(speakers.uid), watcher), ("/v1/system-volume", systemVolume)] {
+            device.current?.muted = true
+            _ = try call("PUT", path, body: #"{"volume":0.3}"#)
+            #expect(device.current?.muted == true)
+            _ = try call("PUT", path, body: #"{"volume":0.4,"muted":true,"unmute":true}"#)
+            #expect(device.current?.muted == true)
+            _ = try call("PUT", path, body: #"{"volume":0.5,"unmute":true}"#)
+            #expect(device.current?.muted == false)
+            #expect(device.current?.volume == 0.5)
+
+            device.current?.muted = nil  // e.g. an HDMI display
+            #expect(try call("PUT", path, body: #"{"volume":0.6,"unmute":true}"#).status == .ok)
+            #expect(device.log == ["volume 0.3", "volume 0.4", "mute", "volume 0.5", "unmute", "volume 0.6"])
+        }
+    }
+
     @Test func putDeviceVolumeErrors() throws {
         let path = deviceVolumePath(speakers.uid)
         #expect(errorCode(try call("PUT", path, body: #"{"volume":-0.1}"#)) == "invalid_volume")

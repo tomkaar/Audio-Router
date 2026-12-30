@@ -182,17 +182,20 @@ function checkVolume(volume: unknown): MockResponse | undefined {
 
 const VOLUME_EXAMPLE = '{"volume": 0.5, "muted": false}'
 const VOLUME_FIELDS = { volume: "number", muted: "boolean" } as const
+const OUTPUT_VOLUME_FIELDS = { ...VOLUME_FIELDS, unmute: "boolean" } as const
 
 const output = (uid: string) => devices.find((d) => d.uid === uid)
 const input = (uid: string) => inputDevices.find((d) => d.uid === uid)
 const defaultOutput = () => devices.find((d) => d.isDefault)!
 
-// A device's volume and mute after a PUT of {volume, muted}: both optional and independent.
+// A device's volume and mute after a PUT of {volume, muted}: both optional and independent. `unmute` (outputs only)
+// unmutes a muted device.
 function withLevel<T extends { volume?: number; muted?: boolean }>(target: T, name: string, put: Json): T | MockResponse {
   if ((put.volume !== undefined && target.volume === undefined) || (put.muted !== undefined && target.muted === undefined))
     return fail(400, "volume_unsupported", `${name} has no ${put.volume !== undefined ? "volume control" : "mute"} Arlowe Audio Router can set`)
   return {
     ...target,
+    ...(put.unmute === true && target.muted && { muted: false }),
     ...(typeof put.volume === "number" && { volume: put.volume }),
     ...(typeof put.muted === "boolean" && { muted: put.muted }),
   }
@@ -389,7 +392,7 @@ export function handleMockRequest(method: string, path: string, body?: string): 
 
     case route === "v1/system-volume": {
       if (method !== "PUT") return methodNotAllowed(["PUT"])
-      const put = parseBody(body, VOLUME_EXAMPLE, VOLUME_FIELDS)
+      const put = parseBody(body, VOLUME_EXAMPLE, OUTPUT_VOLUME_FIELDS)
       if (isResponse(put)) return put
       const bad = checkVolume(put.volume)
       if (bad) return bad
@@ -399,7 +402,7 @@ export function handleMockRequest(method: string, path: string, body?: string): 
 
     case resource === "devices" && segments.length === 4 && sub === "volume": {
       if (method !== "PUT") return methodNotAllowed(["PUT"])
-      const put = parseBody(body, VOLUME_EXAMPLE, VOLUME_FIELDS)
+      const put = parseBody(body, VOLUME_EXAMPLE, OUTPUT_VOLUME_FIELDS)
       if (isResponse(put)) return put
       const bad = checkVolume(put.volume)
       if (bad) return bad
