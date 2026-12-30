@@ -60,13 +60,16 @@ enum MCPToolResult {
     }
 
     /// Wraps a body that may touch the App (fetch, put, or both), mapping `NotRunning` and `AppError` into the
-    /// standard error results so adjust/route tools don't repeat the catch dance.
+    /// standard error results so adjust/route tools don't repeat the catch dance. `MCPToolFailure` is the
+    /// sentinel the `require*` helpers throw to abort with a pre-made result.
     static func withApp(
         _ context: MCPToolContext,
         _ body: () async throws -> CallTool.Result
     ) async -> CallTool.Result {
         do {
             return try await body()
+        } catch let failure as MCPToolFailure {
+            return failure.result
         } catch is MCPAppClient.NotRunning {
             return failure(
                 .arloweNotRunning,
@@ -95,6 +98,84 @@ enum MCPToolResult {
             )
         }
         return nil
+    }
+
+    /// Pre-flight check for volume-and-mute tools: volume in 0–1 when given, and at least one of the two must
+    /// be set. Returns a failure result when either check fails, else `nil`.
+    static func validateVolumeArgs(toolName: String, volume: Double?, muted: Bool?, hint: String) -> CallTool.Result? {
+        if let bad = rejectInvalidVolume(volume) { return bad }
+        guard volume != nil || muted != nil else {
+            return failure(
+                .invalidVolume,
+                summary: "\(toolName) needs at least one of `volume` or `muted`.",
+                hint: hint
+            )
+        }
+        return nil
+    }
+
+    /// Looks up an output device by UID and throws `MCPToolFailure` with `unknown_device` when it's missing.
+    /// Call from inside `withApp` so the throw turns into the right CallTool.Result.
+    static func requireOutputDevice(uid: String, in state: API.State,
+                                    hint: String = "Call list_audio_devices to see the current UIDs.") throws -> API.Device {
+        guard let device = state.devices.first(where: { $0.uid == uid }) else {
+            throw MCPToolFailure(result: failure(
+                .unknownDevice,
+                summary: "No output device with UID '\(uid)'.",
+                hint: hint
+            ))
+        }
+        return device
+    }
+
+    /// Same as `requireOutputDevice` for input (microphone) devices.
+    static func requireInputDevice(uid: String, in state: API.State,
+                                   hint: String = "Call list_input_devices to see the current UIDs.") throws -> API.Device {
+        guard let device = state.inputDevices.first(where: { $0.uid == uid }) else {
+            throw MCPToolFailure(result: failure(
+                .unknownDevice,
+                summary: "No input device with UID '\(uid)'.",
+                hint: hint
+            ))
+        }
+        return device
+    }
+
+    /// Either side: an output, or an input with the same UID. For tools like `rename_device` that work on
+    /// combo devices. Returns the first match (output preferred so the caller can detect the side).
+    static func requireKnownDevice(uid: String, in state: API.State) throws -> (device: API.Device, isOutput: Bool) {
+        if let device = state.devices.first(where: { $0.uid == uid }) { return (device, true) }
+        if let device = state.inputDevices.first(where: { $0.uid == uid }) { return (device, false) }
+        throw MCPToolFailure(result: failure(
+            .unknownDevice,
+            summary: "No connected audio device with UID '\(uid)'.",
+            hint: "Call list_audio_devices or list_input_devices for current UIDs."
+        ))
+    }
+
+    /// For `hide_input` / `show_input`: either currently connected *or* already in `hiddenInputs` counts.
+    static func requireKnownInputOrHidden(uid: String, in state: API.State) throws {
+        let connected = state.inputDevices.contains { $0.uid == uid }
+        let hidden = state.hiddenInputs.contains { $0.deviceUID == uid }
+        guard connected || hidden else {
+            throw MCPToolFailure(result: failure(
+                .unknownDevice,
+                summary: "No input device with UID '\(uid)'.",
+                hint: "Call list_input_devices to see the current UIDs."
+            ))
+        }
+    }
+
+    /// Looks up the rule for a bundle id and throws `needs_rule` when there is none.
+    static func requireRule(bundleID: String, in state: API.State, summary: String) throws -> API.Rule {
+        guard let rule = state.rules.first(where: { $0.bundleId == bundleID }) else {
+            throw MCPToolFailure(result: failure(
+                .needsRule,
+                summary: summary,
+                hint: "Route it first (e.g. set_application_output), then retry."
+            ))
+        }
+        return rule
     }
 
     private struct ErrorPayload: Encodable {

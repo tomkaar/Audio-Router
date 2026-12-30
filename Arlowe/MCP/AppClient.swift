@@ -1,4 +1,11 @@
 import Foundation
+import MCP
+
+/// Thrown by the `require*` helpers in `MCPToolResult` to abort a tool body with a pre-made `CallTool.Result`.
+/// Caught by `MCPToolResult.withApp` and returned verbatim, so helpers can fail cleanly with one line.
+struct MCPToolFailure: Error {
+    let result: CallTool.Result
+}
 
 /// An MCP tool's handle on the running App. Everything the MCP server reads or writes goes through this struct,
 /// which hides the `APIClient` + blocking-socket pair behind `Sendable` async closures so tests can hand each tool
@@ -25,6 +32,17 @@ struct MCPAppClient: Sendable {
         let status: Int
         let code: String
         let message: String
+    }
+
+    /// Encodes `body` as JSON, PUTs it, and decodes the response. The default empty `Data()` overload is for
+    /// endpoints like `/v1/hidden-inputs/{uid}` that take no body.
+    func putAndDecode<Response: Decodable>(_ path: String, body: Data = Data()) async throws -> Response {
+        let data = try await put(path, body)
+        return try JSONDecoder().decode(Response.self, from: data)
+    }
+
+    func putAndDecode<Body: Encodable, Response: Decodable>(_ path: String, body: Body) async throws -> Response {
+        try await putAndDecode(path, body: JSONEncoder().encode(body))
     }
 
     /// Live client talking to the app's default socket path. The blocking call hops off the actor via

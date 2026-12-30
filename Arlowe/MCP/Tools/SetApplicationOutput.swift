@@ -33,18 +33,15 @@ enum SetApplicationOutputTool {
                 putRule = API.PutRule(deviceUID: nil, followsSystemDefault: true, appName: nil, volume: nil, muted: nil)
             } else {
                 let state = try await context.appClient.fetchState()
-                guard state.devices.contains(where: { $0.uid == arguments.deviceUID }) else {
-                    return MCPToolResult.failure(
-                        .unknownDevice,
-                        summary: "No output device with UID '\(arguments.deviceUID)'.",
-                        hint: "Call list_audio_devices for the current UIDs, or pass 'default' to follow the system default."
-                    )
-                }
+                _ = try MCPToolResult.requireOutputDevice(
+                    uid: arguments.deviceUID, in: state,
+                    hint: "Call list_audio_devices for the current UIDs, or pass 'default' to follow the system default."
+                )
                 putRule = API.PutRule(deviceUID: arguments.deviceUID, followsSystemDefault: false, appName: nil, volume: nil, muted: nil)
             }
-            let body = try JSONEncoder().encode(putRule)
-            let responseData = try await context.appClient.put("/v1/rules/\(percentEncode(arguments.bundleId))", body)
-            let rule = try JSONDecoder().decode(API.Rule.self, from: responseData)
+            let rule: API.Rule = try await context.appClient.putAndDecode(
+                "/v1/rules/\(percentEncode(arguments.bundleId))", body: putRule
+            )
             let payload = Payload(
                 bundleId: rule.bundleId, name: rule.appName, deviceUID: rule.deviceUID, deviceName: rule.deviceName,
                 followsSystemDefault: rule.followsSystemDefault, status: rule.status

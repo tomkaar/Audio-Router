@@ -21,26 +21,17 @@ enum SetDeviceVolumeTool {
     }
 
     static func run(context: MCPToolContext, arguments: Arguments) async -> CallTool.Result {
-        if let bad = MCPToolResult.rejectInvalidVolume(arguments.volume) { return bad }
-        guard arguments.volume != nil || arguments.muted != nil else {
-            return MCPToolResult.failure(
-                .invalidVolume,
-                summary: "set_device_volume needs at least one of `volume` or `muted`.",
-                hint: "Pass `{\"deviceUID\":\"…\",\"volume\": 0.5}`, add `muted`, or both."
-            )
-        }
+        if let bad = MCPToolResult.validateVolumeArgs(
+            toolName: name, volume: arguments.volume, muted: arguments.muted,
+            hint: "Pass `{\"deviceUID\":\"…\",\"volume\": 0.5}`, add `muted`, or both."
+        ) { return bad }
         return await MCPToolResult.withApp(context) {
             let state = try await context.appClient.fetchState()
-            guard state.devices.contains(where: { $0.uid == arguments.deviceUID }) else {
-                return MCPToolResult.failure(
-                    .unknownDevice,
-                    summary: "No output device with UID '\(arguments.deviceUID)'.",
-                    hint: "Call list_audio_devices to see the current UIDs."
-                )
-            }
-            let body = try JSONEncoder().encode(API.PutVolume(volume: arguments.volume, muted: arguments.muted))
-            let responseData = try await context.appClient.put("/v1/devices/\(percentEncode(arguments.deviceUID))/volume", body)
-            let device = try JSONDecoder().decode(API.Device.self, from: responseData)
+            _ = try MCPToolResult.requireOutputDevice(uid: arguments.deviceUID, in: state)
+            let device: API.Device = try await context.appClient.putAndDecode(
+                "/v1/devices/\(percentEncode(arguments.deviceUID))/volume",
+                body: API.PutVolume(volume: arguments.volume, muted: arguments.muted)
+            )
             let payload = Payload(deviceUID: device.uid, name: device.name, volume: device.volume, muted: device.muted)
             let parts = [
                 device.volume.map { "volume \(Int(($0 * 100).rounded()))%" },

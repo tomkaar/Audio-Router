@@ -23,16 +23,14 @@ enum SetApplicationMuteTool {
     static func run(context: MCPToolContext, arguments: Arguments) async -> CallTool.Result {
         await MCPToolResult.withApp(context) {
             let state = try await context.appClient.fetchState()
-            guard state.rules.first(where: { $0.bundleId == arguments.bundleId }) != nil else {
-                return MCPToolResult.failure(
-                    .needsRule,
-                    summary: "'\(arguments.bundleId)' has no rule in Arlowe to mute.",
-                    hint: "Route it first, then retry."
-                )
-            }
-            let body = try JSONEncoder().encode(API.PutRule(deviceUID: nil, followsSystemDefault: nil, appName: nil, volume: nil, muted: arguments.muted))
-            let responseData = try await context.appClient.put("/v1/rules/\(percentEncode(arguments.bundleId))", body)
-            let rule = try JSONDecoder().decode(API.Rule.self, from: responseData)
+            _ = try MCPToolResult.requireRule(
+                bundleID: arguments.bundleId, in: state,
+                summary: "'\(arguments.bundleId)' has no rule in Arlowe to mute."
+            )
+            let rule: API.Rule = try await context.appClient.putAndDecode(
+                "/v1/rules/\(percentEncode(arguments.bundleId))",
+                body: API.PutRule(deviceUID: nil, followsSystemDefault: nil, appName: nil, volume: nil, muted: arguments.muted)
+            )
             let payload = Payload(bundleId: rule.bundleId, name: rule.appName, muted: rule.muted, volume: rule.volume, deviceName: rule.deviceName)
             let label = rule.muted ? "muted" : "unmuted"
             return MCPToolResult.ok(summary: "\(rule.appName ?? rule.bundleId) \(label).", payload: payload)

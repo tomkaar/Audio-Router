@@ -19,18 +19,14 @@ enum SetSystemVolumeTool {
     }
 
     static func run(context: MCPToolContext, arguments: Arguments) async -> CallTool.Result {
-        if let bad = MCPToolResult.rejectInvalidVolume(arguments.volume) { return bad }
-        guard arguments.volume != nil || arguments.muted != nil else {
-            return MCPToolResult.failure(
-                .invalidVolume,
-                summary: "set_system_volume needs at least one of `volume` or `muted`.",
-                hint: "Pass `{\"volume\": 0.5}`, `{\"muted\": true}`, or both."
-            )
-        }
+        if let bad = MCPToolResult.validateVolumeArgs(
+            toolName: name, volume: arguments.volume, muted: arguments.muted,
+            hint: "Pass `{\"volume\": 0.5}`, `{\"muted\": true}`, or both."
+        ) { return bad }
         return await MCPToolResult.withApp(context) {
-            let body = try JSONEncoder().encode(API.PutVolume(volume: arguments.volume, muted: arguments.muted))
-            let responseData = try await context.appClient.put("/v1/system-volume", body)
-            let sv = try JSONDecoder().decode(API.SystemVolume.self, from: responseData)
+            let sv: API.SystemVolume = try await context.appClient.putAndDecode(
+                "/v1/system-volume", body: API.PutVolume(volume: arguments.volume, muted: arguments.muted)
+            )
             let payload = Payload(deviceName: sv.deviceName, volume: sv.volume, muted: sv.muted)
             let parts = [
                 sv.volume.map { "volume \(Int(($0 * 100).rounded()))%" },

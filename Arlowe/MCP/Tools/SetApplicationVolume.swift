@@ -24,16 +24,14 @@ enum SetApplicationVolumeTool {
         if let bad = MCPToolResult.rejectInvalidVolume(arguments.volume) { return bad }
         return await MCPToolResult.withApp(context) {
             let state = try await context.appClient.fetchState()
-            guard state.rules.first(where: { $0.bundleId == arguments.bundleId }) != nil else {
-                return MCPToolResult.failure(
-                    .needsRule,
-                    summary: "'\(arguments.bundleId)' has no rule in Arlowe, so there's no volume to change.",
-                    hint: "Route it first (e.g. set_application_output when that tool lands), then retry."
-                )
-            }
-            let body = try JSONEncoder().encode(API.PutRule(deviceUID: nil, followsSystemDefault: nil, appName: nil, volume: arguments.volume, muted: nil))
-            let responseData = try await context.appClient.put("/v1/rules/\(percentEncode(arguments.bundleId))", body)
-            let rule = try JSONDecoder().decode(API.Rule.self, from: responseData)
+            _ = try MCPToolResult.requireRule(
+                bundleID: arguments.bundleId, in: state,
+                summary: "'\(arguments.bundleId)' has no rule in Arlowe, so there's no volume to change."
+            )
+            let rule: API.Rule = try await context.appClient.putAndDecode(
+                "/v1/rules/\(percentEncode(arguments.bundleId))",
+                body: API.PutRule(deviceUID: nil, followsSystemDefault: nil, appName: nil, volume: arguments.volume, muted: nil)
+            )
             let payload = Payload(bundleId: rule.bundleId, name: rule.appName, volume: rule.volume, muted: rule.muted, deviceName: rule.deviceName)
             let percent = Int((rule.volume * 100).rounded())
             return MCPToolResult.ok(summary: "\(rule.appName ?? rule.bundleId) volume → \(percent)%\(rule.muted ? " (muted)" : "").", payload: payload)

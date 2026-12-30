@@ -20,17 +20,10 @@ enum HideInputTool {
     static func run(context: MCPToolContext, arguments: Arguments) async -> CallTool.Result {
         await MCPToolResult.withApp(context) {
             let state = try await context.appClient.fetchState()
-            let knownConnected = state.inputDevices.contains { $0.uid == arguments.deviceUID }
-            let knownHidden = state.hiddenInputs.contains { $0.deviceUID == arguments.deviceUID }
-            guard knownConnected || knownHidden else {
-                return MCPToolResult.failure(
-                    .unknownDevice,
-                    summary: "No input device with UID '\(arguments.deviceUID)'.",
-                    hint: "Call list_input_devices to see the current UIDs."
-                )
-            }
-            let responseData = try await context.appClient.put("/v1/hidden-inputs/\(percentEncode(arguments.deviceUID))", Data())
-            let hidden = try JSONDecoder().decode(API.HiddenDevice.self, from: responseData)
+            try MCPToolResult.requireKnownInputOrHidden(uid: arguments.deviceUID, in: state)
+            let hidden: API.HiddenDevice = try await context.appClient.putAndDecode(
+                "/v1/hidden-inputs/\(percentEncode(arguments.deviceUID))"
+            )
             let name = hidden.deviceName ?? hidden.deviceUID
             return MCPToolResult.ok(
                 summary: "Hid input \(name) from the pickers.",

@@ -21,26 +21,16 @@ enum RenameDeviceTool {
     static func run(context: MCPToolContext, arguments: Arguments) async -> CallTool.Result {
         await MCPToolResult.withApp(context) {
             let state = try await context.appClient.fetchState()
-            let output = state.devices.first { $0.uid == arguments.deviceUID }
-            let input = state.inputDevices.first { $0.uid == arguments.deviceUID }
-            guard let known = output ?? input else {
-                return MCPToolResult.failure(
-                    .unknownDevice,
-                    summary: "No connected audio device with UID '\(arguments.deviceUID)'.",
-                    hint: "Call list_audio_devices or list_input_devices for current UIDs."
-                )
-            }
+            let (known, isOutput) = try MCPToolResult.requireKnownDevice(uid: arguments.deviceUID, in: state)
             let path = "/v1/devices/\(percentEncode(arguments.deviceUID))/name"
             let device: API.Device
             if let name = arguments.name {
-                let body = try JSONEncoder().encode(API.PutDeviceName(name: name))
-                let data = try await context.appClient.put(path, body)
-                device = try JSONDecoder().decode(API.Device.self, from: data)
+                device = try await context.appClient.putAndDecode(path, body: API.PutDeviceName(name: name))
             } else {
                 try await context.appClient.delete(path)
                 device = known  // DELETE answers 204; report the known device.
             }
-            let noun = output != nil ? "device" : "input"
+            let noun = isOutput ? "device" : "input"
             let line: String
             if arguments.name == nil || arguments.name?.isEmpty == true {
                 line = "Reset \(noun) \(arguments.deviceUID) to macOS's name (\(device.systemName))."
