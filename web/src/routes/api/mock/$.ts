@@ -21,7 +21,7 @@ async function readMockBody(request: Request): Promise<string | null> {
   let bytes = 0
   let body = ""
   try {
-    while (true) {
+    for (;;) {
       const { done, value } = await reader.read()
       if (done) return body + decoder.decode()
 

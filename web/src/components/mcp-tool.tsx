@@ -99,7 +99,7 @@ function VariantContent({
 }: {
   variants: Array<{ variant: string; label: string; content: ReactNode }>
 }) {
-  if (variants.length === 1) return <>{variants[0]!.content}</>
+  if (variants.length === 1) return <>{variants[0].content}</>
   return (
     <Tabs items={variants.map((v) => v.label)}>
       {variants.map((v) => (

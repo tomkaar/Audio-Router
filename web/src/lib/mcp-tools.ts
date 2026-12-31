@@ -4,7 +4,7 @@ import mcpToolsJson from "../../arlowe-mcp-tools.json"
 
 export type MCPToolTier = "always" | "observe" | "adjust" | "route"
 
-/// The standard MCP `Tool.Annotations` the dump emits (keys match the MCP wire format).
+// The standard MCP `Tool.Annotations` the dump emits (keys match the MCP wire format).
 export type MCPToolAnnotations = {
   title?: string
   readOnlyHint?: boolean
@@ -13,9 +13,9 @@ export type MCPToolAnnotations = {
   openWorldHint?: boolean
 }
 
-/// One entry from arlowe-mcp-tools.json — a Tool as the MCP SDK serialises it, plus `tier` and the
-/// optional `doc` block (rich metadata authored on the Swift side via `MCPToolDoc`). Tools without
-/// a `doc` yet get `doc: null` and the docs site keeps them on the shared tier page.
+// One entry from arlowe-mcp-tools.json — a Tool as the MCP SDK serialises it, plus `tier` and the
+// optional `doc` block (rich metadata authored on the Swift side via `MCPToolDoc`). Tools without
+// a `doc` yet get `doc: null` and the docs site keeps them on the shared tier page.
 export type MCPToolEntry = {
   name: string
   tier: MCPToolTier
@@ -25,11 +25,11 @@ export type MCPToolEntry = {
   doc: MCPToolDoc | null
 }
 
-/// Arbitrary JSON (same shape as MCP's `Value`). Used for example argument/response payloads.
+// Arbitrary JSON (same shape as MCP's `Value`). Used for example argument/response payloads.
 export type JSONValue = string | number | boolean | null | JSONValue[] | { [key: string]: JSONValue }
 
-/// Rich per-tool documentation from Arlowe/MCP/ToolDoc.swift. Fields that may be omitted in the
-/// Swift struct are optional here too; `errors` and `usageExamples` default to empty lists.
+// Rich per-tool documentation from Arlowe/MCP/ToolDoc.swift. Fields that may be omitted in the
+// Swift struct are optional here too; `errors` and `usageExamples` default to empty lists.
 export type MCPToolDoc = {
   title: string
   category: string
@@ -51,7 +51,7 @@ export type MCPToolUsageExample = {
   behaviour: string
 }
 
-/// A minimal JSON Schema shape — only what the dump emits for arlowe's tools. Extend as needed.
+// A minimal JSON Schema shape — only what the dump emits for arlowe's tools. Extend as needed.
 export type JSONSchema = {
   type?: string
   description?: string

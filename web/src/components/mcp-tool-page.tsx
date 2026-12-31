@@ -265,8 +265,7 @@ type ResponseVariant = { label: string; isError: boolean; code: string }
 
 function ResponseCard({ variants }: { variants: ResponseVariant[] }) {
   const [selected, setSelected] = useState(0)
-  const current = variants[selected] ?? variants[0]
-  if (!current) return null
+  const current = variants[selected]
   return (
     <div className="space-y-2 min-w-0">
       <div className="flex items-center justify-between gap-2">
@@ -322,7 +321,7 @@ function UsageExampleRow({ example }: { example: { prompt: string; behaviour: st
 
 function tierLabel(tier: MCPToolEntry["tier"]): string {
   if (tier === "always") return "Always allowed"
-  return tier[0]!.toUpperCase() + tier.slice(1)
+  return tier[0].toUpperCase() + tier.slice(1)
 }
 
 function schemaParameters(schema: JSONSchema): MCPToolParameter[] {
