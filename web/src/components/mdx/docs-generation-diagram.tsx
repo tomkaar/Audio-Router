@@ -77,9 +77,9 @@ export function DocsGenerationDiagram() {
         </div>
 
         <div className="hidden grid-cols-3 gap-3 sm:grid">
-          <DownArrow label="npm run cli:snapshot" />
+          <DownArrow label="pnpm run cli:snapshot" />
           <DownArrow label="(no step — same file)" />
-          <DownArrow label="npm run mcp:snapshot" />
+          <DownArrow label="pnpm run mcp:snapshot" />
         </div>
         <div className="sm:hidden">
           <DownArrow />

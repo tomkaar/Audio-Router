@@ -56,7 +56,7 @@ export function CliCommand({ command, children }: CliCommandProps) {
   if (!node) {
     throw new Error(
       `<CliCommand command="${command}"> not found in arlowe-help.json. ` +
-        `Run \`npm run cli:snapshot\` if the command was added or renamed.`,
+        `Run \`pnpm run cli:snapshot\` if the command was added or renamed.`,
     )
   }
 

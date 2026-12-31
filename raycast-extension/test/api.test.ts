@@ -1,5 +1,5 @@
 // Tests for src/api.ts against a fake helper: a Node HTTP server on a temporary Unix socket.
-// Run with `npm test` (plain `node --test`: Node strips the TypeScript types itself, no build step).
+// Run with `pnpm test` (plain `node --test`: Node strips the TypeScript types itself, no build step).
 
 import assert from "node:assert/strict";
 import fs from "node:fs";

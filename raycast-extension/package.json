@@ -89,15 +89,15 @@
   ],
   "tools": [],
   "dependencies": {
-    "@raycast/api": "^2.16.2",
-    "@raycast/utils": "^2.2.7"
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
-    "@types/node": "26.6.5",
-    "@types/react": "19.3.0",
-    "eslint": "^10.13.0",
-    "prettier": "^3.9.10",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
     "typescript": "^6.0.3"
   },
   "scripts": {
@@ -107,7 +107,7 @@
     "lint": "ray lint",
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"test/**/*.test.ts\"",
     "test:ci": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=test-results.xml \"test/**/*.test.ts\"",
-    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to a registry.\\n\\nIf you did intend to publish it to a registry, remove the \\`prepublishOnly\\` script and rerun \\`pnpm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`pnpm run publish\\` instead.\\n\\n\" && exit 1",
     "publish": "npx @raycast/api@latest publish"
   }
 }

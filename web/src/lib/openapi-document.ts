@@ -51,7 +51,7 @@ export function documentWithExamples(): Json {
 /**
  * The file people download, for one app release: the same document, response examples
  * included, but aimed at your Mac instead of the site's mock. Not served from here: frozen
- * per release by `npm run openapi:snapshot` (scripts/snapshot-openapi.mjs) into
+ * per release by `pnpm run openapi:snapshot` (scripts/snapshot-openapi.mjs) into
  * openapi/versions/, and served from there (routes/api/openapi/$file.ts), so an old release's
  * file keeps the answers that release gave.
  */

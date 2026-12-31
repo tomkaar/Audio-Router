@@ -9,8 +9,8 @@ The repository holds the app with its `arlowe` command, the Raycast extension an
 ## Requirements
 
 - **The app:** macOS 26, Xcode 26 and an Apple Development signing identity. A stable signature keeps the app's permissions across rebuilds.
-- **The Raycast extension:** Raycast, and Node 23.6 or later.
-- **The website:** Node, with npm rather than pnpm or Yarn.
+- **The Raycast extension:** Raycast, Node 23.6 or later, and pnpm.
+- **The website:** Node and pnpm.
 
 The Xcode project is set to its author's signing team. To build it under your own Apple account, open `Arlowe/Arlowe.xcodeproj` and choose your team for every target, under **Signing & Capabilities**.
 
@@ -37,11 +37,11 @@ Running from Xcode (⌘R) while the installed copy runs? Quit the installed one 
 
 ```bash
 cd raycast-extension
-npm ci
-npm run dev
+pnpm install
+pnpm run dev
 ```
 
-This adds the extension to Raycast in development mode, rebuilt on every save. After changing the `preferences` in `package.json`, `npm run dev` or `npm run build` regenerates their types.
+This adds the extension to Raycast in development mode, rebuilt on every save. After changing the `preferences` in `package.json`, `pnpm run dev` or `pnpm run build` regenerates their types.
 
 The extension talks to the app, so build both from the same version.
 
@@ -49,8 +49,8 @@ The extension talks to the app, so build both from the same version.
 
 ```bash
 cd web
-npm ci
-npm run dev
+pnpm install
+pnpm run dev
 ```
 
 The site is then at `http://localhost:3000`. [Documentation](/docs/documentation) explains how the pages are made.
@@ -64,10 +64,10 @@ Run these from the repository's root:
 (cd Arlowe && xcodebuild test -scheme Arlowe -destination 'platform=macOS' -derivedDataPath build)
 
 # The Raycast extension
-(cd raycast-extension && npm test && npm run lint && npm run build)
+(cd raycast-extension && pnpm test && pnpm run lint && pnpm run build)
 
 # The website
-(cd web && npm run typecheck && npm run build)
+(cd web && pnpm run typecheck && pnpm run build)
 ```
 
 The app's tests are safe to run while you listen to something:
@@ -136,7 +136,7 @@ The **Release** workflow builds the app and the Raycast extension, tags the comm
 1. **Freeze the API file.** The Socket API page offers it for download from then on. Commit it:
 
    ```bash
-   cd web && npm run openapi:snapshot v0.6.0
+   cd web && pnpm run openapi:snapshot v0.6.0
    ```
 
 2. **Try it.** In the Actions tab, choose **Release ▸ Run workflow**, enter the same version and tick *dry run*. It only builds, and leaves the zips on the run's page.

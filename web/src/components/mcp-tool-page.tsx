@@ -47,7 +47,7 @@ export function MCPToolPage({ name }: MCPToolPageProps) {
   if (!entry) {
     throw new Error(
       `<MCPToolPage name="${name}"> not found in arlowe-mcp-tools.json. ` +
-        `Run \`npm run mcp:snapshot\` if the tool was added or renamed.`,
+        `Run \`pnpm run mcp:snapshot\` if the tool was added or renamed.`,
     )
   }
   if (!entry.doc) {

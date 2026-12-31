@@ -1,4 +1,4 @@
-// The socket API's OpenAPI file for each app release, as `npm run openapi:snapshot` froze it
+// The socket API's OpenAPI file for each app release, as `pnpm run openapi:snapshot` froze it
 // (openapi/versions/v0.5.0.yaml, …). Safe in the browser: only the names are read there; a
 // file's text is loaded on demand, by the download route (routes/api/openapi/$file.ts).
 const files = import.meta.glob<string>("../../openapi/versions/v*.yaml", {

@@ -13,7 +13,7 @@ export const SITE_DESCRIPTION =
   "Free, open-source macOS menu bar app that gives every app its own audio output and volume. Send music to your speakers and calls to your headphones."
 
 // The site's public address, without a trailing slash, from VITE_SITE_URL at
-// build time (VITE_SITE_URL=https://example.com npm run build). Link previews
+// build time (VITE_SITE_URL=https://example.com pnpm run build). Link previews
 // and the canonical link need full addresses: while it's unset, the canonical
 // link and og:url are left out, and the preview image uses a relative path.
 export const SITE_URL = import.meta.env.VITE_SITE_URL?.replace(/\/+$/, "")

@@ -1,6 +1,7 @@
-# Keeps GitHub Actions and npm dependencies up to date. Opens a PR on the week it finds an update;
-# nothing is merged automatically. (Swift packages live inside Arlowe.xcodeproj, which Dependabot
-# can't read, so they're updated by hand.)
+# Keeps GitHub Actions and Node dependencies (pnpm lockfiles) up to date. Opens a PR on the week it
+# finds an update; nothing is merged automatically. (Dependabot's `npm` ecosystem reads
+# pnpm-lock.yaml. Swift packages live inside Arlowe.xcodeproj, which Dependabot can't read, so they're
+# updated by hand.)
 
 version: 2
 updates:

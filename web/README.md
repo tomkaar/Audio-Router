@@ -3,12 +3,12 @@
 The Arlowe Audio Router website and documentation, served at [arlowe.app](https://arlowe.app). Built with [TanStack Start](https://tanstack.com/start), [Fumadocs](https://fumadocs.vercel.app) for the docs, and [shadcn/ui](https://ui.shadcn.com) for the components.
 
 ```sh
-npm install
-npm run dev          # localhost:3000
-npm run build
-npm run typecheck    # TypeScript
-npm run lint         # ESLint
-npm run check        # formatting (Prettier); `npm run format` fixes it
+pnpm install
+pnpm run dev          # localhost:3000
+pnpm run build
+pnpm run typecheck    # TypeScript
+pnpm run lint         # ESLint
+pnpm run check        # formatting (Prettier); `pnpm run format` fixes it
 ```
 
 ## Where things live

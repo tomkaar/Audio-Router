@@ -30,7 +30,8 @@ export function useHelperState() {
     keepPreviousData: true,
     // The default failure toast would say "Arlowe Audio Router isn't running" on top of the empty view saying the same.
     onError: (error) => {
-      if (!(error instanceof HelperNotRunningError)) showFailureToast(error, { title: "Couldn't load Arlowe Audio Router" });
+      if (!(error instanceof HelperNotRunningError))
+        showFailureToast(error, { title: "Couldn't load Arlowe Audio Router" });
     },
   });
 

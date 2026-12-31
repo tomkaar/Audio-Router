@@ -126,11 +126,11 @@ function RaycastCard() {
       </div>
       <RaycastStoreBadge className="self-start" />
       <div className="space-y-3 text-sm text-pretty text-white/70">
-        <p>Requires the Arlowe Mac app and Node.js 23.6 or later.</p>
+        <p>Requires the Arlowe Mac app, Node.js 23.6 or later, and pnpm.</p>
         <p>
           From the latest GitHub release, download the Raycast archive ending in{" "}
           <Code>-source.zip</Code>. Unzip it and run{" "}
-          <Code>npm ci && npm run dev</Code> in the extracted folder.
+          <Code>pnpm install && pnpm run dev</Code> in the extracted folder.
         </p>
       </div>
       <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 pt-1">
