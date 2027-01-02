@@ -36,7 +36,7 @@ jobs:
       run:
         working-directory: raycast-extension
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: pnpm/action-setup@a7487c7e89a18df4991f7f222e4898a00d66ddda # v4
         with:
@@ -73,7 +73,7 @@ jobs:
       run:
         working-directory: Arlowe
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Pick the newest Xcode the runner has, so a future runner-image bump doesn't quietly fall back.
       - name: Select Xcode
